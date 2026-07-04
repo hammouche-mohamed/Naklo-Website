@@ -1,237 +1,287 @@
 "use client";
 
-import { useState } from "react";
-
-const mockStaff = [
-  { id: "EMP-001", name: "Amine K.",    role: "Manager", status: "Active",  pin: "1234", lastActive: "Just now" },
-  { id: "EMP-002", name: "Sarah M.",    role: "Waiter",  status: "Active",  pin: "4321", lastActive: "5 mins ago" },
-  { id: "EMP-003", name: "Karim D.",    role: "Chef",    status: "Active",  pin: "8888", lastActive: "Just now" },
-  { id: "EMP-004", name: "Yasmine B.",  role: "Waiter",  status: "Offline", pin: "5678", lastActive: "Yesterday" },
-];
-
-type Staff = typeof mockStaff[0];
-const ROLES = ["Manager", "Waiter", "Chef", "Cashier"];
+import { useState, useEffect } from "react";
 
 export default function StaffPage() {
-  const [search, setSearch] = useState("");
-  const [staff, setStaff] = useState(mockStaff);
+  const [kitchenCode, setKitchenCode] = useState("");
+  const [waiterCode, setWaiterCode] = useState("");
+  const [editKitchen, setEditKitchen] = useState("");
+  const [editWaiter, setEditWaiter] = useState("");
+  
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState<"kitchen" | "waiter" | null>(null);
   const [toast, setToast] = useState<string | null>(null);
-  const [showAddModal, setShowAddModal] = useState(false);
-  const [selectedStaff, setSelectedStaff] = useState<Staff | null>(null);
-  const [showPinModal, setShowPinModal] = useState<Staff | null>(null);
-  const [newPin, setNewPin] = useState("");
-  const [newStaff, setNewStaff] = useState({ name: "", role: "Waiter" });
 
-  const showToast = (msg: string) => { setToast(msg); setTimeout(() => setToast(null), 3000); };
-
-  const filtered = staff.filter((s) =>
-    s.name.toLowerCase().includes(search.toLowerCase()) || s.role.toLowerCase().includes(search.toLowerCase())
-  );
-
-  const handleAddStaff = () => {
-    if (!newStaff.name.trim()) return;
-    const pin = String(Math.floor(1000 + Math.random() * 9000));
-    setStaff((p) => [...p, { id: `EMP-00${p.length + 1}`, name: newStaff.name, role: newStaff.role, status: "Active", pin, lastActive: "Just now" }]);
-    showToast(`✅ ${newStaff.name} added to the team!`);
-    setShowAddModal(false);
-    setNewStaff({ name: "", role: "Waiter" });
+  const showToast = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(null), 3000);
   };
 
-  const handleResetPin = () => {
-    if (!showPinModal || newPin.length < 4) return;
-    setStaff((p) => p.map((s) => s.id === showPinModal.id ? { ...s, pin: newPin } : s));
-    showToast(`PIN reset for ${showPinModal.name}`);
-    setShowPinModal(null);
-    setNewPin("");
+  useEffect(() => {
+    const loadCodes = async () => {
+      try {
+        const res = await fetch("/api/admin/settings");
+        if (res.ok) {
+          const data = await res.json();
+          const r = data.restaurant;
+          setKitchenCode(r.kitchenCode ?? "");
+          setWaiterCode(r.waiterCode ?? "");
+          setEditKitchen(r.kitchenCode ?? "");
+          setEditWaiter(r.waiterCode ?? "");
+        }
+      } catch (err) {
+        console.error(err);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    loadCodes();
+  }, []);
+
+  const handleSaveCode = async (role: "kitchen" | "waiter", newCode: string) => {
+    if (!newCode.trim()) {
+      showToast("❌ Code cannot be empty.");
+      return;
+    }
+    
+    setIsSaving(role);
+    try {
+      const payload = role === "kitchen" 
+        ? { kitchenCode: newCode.trim() }
+        : { waiterCode: newCode.trim() };
+
+      const res = await fetch("/api/admin/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      if (res.ok) {
+        if (role === "kitchen") {
+          setKitchenCode(newCode.trim());
+        } else {
+          setWaiterCode(newCode.trim());
+        }
+        showToast("✅ Staff access code updated successfully!");
+      } else {
+        const data = await res.json();
+        showToast(`❌ ${data.error || "Failed to update code."}`);
+      }
+    } catch {
+      showToast("❌ Network error.");
+    } finally {
+      setIsSaving(null);
+    }
   };
 
-  const handleToggleStatus = (id: string) => {
-    setStaff((p) => p.map((s) => s.id === id ? { ...s, status: s.status === "Active" ? "Offline" : "Active" } : s));
-    setSelectedStaff(null);
-    showToast("Staff status updated");
+  const handleRegenerate = (role: "kitchen" | "waiter") => {
+    const prefix = role.toUpperCase();
+    const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
+    let random = "";
+    for (let i = 0; i < 6; i++) {
+      random += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    const newGenerated = `${prefix}-${random}`;
+    
+    if (role === "kitchen") {
+      setEditKitchen(newGenerated);
+      handleSaveCode("kitchen", newGenerated);
+    } else {
+      setEditWaiter(newGenerated);
+      handleSaveCode("waiter", newGenerated);
+    }
   };
 
-  const handleRemoveStaff = (id: string) => {
-    setStaff((p) => p.filter((s) => s.id !== id));
-    setSelectedStaff(null);
-    showToast("Staff member removed");
+  const handleCopy = (codeText: string) => {
+    if (!codeText) return;
+    navigator.clipboard.writeText(codeText);
+    showToast("📋 Code copied to clipboard!");
   };
+
+  if (isLoading) {
+    return (
+      <div className="h-full flex items-center justify-center">
+        <span className="material-symbols-outlined animate-spin text-primary" style={{ fontSize: "36px" }}>
+          progress_activity
+        </span>
+      </div>
+    );
+  }
 
   return (
     <div className="h-full flex flex-col">
-      <div className="flex justify-between items-center mb-xl">
+      {/* Header */}
+      <div className="mb-xl">
+        <h1 className="text-display-sm font-bold text-on-background">Staff Management</h1>
+        <p className="text-body-md mt-xs text-on-surface-variant max-w-[700px]">
+          Manage your team&apos;s access codes. Waiters and kitchen staff do not need email accounts. 
+          Instead, they log in directly using the unique codes configured below.
+        </p>
+      </div>
+
+      {/* Access Cards Grid */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-xl max-w-[1000px]">
+        {/* Kitchen Access Card */}
+        <div className="bg-surface-container-lowest rounded-3xl border border-outline-variant p-xl shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between">
+          <div>
+            <div className="flex justify-between items-start mb-lg">
+              <div className="w-12 h-12 rounded-2xl bg-amber-500/10 flex items-center justify-center text-amber-500">
+                <span className="material-symbols-outlined" style={{ fontSize: "28px" }}>skillet</span>
+              </div>
+              <span className="flex items-center gap-xs text-xs font-bold text-green-600 bg-green-50 px-sm py-[4px] rounded-full border border-green-100">
+                <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
+                Active
+              </span>
+            </div>
+
+            <h3 className="text-headline-sm font-bold mb-xs">Kitchen Staff</h3>
+            <p className="text-sm text-on-surface-variant mb-xl">
+              Provides direct read/write access to the Kitchen Order screen (KDS) showing incoming orders.
+            </p>
+
+            {/* Code Field */}
+            <div className="space-y-sm mb-lg">
+              <label className="text-xs font-bold uppercase tracking-wider block text-on-surface-variant">
+                Kitchen Access Code
+              </label>
+              <div className="flex gap-sm">
+                <input
+                  type="text"
+                  value={editKitchen}
+                  onChange={(e) => setEditKitchen(e.target.value)}
+                  className="flex-1 p-sm rounded-xl border border-outline-variant bg-surface-container-low focus:outline-none focus:border-primary font-mono tracking-wider text-lg"
+                  placeholder="e.g. KITCHEN123"
+                />
+                <button
+                  onClick={() => handleCopy(kitchenCode)}
+                  disabled={!kitchenCode}
+                  className="w-11 h-11 rounded-xl border border-outline-variant hover:bg-surface-container-high flex items-center justify-center text-on-surface-variant hover:text-primary transition-colors cursor-pointer disabled:opacity-50"
+                  title="Copy Access Code"
+                >
+                  <span className="material-symbols-outlined" style={{ fontSize: "20px" }}>content_copy</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex gap-sm pt-md border-t border-outline-variant">
+            <button
+              onClick={() => handleSaveCode("kitchen", editKitchen)}
+              disabled={isSaving !== null || editKitchen.trim() === kitchenCode}
+              className="flex-1 py-sm rounded-xl font-bold text-white transition-all hover:opacity-90 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center gap-xs"
+              style={{ background: "linear-gradient(135deg, var(--color-primary), var(--color-primary-container))" }}
+            >
+              {isSaving === "kitchen" ? (
+                <>
+                  <span className="material-symbols-outlined animate-spin text-[16px]">progress_activity</span>
+                  Saving
+                </>
+              ) : (
+                <>
+                  <span className="material-symbols-outlined text-[16px]">save</span>
+                  Save Code
+                </>
+              )}
+            </button>
+            <button
+              onClick={() => handleRegenerate("kitchen")}
+              disabled={isSaving !== null}
+              className="py-sm px-md rounded-xl font-bold bg-surface-container-high border border-outline-variant hover:bg-surface-container transition-colors disabled:opacity-50 cursor-pointer flex items-center gap-xs text-sm"
+            >
+              <span className="material-symbols-outlined text-[16px]">refresh</span>
+              Regenerate
+            </button>
+          </div>
+        </div>
+
+        {/* Waiter Access Card */}
+        <div className="bg-surface-container-lowest rounded-3xl border border-outline-variant p-xl shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between">
+          <div>
+            <div className="flex justify-between items-start mb-lg">
+              <div className="w-12 h-12 rounded-2xl bg-green-500/10 flex items-center justify-center text-green-600">
+                <span className="material-symbols-outlined" style={{ fontSize: "28px" }}>room_service</span>
+              </div>
+              <span className="flex items-center gap-xs text-xs font-bold text-green-600 bg-green-50 px-sm py-[4px] rounded-full border border-green-100">
+                <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
+                Active
+              </span>
+            </div>
+
+            <h3 className="text-headline-sm font-bold mb-xs">Waiter / POS Staff</h3>
+            <p className="text-sm text-on-surface-variant mb-xl">
+              Provides access to the POS / Waiter screen to manage tables, place orders, and print receipts.
+            </p>
+
+            {/* Code Field */}
+            <div className="space-y-sm mb-lg">
+              <label className="text-xs font-bold uppercase tracking-wider block text-on-surface-variant">
+                Waiter Access Code
+              </label>
+              <div className="flex gap-sm">
+                <input
+                  type="text"
+                  value={editWaiter}
+                  onChange={(e) => setEditWaiter(e.target.value)}
+                  className="flex-1 p-sm rounded-xl border border-outline-variant bg-surface-container-low focus:outline-none focus:border-primary font-mono tracking-wider text-lg"
+                  placeholder="e.g. WAITER123"
+                />
+                <button
+                  onClick={() => handleCopy(waiterCode)}
+                  disabled={!waiterCode}
+                  className="w-11 h-11 rounded-xl border border-outline-variant hover:bg-surface-container-high flex items-center justify-center text-on-surface-variant hover:text-primary transition-colors cursor-pointer disabled:opacity-50"
+                  title="Copy Access Code"
+                >
+                  <span className="material-symbols-outlined" style={{ fontSize: "20px" }}>content_copy</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex gap-sm pt-md border-t border-outline-variant">
+            <button
+              onClick={() => handleSaveCode("waiter", editWaiter)}
+              disabled={isSaving !== null || editWaiter.trim() === waiterCode}
+              className="flex-1 py-sm rounded-xl font-bold text-white transition-all hover:opacity-90 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center gap-xs"
+              style={{ background: "linear-gradient(135deg, var(--color-primary), var(--color-primary-container))" }}
+            >
+              {isSaving === "waiter" ? (
+                <>
+                  <span className="material-symbols-outlined animate-spin text-[16px]">progress_activity</span>
+                  Saving
+                </>
+              ) : (
+                <>
+                  <span className="material-symbols-outlined text-[16px]">save</span>
+                  Save Code
+                </>
+              )}
+            </button>
+            <button
+              onClick={() => handleRegenerate("waiter")}
+              disabled={isSaving !== null}
+              className="py-sm px-md rounded-xl font-bold bg-surface-container-high border border-outline-variant hover:bg-surface-container transition-colors disabled:opacity-50 cursor-pointer flex items-center gap-xs text-sm"
+            >
+              <span className="material-symbols-outlined text-[16px]">refresh</span>
+              Regenerate
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Guide Banner */}
+      <div className="mt-xl max-w-[1000px] bg-primary/5 rounded-3xl p-xl border border-primary/20 flex gap-md items-start">
+        <span className="material-symbols-outlined text-primary" style={{ fontSize: "28px" }}>info</span>
         <div>
-          <h1 className="text-display-sm font-bold text-on-background">Staff Management</h1>
-          <p className="text-body-md mt-xs text-on-surface-variant">Manage your team&apos;s access, roles, and PIN codes.</p>
-        </div>
-        <button onClick={() => setShowAddModal(true)}
-          className="px-lg py-sm rounded-xl font-bold text-white transition-all hover:opacity-90 active:scale-95 shadow-md flex items-center gap-sm"
-          style={{ background: "linear-gradient(135deg, var(--color-primary), var(--color-primary-container))" }}>
-          <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>person_add</span>
-          Add Staff
-        </button>
-      </div>
-
-      {/* Toolbar */}
-      <div className="flex items-center justify-between mb-lg">
-        <div className="relative w-[300px]">
-          <span className="material-symbols-outlined absolute left-sm top-1/2 -translate-y-1/2 text-on-surface-variant">search</span>
-          <input type="text" placeholder="Search by name or role..." value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-[40px] pr-md py-sm rounded-xl bg-surface-container-lowest border border-outline-variant focus:outline-none focus:border-primary transition-colors" />
-        </div>
-        <div className="text-sm text-on-surface-variant font-bold">
-          {filtered.filter((s) => s.status === "Active").length} active / {filtered.length} total
+          <h4 className="font-bold text-lg text-primary mb-xs">How do staff members log in?</h4>
+          <p className="text-sm text-on-surface-variant leading-relaxed">
+            Direct your staff to the regular login screen. Instruct them to select the <strong>Staff Code</strong> tab, 
+            enter their respective code (e.g., your Kitchen Access Code or Waiter Access Code), and click <strong>Sign In</strong>. 
+            They will be logged in immediately and routed to their work views.
+          </p>
         </div>
       </div>
 
-      {/* Table */}
-      <div className="flex-1 bg-surface-container-lowest rounded-3xl border border-outline-variant shadow-sm overflow-hidden flex flex-col">
-        <div className="grid grid-cols-6 gap-md p-md bg-surface-container font-label-md font-bold text-on-surface-variant uppercase tracking-wider"
-          style={{ borderBottom: "1px solid var(--color-outline-variant)" }}>
-          <div className="col-span-1">Employee</div>
-          <div className="col-span-1">Role</div>
-          <div className="col-span-1">Status</div>
-          <div className="col-span-1">Login PIN</div>
-          <div className="col-span-1">Last Active</div>
-          <div className="col-span-1 text-right">Actions</div>
-        </div>
-
-        <div className="flex-1 overflow-y-auto custom-scrollbar">
-          {filtered.map((s, idx) => (
-            <div key={s.id}
-              className="grid grid-cols-6 gap-md p-md items-center transition-colors hover:bg-surface-container-low"
-              style={{ borderBottom: idx < filtered.length - 1 ? "1px solid var(--color-outline-variant)" : "none" }}>
-              <div className="col-span-1 flex items-center gap-sm">
-                <div className="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-xs uppercase">
-                  {s.name.substring(0, 2)}
-                </div>
-                <div>
-                  <p className="font-bold">{s.name}</p>
-                  <p className="text-xs text-on-surface-variant">{s.id}</p>
-                </div>
-              </div>
-              <div className="col-span-1">
-                <span className="px-sm py-[2px] rounded-full text-xs font-bold bg-surface-container-high border border-outline-variant">{s.role}</span>
-              </div>
-              <div className="col-span-1">
-                <span className={`flex items-center gap-xs text-xs font-bold ${s.status === "Active" ? "text-green-600" : "text-on-surface-variant"}`}>
-                  <span className={`w-2 h-2 rounded-full ${s.status === "Active" ? "bg-green-500" : "bg-slate-400"}`} />
-                  {s.status}
-                </span>
-              </div>
-              <div className="col-span-1 font-price-display font-bold text-on-surface-variant tracking-widest text-lg">****</div>
-              <div className="col-span-1 text-sm text-on-surface-variant">{s.lastActive}</div>
-              <div className="col-span-1 flex justify-end gap-sm">
-                <button title="Reset PIN" onClick={() => { setShowPinModal(s); setNewPin(""); }}
-                  className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-surface-container-high transition-colors text-primary">
-                  <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>key</span>
-                </button>
-                <button title="More Options" onClick={() => setSelectedStaff(s)}
-                  className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-surface-container-high transition-colors text-on-surface-variant">
-                  <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>more_vert</span>
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* ── Add Staff Modal ── */}
-      {showAddModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-md" style={{ backgroundColor: "rgba(9,29,46,0.6)", backdropFilter: "blur(4px)" }}>
-          <div className="w-full max-w-md rounded-3xl p-xl shadow-2xl animate-fade-up" style={{ backgroundColor: "var(--color-surface-container-lowest)" }}>
-            <div className="flex justify-between items-center mb-lg">
-              <h2 className="text-headline-md">Add New Staff</h2>
-              <button onClick={() => setShowAddModal(false)} className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-surface-container" style={{ color: "var(--color-on-surface-variant)" }}>
-                <span className="material-symbols-outlined" style={{ fontSize: "20px" }}>close</span>
-              </button>
-            </div>
-            <div className="space-y-md">
-              <div>
-                <label className="text-xs font-bold uppercase tracking-wider block mb-xs" style={{ color: "var(--color-on-surface-variant)" }}>Full Name</label>
-                <input type="text" placeholder="Ahmed Bouazza" value={newStaff.name}
-                  onChange={(e) => setNewStaff((p) => ({ ...p, name: e.target.value }))}
-                  className="w-full rounded-xl text-sm focus:outline-none"
-                  style={{ padding: "12px 16px", backgroundColor: "var(--color-surface-container-low)", border: "1.5px solid var(--color-outline-variant)", color: "var(--color-on-surface)" }} />
-              </div>
-              <div>
-                <label className="text-xs font-bold uppercase tracking-wider block mb-xs" style={{ color: "var(--color-on-surface-variant)" }}>Role</label>
-                <select value={newStaff.role} onChange={(e) => setNewStaff((p) => ({ ...p, role: e.target.value }))}
-                  className="w-full rounded-xl text-sm focus:outline-none"
-                  style={{ padding: "12px 16px", backgroundColor: "var(--color-surface-container-low)", border: "1.5px solid var(--color-outline-variant)", color: "var(--color-on-surface)" }}>
-                  {ROLES.map((r) => <option key={r}>{r}</option>)}
-                </select>
-              </div>
-              <p className="text-xs" style={{ color: "var(--color-on-surface-variant)" }}>A random 4-digit PIN will be generated automatically.</p>
-              <button onClick={handleAddStaff}
-                className="w-full py-md rounded-2xl font-bold text-white transition-all hover:opacity-90 active:scale-95"
-                style={{ background: "linear-gradient(135deg, var(--color-primary), var(--color-primary-container))" }}>
-                Add to Team
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ── Reset PIN Modal ── */}
-      {showPinModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-md" style={{ backgroundColor: "rgba(9,29,46,0.6)", backdropFilter: "blur(4px)" }}>
-          <div className="w-full max-w-sm rounded-3xl p-xl shadow-2xl animate-fade-up" style={{ backgroundColor: "var(--color-surface-container-lowest)" }}>
-            <div className="flex justify-between items-center mb-lg">
-              <h2 className="text-headline-md">Reset PIN</h2>
-              <button onClick={() => setShowPinModal(null)} className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-surface-container" style={{ color: "var(--color-on-surface-variant)" }}>
-                <span className="material-symbols-outlined" style={{ fontSize: "20px" }}>close</span>
-              </button>
-            </div>
-            <p className="text-sm mb-lg" style={{ color: "var(--color-on-surface-variant)" }}>Set a new 4-digit PIN for <strong>{showPinModal.name}</strong>.</p>
-            <div className="space-y-md">
-              <input type="number" maxLength={4} placeholder="New 4-digit PIN" value={newPin}
-                onChange={(e) => setNewPin(e.target.value.slice(0, 4))}
-                className="w-full rounded-xl text-sm text-center focus:outline-none tracking-[8px] font-bold font-price-display"
-                style={{ padding: "16px", backgroundColor: "var(--color-surface-container-low)", border: "1.5px solid var(--color-outline-variant)", color: "var(--color-on-surface)", fontSize: "24px" }} />
-              <button onClick={handleResetPin}
-                disabled={newPin.length < 4}
-                className="w-full py-md rounded-2xl font-bold text-white transition-all hover:opacity-90 active:scale-95 disabled:opacity-40"
-                style={{ background: "linear-gradient(135deg, var(--color-primary), var(--color-primary-container))" }}>
-                Confirm New PIN
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ── Staff Options Modal ── */}
-      {selectedStaff && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-md" style={{ backgroundColor: "rgba(9,29,46,0.6)", backdropFilter: "blur(4px)" }}>
-          <div className="w-full max-w-sm rounded-3xl p-xl shadow-2xl animate-fade-up" style={{ backgroundColor: "var(--color-surface-container-lowest)" }}>
-            <div className="flex justify-between items-center mb-lg">
-              <h2 className="text-headline-md">{selectedStaff.name}</h2>
-              <button onClick={() => setSelectedStaff(null)} className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-surface-container" style={{ color: "var(--color-on-surface-variant)" }}>
-                <span className="material-symbols-outlined" style={{ fontSize: "20px" }}>close</span>
-              </button>
-            </div>
-            <div className="space-y-sm">
-              <button onClick={() => handleToggleStatus(selectedStaff.id)}
-                className="w-full flex items-center gap-md px-md py-sm rounded-xl hover:bg-surface-container transition-colors text-left">
-                <span className="material-symbols-outlined" style={{ fontSize: "20px", color: "#0891b2" }}>swap_horiz</span>
-                <span className="font-bold">Mark as {selectedStaff.status === "Active" ? "Offline" : "Active"}</span>
-              </button>
-              <button onClick={() => { setShowPinModal(selectedStaff); setSelectedStaff(null); setNewPin(""); }}
-                className="w-full flex items-center gap-md px-md py-sm rounded-xl hover:bg-surface-container transition-colors text-left">
-                <span className="material-symbols-outlined" style={{ fontSize: "20px", color: "var(--color-primary)" }}>key</span>
-                <span className="font-bold">Reset PIN</span>
-              </button>
-              <button onClick={() => handleRemoveStaff(selectedStaff.id)}
-                className="w-full flex items-center gap-md px-md py-sm rounded-xl hover:bg-red-50 transition-colors text-left">
-                <span className="material-symbols-outlined" style={{ fontSize: "20px", color: "var(--color-error)" }}>person_remove</span>
-                <span className="font-bold" style={{ color: "var(--color-error)" }}>Remove from Team</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
+      {/* Toast Notification */}
       {toast && (
         <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[100] animate-fade-up">
           <div className="px-lg py-md rounded-2xl shadow-2xl font-bold text-sm text-white"

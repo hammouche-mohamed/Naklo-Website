@@ -9,77 +9,17 @@ type FilterTab = "all" | OrderStatus;
 interface OrderItem {
   qty: number;
   name: string;
-  note?: string;
+  notes?: string;
 }
 
 interface Order {
   id: string;
-  table: string;
+  tableId: string | null;
+  table?: { number: string };
   status: OrderStatus;
   items: OrderItem[];
-  time: string;
-  elapsed: string;
-  statusLabel: string;
+  createdAt: string;
 }
-
-/* ─── Mock Data ──────────────────────────────────────────── */
-const initialOrders: Order[] = [
-  {
-    id: "#8842",
-    table: "14",
-    status: "new",
-    statusLabel: "New",
-    items: [
-      { qty: 2, name: "Traditional Couscous", note: "Extra spicy harissa, lamb shank" },
-      { qty: 1, name: "Mechoui Platter" },
-      { qty: 3, name: "Mint Tea Pot" },
-    ],
-    time: "18:45",
-    elapsed: "2 min",
-  },
-  {
-    id: "#8839",
-    table: "05",
-    status: "preparing",
-    statusLabel: "Preparing",
-    items: [
-      { qty: 1, name: "Chorba Frik" },
-      { qty: 1, name: "Borek Sampler" },
-    ],
-    time: "18:35",
-    elapsed: "12 min",
-  },
-  {
-    id: "#8835",
-    table: "21",
-    status: "ready",
-    statusLabel: "Ready",
-    items: [{ qty: 4, name: "Classic Burger", note: "Well done, no onions" }],
-    time: "18:20",
-    elapsed: "27 min",
-  },
-  {
-    id: "#8831",
-    table: "08",
-    status: "delayed",
-    statusLabel: "Delayed",
-    items: [
-      { qty: 2, name: "Grilled Octopus" },
-      { qty: 2, name: "Saffron Rice" },
-    ],
-    time: "18:05",
-    elapsed: "42 min",
-  },
-  {
-    id: "#8829",
-    table: "12",
-    status: "preparing",
-    statusLabel: "Preparing",
-    items: [{ qty: 1, name: "Waiting for grill space..." }],
-    time: "18:00",
-    elapsed: "47 min",
-  },
-];
 
 /* ─── Status config ──────────────────────────────────────── */
 const statusConfig: Record<OrderStatus, {
@@ -89,6 +29,7 @@ const statusConfig: Record<OrderStatus, {
   elapsedColor: string;
   elapsedIcon: string;
   accentColor: string;
+  statusLabel: string;
   nextAction: { label: string; action: "prepare" | "ready" | "bump" | "recall" } | null;
 }> = {
   new: {
@@ -98,6 +39,7 @@ const statusConfig: Record<OrderStatus, {
     elapsedColor: "#fea520",
     elapsedIcon: "timer",
     accentColor: "#fea520",
+    statusLabel: "New",
     nextAction: { label: "PREPARE", action: "prepare" },
   },
   preparing: {
@@ -107,6 +49,7 @@ const statusConfig: Record<OrderStatus, {
     elapsedColor: "#ffb595",
     elapsedIcon: "timer",
     accentColor: "#ffb595",
+    statusLabel: "Preparing",
     nextAction: { label: "MARK READY", action: "ready" },
   },
   ready: {
@@ -116,6 +59,7 @@ const statusConfig: Record<OrderStatus, {
     elapsedColor: "#4ade80",
     elapsedIcon: "check_circle",
     accentColor: "#4ade80",
+    statusLabel: "Ready",
     nextAction: { label: "SERVED ✓", action: "bump" },
   },
   delayed: {
@@ -125,6 +69,7 @@ const statusConfig: Record<OrderStatus, {
     elapsedColor: "#f87171",
     elapsedIcon: "priority_high",
     accentColor: "#f87171",
+    statusLabel: "Delayed",
     nextAction: { label: "PREPARE", action: "prepare" },
   },
   completed: {
@@ -134,6 +79,7 @@ const statusConfig: Record<OrderStatus, {
     elapsedColor: "#94a3b8",
     elapsedIcon: "done_all",
     accentColor: "#94a3b8",
+    statusLabel: "Completed",
     nextAction: { label: "UNDO / RECALL", action: "recall" },
   },
 };
@@ -149,83 +95,76 @@ const filterTabs: { id: FilterTab; label: string }[] = [
 
 /* ─── Component ──────────────────────────────────────────── */
 export default function KitchenDisplayPage() {
-  const [orders, setOrders] = useState<Order[]>(initialOrders);
+  const [orders, setOrders] = useState<Order[]>([]);
   const [clock, setClock] = useState("");
   const [filter, setFilter] = useState<FilterTab>("all");
-  
-  // New Order Modal State
-  const [showNewOrderModal, setShowNewOrderModal] = useState(false);
-  const [orderType, setOrderType] = useState<"dine-in" | "takeaway" | "delivery">("dine-in");
-  const [tableNum, setTableNum] = useState("");
-  const [cart, setCart] = useState<{name: string, qty: number}[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [now, setNow] = useState(new Date());
 
-  const MENU_CATEGORIES = [
-    { name: "Mains", items: ["Traditional Couscous", "Mechoui Platter", "Classic Burger", "Grilled Octopus"] },
-    { name: "Starters", items: ["Chorba Frik", "Borek Sampler", "Saffron Rice"] },
-    { name: "Drinks", items: ["Mint Tea Pot", "Coca Cola", "Water"] }
-  ];
+  const fetchOrders = async () => {
+    try {
+      const res = await fetch("/api/kitchen/orders");
+      if (res.ok) {
+        const data = await res.json();
+        setOrders(data.orders);
+      }
+    } catch (e) {
+      console.error(e);
+    } finally {
+      setLoading(false);
+    }
+  };
 
-  const handleAction = (orderId: string, action: "prepare" | "ready" | "bump" | "recall") => {
-    setOrders((prev) => {
-      return prev.map((o) => {
-        if (o.id !== orderId) return o;
-        if (action === "prepare") return { ...o, status: "preparing" as OrderStatus, statusLabel: "Preparing" };
-        if (action === "ready") return { ...o, status: "ready" as OrderStatus, statusLabel: "Ready" };
-        if (action === "bump") return { ...o, status: "completed" as OrderStatus, statusLabel: "Served" };
-        if (action === "recall") return { ...o, status: "ready" as OrderStatus, statusLabel: "Ready" };
-        return o;
+  useEffect(() => {
+    fetchOrders();
+    const interval = setInterval(fetchOrders, 5000); // poll every 5s
+    return () => clearInterval(interval);
+  }, []);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const d = new Date();
+      setClock(d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+      setNow(d);
+    }, 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const handleAction = async (orderId: string, action: "prepare" | "ready" | "bump" | "recall") => {
+    let newStatus: OrderStatus = "new";
+    if (action === "prepare") newStatus = "preparing";
+    if (action === "ready") newStatus = "ready";
+    if (action === "bump") newStatus = "completed";
+    if (action === "recall") newStatus = "ready";
+
+    // Optimistic update
+    setOrders((prev) => prev.map((o) => o.id === orderId ? { ...o, status: newStatus } : o));
+
+    try {
+      await fetch(`/api/kitchen/orders/${orderId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: newStatus }),
       });
-    });
-  };
-
-  const handleNewOrder = () => {
-    setShowNewOrderModal(true);
-  };
-
-  const submitOrder = () => {
-    if (cart.length === 0) return;
-    const newId = `#88${Math.floor(Math.random() * 900 + 100)}`;
-    const tableStr = orderType === "dine-in" ? (tableNum || "Walk-in") : orderType === "takeaway" ? "Takeaway" : "Delivery";
-    
-    const newOrder: Order = {
-      id: newId,
-      table: tableStr,
-      status: "new",
-      statusLabel: "New",
-      items: cart,
-      time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      elapsed: "0 min",
-    };
-    setOrders((prev) => [newOrder, ...prev]);
-    setShowNewOrderModal(false);
-    setCart([]);
-    setTableNum("");
-    setOrderType("dine-in");
-  };
-
-  const toggleCartItem = (name: string) => {
-    setCart((prev) => {
-      const existing = prev.find(item => item.name === name);
-      if (existing) {
-        return prev.filter(item => item.name !== name);
-      } else {
-        return [...prev, { name, qty: 1 }];
-      }
-    });
-  };
-
-  const updateCartQty = (name: string, delta: number) => {
-    setCart((prev) => prev.map(item => {
-      if (item.name === name) {
-        return { ...item, qty: Math.max(1, item.qty + delta) };
-      }
-      return item;
-    }));
+    } catch (e) {
+      console.error("Failed to update status", e);
+      // Revert on error
+      fetchOrders();
+    }
   };
 
   const filteredOrders = filter === "all" ? orders.filter(o => o.status !== "completed") : orders.filter((o) => o.status === filter);
-
   const countByStatus = (s: OrderStatus) => orders.filter((o) => o.status === s).length;
+
+  const getElapsedStr = (createdAtStr: string) => {
+    const created = new Date(createdAtStr);
+    const diffMins = Math.floor((now.getTime() - created.getTime()) / 60000);
+    return diffMins < 1 ? "< 1 min" : `${diffMins} min`;
+  };
+
+  if (loading) {
+    return <div className="min-h-screen bg-[#091d2e] flex items-center justify-center font-display-lg text-[#ffb595] text-xl">Loading Orders...</div>;
+  }
 
   return (
     <div
@@ -249,9 +188,6 @@ export default function KitchenDisplayPage() {
                 Kitchen Display
               </h1>
             </div>
-            <span className="font-label-md" style={{ color: "rgba(255,181,149,0.55)", fontSize: "11px", paddingLeft: "40px" }}>
-              Dar Zitoun — Terminal 01
-            </span>
           </div>
 
           {/* Clock */}
@@ -259,7 +195,7 @@ export default function KitchenDisplayPage() {
             className="px-md py-xs rounded-xl font-price-display"
             style={{ backgroundColor: "rgba(255,181,149,0.1)", color: "#ffb595", fontSize: "22px", letterSpacing: "0.05em", fontFamily: "var(--font-geist), monospace" }}
           >
-            {clock}
+            {clock || "--:--"}
           </div>
         </div>
 
@@ -291,15 +227,6 @@ export default function KitchenDisplayPage() {
               {orders.filter(o => o.status !== "completed").length}
             </span>
           </div>
-
-          <button
-            onClick={handleNewOrder}
-            className="font-bold px-lg py-sm rounded-xl flex items-center gap-sm transition-all active:scale-95 shadow-lg"
-            style={{ background: "linear-gradient(135deg, #9e3d00, #c64f00)", color: "white", fontSize: "14px" }}
-          >
-            <span className="material-symbols-outlined" style={{ fontSize: "18px", fontVariationSettings: "'FILL' 1" }}>add_circle</span>
-            New Order
-          </button>
         </div>
       </header>
 
@@ -370,6 +297,7 @@ export default function KitchenDisplayPage() {
           <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-lg">
             {filteredOrders.map((order, idx) => {
               const cfg = statusConfig[order.status];
+              const timeStr = new Date(order.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
               return (
                 <div
                   key={order.id}
@@ -377,7 +305,6 @@ export default function KitchenDisplayPage() {
                   style={{
                     backgroundColor: "#1a2f42",
                     minHeight: "380px",
-                    animationDelay: `${idx * 60}ms`,
                   }}
                 >
                   {/* Card Header */}
@@ -391,7 +318,7 @@ export default function KitchenDisplayPage() {
                         className="font-display-lg leading-none mt-xs"
                         style={{ fontSize: "52px", color: "#ffb595", fontFamily: "var(--font-be-vietnam), sans-serif", fontWeight: 800 }}
                       >
-                        {order.table}
+                        {order.table?.number || "TA"}
                       </h2>
                     </div>
                     <div className="text-right">
@@ -399,10 +326,10 @@ export default function KitchenDisplayPage() {
                         className="inline-block px-sm py-xs rounded-full text-xs font-bold uppercase mb-xs"
                         style={{ backgroundColor: cfg.badgeBg, color: cfg.badgeColor, letterSpacing: "0.05em" }}
                       >
-                        {order.statusLabel}
+                        {cfg.statusLabel}
                       </span>
                       <p className="font-label-md" style={{ color: "rgba(237,244,255,0.4)", fontSize: "11px" }}>
-                        {order.id}
+                        #{order.id.slice(-4)}
                       </p>
                     </div>
                   </div>
@@ -428,9 +355,9 @@ export default function KitchenDisplayPage() {
                           <p className="font-bold" style={{ color: "#edf4ff", fontSize: "15px" }}>
                             {item.name}
                           </p>
-                          {item.note && (
+                          {item.notes && (
                             <p className="mt-xs italic" style={{ color: "rgba(237,244,255,0.45)", fontSize: "12px" }}>
-                              {item.note}
+                              {item.notes}
                             </p>
                           )}
                         </div>
@@ -444,14 +371,14 @@ export default function KitchenDisplayPage() {
                     <div className="flex justify-between items-center mb-md">
                       <div className="flex items-center gap-xs" style={{ color: "rgba(237,244,255,0.4)" }}>
                         <span className="material-symbols-outlined" style={{ fontSize: "14px" }}>schedule</span>
-                        <span className="font-label-md" style={{ fontSize: "12px" }}>{order.time}</span>
+                        <span className="font-label-md" style={{ fontSize: "12px" }}>{timeStr}</span>
                       </div>
                       <div className="flex items-center gap-xs font-bold"
                         style={{ color: cfg.elapsedColor, fontSize: "13px", fontFamily: "var(--font-geist), monospace" }}>
                         <span className="material-symbols-outlined" style={{ fontSize: "16px", fontVariationSettings: "'FILL' 1" }}>
                           {cfg.elapsedIcon}
                         </span>
-                        {order.elapsed}
+                        {getElapsedStr(order.createdAt)}
                       </div>
                     </div>
 
@@ -485,112 +412,6 @@ export default function KitchenDisplayPage() {
         )}
       </main>
 
-      {/* ── New Order Modal ── */}
-      {showNewOrderModal && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-md" style={{ backgroundColor: "rgba(9,29,46,0.8)", backdropFilter: "blur(8px)" }}>
-          <div className="w-[500px] max-w-full rounded-3xl p-xl shadow-2xl animate-fade-up flex flex-col" style={{ backgroundColor: "#152636", maxHeight: "90vh" }}>
-            <div className="flex justify-between items-center mb-lg flex-shrink-0">
-              <h2 className="text-headline-md font-bold" style={{ color: "#ffb595" }}>Create New Order</h2>
-              <button onClick={() => setShowNewOrderModal(false)} className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-white/10" style={{ color: "rgba(237,244,255,0.6)" }}>
-                <span className="material-symbols-outlined" style={{ fontSize: "20px" }}>close</span>
-              </button>
-            </div>
-            
-            <div className="space-y-lg overflow-y-auto custom-scrollbar pr-sm pb-sm flex-1">
-              
-              {/* Order Type */}
-              <div>
-                <label className="text-xs font-bold uppercase tracking-wider block mb-sm" style={{ color: "rgba(237,244,255,0.6)" }}>Order Type</label>
-                <div className="grid grid-cols-3 gap-sm">
-                  {[
-                    { id: "dine-in", label: "Table (Dine-in)", icon: "table_restaurant" },
-                    { id: "takeaway", label: "À Emporter", icon: "takeout_dining" },
-                    { id: "delivery", label: "Delivery", icon: "moped" },
-                  ].map((t) => (
-                    <button key={t.id} onClick={() => setOrderType(t.id as any)}
-                      className="flex flex-col items-center justify-center p-sm rounded-xl border-2 transition-all"
-                      style={orderType === t.id ? {
-                        borderColor: "#fea520", backgroundColor: "rgba(254,165,32,0.1)", color: "#fea520"
-                      } : {
-                        borderColor: "rgba(140,113,102,0.2)", backgroundColor: "transparent", color: "rgba(237,244,255,0.6)"
-                      }}>
-                      <span className="material-symbols-outlined mb-xs" style={{ fontSize: "24px" }}>{t.icon}</span>
-                      <span className="text-[10px] font-bold uppercase tracking-wider">{t.label}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Table Number (Only for Dine-in) */}
-              {orderType === "dine-in" && (
-                <div className="animate-fade-up">
-                  <label className="text-xs font-bold uppercase tracking-wider block mb-sm" style={{ color: "rgba(237,244,255,0.6)" }}>Table Number</label>
-                  <input type="text" placeholder="e.g. 14" value={tableNum} onChange={(e) => setTableNum(e.target.value)}
-                    className="w-full rounded-xl text-sm focus:outline-none"
-                    style={{ padding: "12px 16px", backgroundColor: "rgba(0,0,0,0.2)", border: "1px solid rgba(140,113,102,0.2)", color: "#edf4ff" }} />
-                </div>
-              )}
-
-              {/* Items by Category */}
-              <div>
-                <label className="text-xs font-bold uppercase tracking-wider block mb-sm" style={{ color: "rgba(237,244,255,0.6)" }}>Select Items</label>
-                
-                <div className="space-y-md mb-md">
-                  {MENU_CATEGORIES.map((cat) => (
-                    <div key={cat.name}>
-                      <h3 className="text-xs font-bold mb-xs" style={{ color: "#ffb595" }}>{cat.name}</h3>
-                      <div className="grid grid-cols-2 gap-sm">
-                        {cat.items.map((item) => {
-                          const inCart = cart.find(c => c.name === item);
-                          return (
-                            <button key={item} onClick={() => toggleCartItem(item)}
-                              className="p-sm rounded-xl text-left border transition-all flex items-center justify-between"
-                              style={inCart ? {
-                                borderColor: "#16a34a", backgroundColor: "rgba(22,163,74,0.1)", color: "#4ade80"
-                              } : {
-                                borderColor: "rgba(140,113,102,0.2)", backgroundColor: "rgba(0,0,0,0.2)", color: "rgba(237,244,255,0.8)"
-                              }}>
-                              <span className="text-xs font-bold truncate pr-2">{item}</span>
-                              {inCart && <span className="material-symbols-outlined flex-shrink-0" style={{ fontSize: "16px" }}>check_circle</span>}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                {/* Selected Items List */}
-                {cart.length > 0 && (
-                  <div className="p-md rounded-xl bg-black/20 border border-white/10 space-y-sm">
-                    {cart.map((c) => (
-                      <div key={c.name} className="flex justify-between items-center text-sm" style={{ color: "#edf4ff" }}>
-                        <span className="font-bold">{c.name}</span>
-                        <div className="flex items-center gap-xs">
-                          <button onClick={() => updateCartQty(c.name, -1)} className="w-6 h-6 rounded flex items-center justify-center bg-white/10 hover:bg-white/20">-</button>
-                          <span className="w-6 text-center font-bold">{c.qty}</span>
-                          <button onClick={() => updateCartQty(c.name, 1)} className="w-6 h-6 rounded flex items-center justify-center bg-white/10 hover:bg-white/20">+</button>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-            </div>
-            
-            <div className="pt-lg flex-shrink-0" style={{ borderTop: "1px solid rgba(140,113,102,0.2)" }}>
-              <button onClick={submitOrder} disabled={cart.length === 0}
-                className="w-full py-md rounded-2xl font-bold text-white transition-all active:scale-95 disabled:opacity-40"
-                style={{ background: "linear-gradient(135deg, #9e3d00, #c64f00)" }}>
-                Send to Kitchen ({cart.reduce((a, b) => a + b.qty, 0)} items)
-              </button>
-            </div>
-
-          </div>
-        </div>
-      )}
-
       {/* ── Status Footer ── */}
       <footer
         className="fixed bottom-0 left-0 w-full z-50 flex justify-between items-center px-lg"
@@ -607,11 +428,11 @@ export default function KitchenDisplayPage() {
           </span>
           <span className="flex items-center gap-xs font-label-md" style={{ fontSize: "11px", color: "rgba(237,244,255,0.4)" }}>
             <span className="w-2 h-2 rounded-full" style={{ backgroundColor: "#9e3d00" }} />
-            Printer Ready
+            Polling Active
           </span>
         </div>
         <div className="font-label-md" style={{ fontSize: "11px", color: "rgba(237,244,255,0.3)" }}>
-          Naklo KDS v2.4.1
+          Naklo KDS Live
         </div>
       </footer>
     </div>

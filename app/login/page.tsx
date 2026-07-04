@@ -4,22 +4,19 @@ import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 
-type Role = "customer" | "restaurant" | "admin";
-
-const roles: { id: Role; label: string; icon: string; desc: string; route: string }[] = [
-  { id: "customer",   label: "Customer",    icon: "restaurant_menu", desc: "Browse menus & order",        route: "/menu" },
-  { id: "restaurant", label: "Restaurant",  icon: "storefront",      desc: "Manage your restaurant",      route: "/dashboard" },
-  { id: "admin",      label: "App Admin",   icon: "admin_panel_settings", desc: "Naklo platform admin",  route: "/admin-panel" },
-];
-
 export default function LoginPage() {
   const router = useRouter();
-  const [selectedRole, setSelectedRole] = useState<Role>("restaurant");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
+
+  const [showForgotModal, setShowForgotModal] = useState(false);
+  const [forgotEmail, setForgotEmail] = useState("");
+  const [forgotLoading, setForgotLoading] = useState(false);
+  const [forgotMessage, setForgotMessage] = useState("");
+  const [tempPassword, setTempPassword] = useState("");
 
   const handleSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -29,11 +26,56 @@ export default function LoginPage() {
     }
     setError("");
     setIsLoading(true);
-    // Simulate network request
-    await new Promise((r) => setTimeout(r, 1000));
-    setIsLoading(false);
-    const route = roles.find((r) => r.id === selectedRole)?.route ?? "/dashboard";
-    router.push(route);
+
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Login failed");
+        setIsLoading(false);
+        return;
+      }
+
+      router.push(data.redirect || "/dashboard");
+    } catch (err) {
+      setError("An error occurred during login.");
+      setIsLoading(false);
+    }
+  };
+
+  const handleForgotPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!forgotEmail) return;
+
+    setForgotLoading(true);
+    setForgotMessage("");
+    setTempPassword("");
+
+    try {
+      const res = await fetch("/api/auth/forgot-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: forgotEmail }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        setForgotMessage(data.message);
+        if (data.tempPassword) {
+          setTempPassword(data.tempPassword);
+        }
+      } else {
+        setForgotMessage(data.error || "An error occurred");
+      }
+    } catch (err) {
+      setForgotMessage("An error occurred");
+    } finally {
+      setForgotLoading(false);
+    }
   };
 
   return (
@@ -57,17 +99,10 @@ export default function LoginPage() {
 
         {/* Main copy */}
         <div className="relative z-10">
-          <div className="inline-flex items-center gap-xs px-sm py-xs rounded-full mb-lg text-xs font-bold uppercase tracking-widest"
-            style={{ backgroundColor: "rgba(255,255,255,0.15)", backdropFilter: "blur(8px)" }}>
-            <span className="flex h-2 w-2 rounded-full bg-green-400 relative">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
-            </span>
-            Live Platform
-          </div>
           <h2 className="font-display-lg text-4xl font-black leading-tight mb-md">
             The OS for<br />modern dining.
           </h2>
-          <p className="opacity-80 leading-relaxed text-base max-w-sm">
+          <p className="opacity-80 leading-relaxed text-base max-w-[380px]">
             NFC menus, kitchen displays, and admin dashboards — all talking to each other in real time.
           </p>
 
@@ -92,7 +127,6 @@ export default function LoginPage() {
           <p className="italic text-sm opacity-90 leading-relaxed">
             &ldquo;Naklo cut our order errors by 90%. Our kitchen is finally stress-free.&rdquo;
           </p>
-          <p className="text-xs opacity-60 mt-sm font-bold uppercase tracking-wider">— Karim B., Dar Zitoun Algiers</p>
         </div>
       </div>
 
@@ -115,34 +149,6 @@ export default function LoginPage() {
           <p className="text-sm mb-xl" style={{ color: "var(--color-on-surface-variant)" }}>
             Sign in to continue to your dashboard.
           </p>
-
-          {/* Role Selector */}
-          <div className="mb-xl">
-            <p className="text-xs font-bold uppercase tracking-widest mb-sm" style={{ color: "var(--color-on-surface-variant)" }}>I am a…</p>
-            <div className="grid grid-cols-3 gap-sm">
-              {roles.map((role) => (
-                <button
-                  key={role.id}
-                  type="button"
-                  onClick={() => setSelectedRole(role.id)}
-                  className="flex flex-col items-center gap-xs p-md rounded-2xl border-2 transition-all text-center"
-                  style={selectedRole === role.id ? {
-                    borderColor: "var(--color-primary)",
-                    backgroundColor: "rgba(158,61,0,0.06)",
-                    color: "var(--color-primary)",
-                  } : {
-                    borderColor: "var(--color-outline-variant)",
-                    backgroundColor: "var(--color-surface-container-lowest)",
-                    color: "var(--color-on-surface-variant)",
-                  }}
-                >
-                  <span className="material-symbols-outlined" style={{ fontSize: "24px", fontVariationSettings: "'FILL' 1" }}>{role.icon}</span>
-                  <span className="text-xs font-bold">{role.label}</span>
-                  <span className="text-[10px] opacity-70 leading-tight">{role.desc}</span>
-                </button>
-              ))}
-            </div>
-          </div>
 
           {/* Form */}
           <form onSubmit={handleSignIn} className="space-y-md">
@@ -177,7 +183,7 @@ export default function LoginPage() {
                 <label className="text-xs font-bold uppercase tracking-widest" style={{ color: "var(--color-on-surface-variant)" }}>
                   Password
                 </label>
-                <button type="button" className="text-xs font-bold hover:underline" style={{ color: "var(--color-primary)" }}>
+                <button type="button" onClick={() => setShowForgotModal(true)} className="text-xs font-bold hover:underline cursor-pointer" style={{ color: "var(--color-primary)" }}>
                   Forgot password?
                 </button>
               </div>
@@ -201,7 +207,7 @@ export default function LoginPage() {
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-md top-1/2 -translate-y-1/2"
+                  className="absolute right-md top-1/2 -translate-y-1/2 cursor-pointer"
                   style={{ color: "var(--color-on-surface-variant)" }}
                 >
                   <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>
@@ -225,7 +231,7 @@ export default function LoginPage() {
               id="signin-btn"
               type="submit"
               disabled={isLoading}
-              className="w-full rounded-xl font-bold text-white flex items-center justify-center gap-sm transition-all hover:opacity-90 active:scale-95 disabled:opacity-70 disabled:cursor-not-allowed"
+              className="w-full rounded-xl font-bold text-white flex items-center justify-center gap-sm transition-all hover:opacity-90 active:scale-95 disabled:opacity-70 disabled:cursor-not-allowed cursor-pointer"
               style={{
                 padding: "14px 24px",
                 background: "linear-gradient(135deg, var(--color-primary), var(--color-primary-container))",
@@ -240,7 +246,7 @@ export default function LoginPage() {
               ) : (
                 <>
                   <span className="material-symbols-outlined" style={{ fontSize: "18px", fontVariationSettings: "'FILL' 1" }}>login</span>
-                  Sign In as {roles.find((r) => r.id === selectedRole)?.label}
+                  Sign In
                 </>
               )}
             </button>
@@ -256,21 +262,89 @@ export default function LoginPage() {
           {/* Signup link */}
           <p className="text-center text-sm" style={{ color: "var(--color-on-surface-variant)" }}>
             Don&apos;t have an account?{" "}
-            <Link href="/signup" className="font-bold hover:underline" style={{ color: "var(--color-primary)" }}>
-              Create one for free
+            <Link href="/contact" className="font-bold hover:underline" style={{ color: "var(--color-primary)" }}>
+              Contact Naklo to get access
             </Link>
           </p>
 
           {/* Back to home */}
           <div className="mt-xl text-center">
             <Link href="/" className="text-xs font-bold hover:underline flex items-center gap-xs justify-center"
-              style={{ color: "var(--color-on-surface-variant)", opacity: 0.5 }}>
+              style={{ color: "var(--color-on-surface-variant)" }}>
               <span className="material-symbols-outlined" style={{ fontSize: "14px" }}>arrow_back</span>
               Back to Naklo.dz
             </Link>
           </div>
         </div>
       </div>
+
+      {/* ── Forgot Password Modal ── */}
+      {showForgotModal && (
+        <div className="fixed inset-0 w-full h-full z-50 flex items-center justify-center p-md" style={{ backgroundColor: "rgba(9,29,46,0.6)", backdropFilter: "blur(4px)" }}>
+          <div className="w-[450px] max-w-full rounded-3xl p-xl shadow-2xl animate-fade-up flex flex-col" style={{ backgroundColor: "var(--color-surface-container-lowest)" }}>
+            <div className="flex justify-between items-center mb-lg">
+              <h2 className="text-headline-md font-bold">Forgot Password</h2>
+              <button onClick={() => {
+                setShowForgotModal(false);
+                setForgotMessage("");
+                setTempPassword("");
+              }} className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-surface-container" style={{ color: "var(--color-on-surface-variant)" }}>
+                <span className="material-symbols-outlined" style={{ fontSize: "20px" }}>close</span>
+              </button>
+            </div>
+
+            <form onSubmit={handleForgotPassword} className="space-y-md">
+              <p className="text-sm" style={{ color: "var(--color-on-surface-variant)" }}>Enter your email and we will reset your password.</p>
+              
+              <div>
+                <label className="text-xs font-bold uppercase tracking-widest block mb-xs" style={{ color: "var(--color-on-surface-variant)" }}>
+                  Email
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={forgotEmail}
+                  onChange={(e) => setForgotEmail(e.target.value)}
+                  placeholder="you@restaurant.dz"
+                  className="w-full rounded-xl focus:outline-none text-body-md transition-all"
+                  style={{
+                    padding: "12px 16px",
+                    backgroundColor: "var(--color-surface-container-low)",
+                    border: "1.5px solid var(--color-outline-variant)",
+                    color: "var(--color-on-surface)",
+                  }}
+                />
+              </div>
+
+              {forgotMessage && (
+                <div className="p-sm rounded-xl text-sm mt-md" style={{ backgroundColor: "rgba(22,163,74,0.1)", color: "#16a34a" }}>
+                  {forgotMessage}
+                </div>
+              )}
+
+              {tempPassword && (
+                <div className="p-md rounded-xl text-center mt-md" style={{ backgroundColor: "var(--color-surface-container-low)", border: "1px solid var(--color-outline-variant)" }}>
+                  <p className="text-xs uppercase tracking-widest mb-1" style={{ color: "var(--color-on-surface-variant)" }}>Temporary Password:</p>
+                  <p className="font-price-display font-black text-2xl tracking-widest">{tempPassword}</p>
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={forgotLoading || !!tempPassword}
+                className="w-full mt-md rounded-xl font-bold text-white flex items-center justify-center gap-sm transition-all hover:opacity-90 active:scale-95 disabled:opacity-70 disabled:cursor-not-allowed"
+                style={{
+                  padding: "12px 24px",
+                  background: "linear-gradient(135deg, var(--color-primary), var(--color-primary-container))",
+                }}
+              >
+                {forgotLoading ? "Resetting..." : tempPassword ? "Done" : "Reset Password"}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }

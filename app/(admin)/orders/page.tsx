@@ -168,9 +168,9 @@ export default function LiveOrdersPage() {
 
       {/* ── Manual Order Modal ── */}
       {showManualModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-md"
+        <div className="fixed inset-0 w-full h-full z-50 flex items-center justify-center p-md"
           style={{ backgroundColor: "rgba(9,29,46,0.6)", backdropFilter: "blur(4px)" }}>
-          <div className="w-full max-w-md rounded-3xl p-xl shadow-2xl animate-fade-up"
+          <div className="w-[448px] max-w-[90vw] rounded-3xl p-xl shadow-2xl animate-fade-up"
             style={{ backgroundColor: "var(--color-surface-container-lowest)" }}>
             <div className="flex justify-between items-center mb-lg">
               <h2 className="text-headline-md">New Manual Order</h2>

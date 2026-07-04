@@ -148,7 +148,7 @@ export default function ProfilePage() {
 
       {/* ── Redeem Modal ── */}
       {showRedeemModal && (
-        <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 backdrop-blur-sm">
+        <div className="fixed inset-0 w-full h-full z-[60] flex items-end justify-center bg-black/50 backdrop-blur-sm">
           <div className="bg-background w-full max-w-[600px] rounded-t-3xl p-xl shadow-2xl">
             <h2 className="font-display-md text-2xl font-bold mb-xs">Redeem Points</h2>
             <p className="text-on-surface-variant mb-xl">You have <strong>{points.toLocaleString()} pts</strong>. Redeem 500 points for a 10% discount.</p>
@@ -182,7 +182,7 @@ export default function ProfilePage() {
 
       {/* ── Reorder Modal ── */}
       {reorderModal && (
-        <div className="fixed inset-0 z-[60] flex items-end justify-center bg-black/50 backdrop-blur-sm">
+        <div className="fixed inset-0 w-full h-full z-[60] flex items-end justify-center bg-black/50 backdrop-blur-sm">
           <div className="bg-background w-full max-w-[600px] rounded-t-3xl p-xl shadow-2xl">
             <h2 className="font-display-md text-2xl font-bold mb-xs">Reorder</h2>
             <p className="text-on-surface-variant mb-lg">Add the following items to your cart?</p>

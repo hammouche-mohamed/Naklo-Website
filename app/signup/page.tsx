@@ -152,7 +152,7 @@ export default function SignupPage() {
           <h2 className="font-display-lg text-4xl font-black leading-tight mb-md">
             Start your<br />free trial today.
           </h2>
-          <p className="opacity-80 leading-relaxed text-base max-w-sm mb-xl">
+          <p className="opacity-80 leading-relaxed text-base max-w-[380px] mb-xl">
             Set up your digital restaurant in under 5 minutes. No credit card required.
           </p>
           <div className="space-y-md">

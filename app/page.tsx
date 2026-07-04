@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import PricingSection from "@/components/PricingSection";
 
 export const metadata: Metadata = {
   title: "Naklo Food Tech — The Future of Dining",
@@ -11,24 +12,22 @@ export default function LandingPage() {
     <div className="min-h-screen bg-background font-body-md text-on-background selection:bg-primary selection:text-white">
       {/* Navigation */}
       <nav className="fixed top-0 left-0 w-full z-50 flex items-center justify-between px-xl h-20 bg-background/80 backdrop-blur-lg border-b border-outline-variant">
-        <div className="flex items-center gap-sm">
+        <a href="#" className="flex items-center gap-sm">
           <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-gradient-to-br from-primary to-primary-container">
             <span className="material-symbols-outlined text-white" style={{ fontSize: "20px", fontVariationSettings: "'FILL' 1" }}>nfc</span>
           </div>
           <span className="font-display-lg text-2xl font-bold text-primary tracking-tight">Naklo</span>
-        </div>
+        </a>
         <div className="hidden md:flex items-center gap-xl font-bold text-on-surface-variant text-sm">
           <a href="#features" className="hover:text-primary transition-colors">Features</a>
           <a href="#ecosystem" className="hover:text-primary transition-colors">Ecosystem</a>
           <a href="#pricing" className="hover:text-primary transition-colors">Pricing</a>
+          <Link href="/contact" className="hover:text-primary transition-colors">Contact</Link>
         </div>
         <div className="flex items-center gap-md">
-          <Link href="/login" className="font-bold text-sm hover:text-primary transition-colors">Log in</Link>
-          <Link href="/signup"
-            className="px-lg py-sm rounded-xl font-bold text-white transition-all hover:opacity-90 active:scale-95 shadow-md flex items-center gap-xs"
+          <Link href="/login" className="px-lg py-sm rounded-xl font-bold text-white transition-all hover:opacity-90 active:scale-95 shadow-md flex items-center gap-xs"
             style={{ background: "linear-gradient(135deg, var(--color-primary), var(--color-primary-container))" }}>
-            Get Started
-            <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>arrow_forward</span>
+            Sign in
           </Link>
         </div>
       </nav>
@@ -38,29 +37,22 @@ export default function LandingPage() {
         <div className="absolute top-[-20%] left-[-10%] w-[50%] h-[80%] rounded-full opacity-20 blur-[100px] pointer-events-none" style={{ background: "radial-gradient(circle, var(--color-primary), transparent)" }} />
         <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[60%] rounded-full opacity-10 blur-[80px] pointer-events-none" style={{ background: "radial-gradient(circle, var(--color-secondary), transparent)" }} />
 
-        <div className="inline-flex items-center gap-sm px-md py-xs rounded-full bg-surface-container-low border border-outline-variant mb-lg animate-fade-up">
-          <span className="flex h-2 w-2 rounded-full bg-green-500 relative">
-            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
-          </span>
-          <span className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Naklo v2.0 is Live</span>
-        </div>
-
-        <h1 className="font-display-lg text-6xl md:text-8xl font-black tracking-tighter max-w-5xl leading-[1.1] mb-lg animate-fade-up" style={{ animationDelay: "100ms" }}>
+        <h1 className="font-display-lg text-6xl md:text-8xl font-black tracking-tighter max-w-[1024px] leading-[1.1] mb-lg animate-fade-up" style={{ animationDelay: "100ms" }}>
           The complete OS for <br />
           <span className="text-transparent bg-clip-text" style={{ backgroundImage: "linear-gradient(135deg, var(--color-primary), var(--color-secondary))" }}>
             modern dining.
           </span>
         </h1>
 
-        <p className="text-xl md:text-2xl text-on-surface-variant max-w-3xl mb-xl font-medium animate-fade-up" style={{ animationDelay: "200ms", lineHeight: 1.6 }}>
+        <p className="text-xl md:text-2xl text-on-surface-variant max-w-[768px] mb-xl font-medium animate-fade-up" style={{ animationDelay: "200ms", lineHeight: 1.6 }}>
           Connect the front-of-house, kitchen, and customer seamlessly through a powerful NFC-driven ecosystem.
         </p>
 
         <div className="flex flex-col sm:flex-row items-center gap-md animate-fade-up" style={{ animationDelay: "300ms" }}>
-          <Link href="/signup"
+          <Link href="/login"
             className="px-[52px] py-[13px] min-w-[220px] justify-center rounded-2xl font-bold text-white transition-all hover:scale-105 shadow-xl shadow-primary/20 text-base flex items-center gap-sm"
             style={{ background: "linear-gradient(135deg, var(--color-primary), var(--color-primary-container))" }}>
-            Start Free Trial
+            Sign in
           </Link>
           <Link href="/scan/14"
             className="px-[52px] py-[13px] min-w-[220px] justify-center rounded-2xl font-bold transition-all hover:bg-surface-container-high border-2 border-outline-variant text-base flex items-center gap-sm bg-surface-container-lowest">
@@ -70,7 +62,7 @@ export default function LandingPage() {
         </div>
 
         {/* Trust badges */}
-        <div className="mt-2xl flex flex-wrap items-center justify-center gap-xl animate-fade-up" style={{ animationDelay: "400ms" }}>
+        <div className="mt-[96px] flex flex-wrap items-center justify-center gap-xl animate-fade-up" style={{ animationDelay: "400ms" }}>
           {[
             { icon: "verified_user", label: "PCI Compliant" },
             { icon: "shield_lock", label: "GDPR Ready" },
@@ -173,7 +165,7 @@ export default function LandingPage() {
               The Ecosystem
             </span>
             <h2 className="font-display-lg text-4xl md:text-5xl font-bold mb-md">One Ecosystem, Four Surfaces</h2>
-            <p className="text-lg text-on-surface-variant max-w-2xl mx-auto">Everything talks to everything else in real-time. No silos, no lost tickets, no delays.</p>
+            <p className="text-lg text-on-surface-variant max-w-[672px] mx-auto mb-[48px]">Everything talks to everything else in real-time. No silos, no lost tickets, no delays.</p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-lg items-start">
@@ -241,102 +233,12 @@ export default function LandingPage() {
             <h2 className="font-display-lg text-4xl md:text-5xl font-bold mb-md">
               Plans for every restaurant
             </h2>
-            <p className="text-lg text-on-surface-variant max-w-xl mx-auto">
+            <p className="text-lg text-on-surface-variant max-w-[576px] mx-auto mb-[48px]">
               Start free, scale when you grow. No setup fees, no hidden charges.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-lg items-stretch">
-            {/* Free */}
-            <div className="flex flex-col p-xl rounded-[32px] border border-outline-variant bg-surface-container-lowest hover:shadow-lg transition-all"
-              style={{ boxShadow: "0 2px 12px rgba(0,0,0,0.04)" }}>
-              <div className="mb-lg">
-                <span className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Free</span>
-                <div className="mt-sm flex items-baseline gap-xs">
-                  <span className="font-display-lg text-5xl font-black">0</span>
-                  <span className="text-on-surface-variant font-bold">DZD / mo</span>
-                </div>
-                <p className="text-sm text-on-surface-variant mt-sm">Perfect for small cafés testing the waters.</p>
-              </div>
-              <div className="space-y-sm flex-1 mb-xl">
-                {["Up to 2 tables", "Digital NFC menu", "Basic KDS display", "Community support", "Naklo branding"].map((f) => (
-                  <div key={f} className="flex items-center gap-sm text-sm">
-                    <span className="material-symbols-outlined text-green-500" style={{ fontSize: "16px", fontVariationSettings: "'FILL' 1" }}>check_circle</span>
-                    <span>{f}</span>
-                  </div>
-                ))}
-                {["Advanced analytics", "Custom branding", "Multi-role staff", "Priority support"].map((f) => (
-                  <div key={f} className="flex items-center gap-sm text-sm opacity-40">
-                    <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>remove</span>
-                    <span>{f}</span>
-                  </div>
-                ))}
-              </div>
-              <Link href="/signup?plan=free"
-                className="w-full text-center py-md rounded-2xl font-bold border-2 border-outline-variant hover:border-primary hover:text-primary transition-all">
-                Get Started Free
-              </Link>
-            </div>
-
-            {/* Pro — highlighted */}
-            <div className="flex flex-col p-xl rounded-[32px] relative overflow-hidden text-white hover:shadow-2xl transition-all"
-              style={{ background: "linear-gradient(160deg, var(--color-primary) 0%, #7c2e00 60%, var(--color-secondary) 100%)", boxShadow: "0 20px 60px rgba(158,61,0,0.35)" }}>
-              {/* Popular badge */}
-              <div className="absolute top-lg right-lg">
-                <span className="px-sm py-[3px] rounded-full text-xs font-bold uppercase tracking-widest"
-                  style={{ backgroundColor: "var(--color-secondary-container)", color: "var(--color-on-secondary-container)" }}>
-                  Most Popular
-                </span>
-              </div>
-              {/* Glow orb */}
-              <div className="absolute -top-16 -right-16 w-48 h-48 rounded-full opacity-20 blur-3xl" style={{ backgroundColor: "var(--color-secondary-container)" }} />
-              <div className="mb-lg relative z-10">
-                <span className="text-xs font-bold uppercase tracking-widest opacity-80">Pro</span>
-                <div className="mt-sm flex items-baseline gap-xs">
-                  <span className="font-display-lg text-5xl font-black">4,900</span>
-                  <span className="opacity-80 font-bold">DZD / mo</span>
-                </div>
-                <p className="text-sm opacity-80 mt-sm">For growing restaurants that want the full suite.</p>
-              </div>
-              <div className="space-y-sm flex-1 mb-xl relative z-10">
-                {["Unlimited tables", "Digital NFC menu", "Full KDS with filters", "Advanced analytics", "Custom branding", "Multi-role staff access", "Priority support", "Printable QR codes"].map((f) => (
-                  <div key={f} className="flex items-center gap-sm text-sm">
-                    <span className="material-symbols-outlined" style={{ fontSize: "16px", fontVariationSettings: "'FILL' 1", color: "var(--color-secondary-container)" }}>check_circle</span>
-                    <span>{f}</span>
-                  </div>
-                ))}
-              </div>
-              <Link href="/signup?plan=pro"
-                className="w-full text-center py-md rounded-2xl font-bold transition-all hover:opacity-90 active:scale-95 relative z-10"
-                style={{ backgroundColor: "white", color: "var(--color-primary)" }}>
-                Start Pro Trial
-              </Link>
-            </div>
-
-            {/* Enterprise */}
-            <div className="flex flex-col p-xl rounded-[32px] border border-outline-variant bg-surface-container-lowest hover:shadow-lg transition-all"
-              style={{ boxShadow: "0 2px 12px rgba(0,0,0,0.04)" }}>
-              <div className="mb-lg">
-                <span className="text-xs font-bold uppercase tracking-widest text-on-surface-variant">Enterprise</span>
-                <div className="mt-sm flex items-baseline gap-xs">
-                  <span className="font-display-lg text-5xl font-black">Custom</span>
-                </div>
-                <p className="text-sm text-on-surface-variant mt-sm">For chains and hotel groups with complex needs.</p>
-              </div>
-              <div className="space-y-sm flex-1 mb-xl">
-                {["Everything in Pro", "Multi-branch management", "Dedicated account manager", "Custom integrations (PMS, ERP)", "SLA guarantee (99.9% uptime)", "Staff training & onboarding", "Custom reporting", "White-label option"].map((f) => (
-                  <div key={f} className="flex items-center gap-sm text-sm">
-                    <span className="material-symbols-outlined text-green-500" style={{ fontSize: "16px", fontVariationSettings: "'FILL' 1" }}>check_circle</span>
-                    <span>{f}</span>
-                  </div>
-                ))}
-              </div>
-              <a href="mailto:sales@naklo.dz"
-                className="w-full text-center py-md rounded-2xl font-bold border-2 border-outline-variant hover:border-primary hover:text-primary transition-all">
-                Contact Sales
-              </a>
-            </div>
-          </div>
+          <PricingSection />
 
           {/* FAQ-style note */}
           <p className="text-center text-sm text-on-surface-variant mt-xl opacity-60">
@@ -353,12 +255,12 @@ export default function LandingPage() {
           <div className="relative z-10">
             <span className="material-symbols-outlined mb-md" style={{ fontSize: "40px", fontVariationSettings: "'FILL' 1", color: "var(--color-secondary-container)" }}>nfc</span>
             <h2 className="font-display-lg text-4xl md:text-5xl font-black mb-md">Ready to modernize your restaurant?</h2>
-            <p className="text-lg opacity-80 max-w-xl mx-auto mb-xl">Join restaurants across Algeria who are saving time, reducing errors, and delighting their guests with Naklo.</p>
+            <p className="text-lg opacity-80 max-w-[576px] mx-auto mb-[40px]">Join restaurants across Algeria who are saving time, reducing errors, and delighting their guests with Naklo.</p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-md">
-              <Link href="/signup"
+              <Link href="/login"
                 className="px-xl py-md rounded-2xl font-bold transition-all hover:opacity-90 active:scale-95 shadow-lg"
                 style={{ backgroundColor: "white", color: "var(--color-primary)", fontSize: "16px" }}>
-                Start Free Today
+                Sign in
               </Link>
               <Link href="/scan/14"
                 className="px-xl py-md rounded-2xl font-bold transition-all border-2 border-white/40 hover:border-white text-white"
@@ -372,18 +274,44 @@ export default function LandingPage() {
 
       {/* Footer */}
       <footer className="py-xl px-xl border-t border-outline-variant">
-        <div className="max-w-[1400px] mx-auto flex flex-col md:flex-row items-center justify-between gap-lg">
-          <div className="flex items-center gap-sm opacity-70">
-            <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>nfc</span>
-            <span className="font-display-lg font-bold text-lg">Naklo Food Tech</span>
+        <div className="max-w-[1400px] mx-auto">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-xl mb-xl">
+            {/* Brand */}
+            <div className="flex flex-col gap-md">
+              <div className="flex items-center gap-sm opacity-70">
+                <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>nfc</span>
+                <span className="font-display-lg font-bold text-lg">Naklo Food Tech</span>
+              </div>
+              <p className="text-sm text-on-surface-variant opacity-70">
+                The complete operating system for modern dining.
+              </p>
+            </div>
+
+            {/* Links */}
+            <div className="flex flex-col gap-md">
+              <h4 className="text-sm font-bold uppercase tracking-widest text-on-surface-variant">Quick Links</h4>
+              <div className="flex flex-col gap-sm text-sm">
+                <a href="#features" className="hover:text-primary transition-colors">Features</a>
+                <a href="#ecosystem" className="hover:text-primary transition-colors">Ecosystem</a>
+                <a href="#pricing" className="hover:text-primary transition-colors">Pricing</a>
+                <Link href="/contact" className="hover:text-primary transition-colors">Contact</Link>
+              </div>
+            </div>
+
+            {/* Contact */}
+            <div className="flex flex-col gap-md">
+              <h4 className="text-sm font-bold uppercase tracking-widest text-on-surface-variant">Contact</h4>
+              <div className="flex flex-col gap-sm text-sm text-on-surface-variant">
+                <a href="mailto:contact@naklo.dz" className="hover:text-primary transition-colors">contact@naklo.dz</a>
+                <a href="tel:+213555123456" className="hover:text-primary transition-colors">+213 555 123 456</a>
+                <a href="mailto:support@naklo.dz" className="hover:text-primary transition-colors">support@naklo.dz</a>
+              </div>
+            </div>
           </div>
-          <div className="flex items-center gap-xl text-sm font-bold text-on-surface-variant">
-            <a href="#features" className="hover:text-primary transition-colors">Features</a>
-            <a href="#ecosystem" className="hover:text-primary transition-colors">Ecosystem</a>
-            <a href="#pricing" className="hover:text-primary transition-colors">Pricing</a>
-            <Link href="/login" className="hover:text-primary transition-colors">Login</Link>
+
+          <div className="flex flex-col items-center justify-center pt-xl border-t border-outline-variant">
+            <p className="text-sm text-on-surface-variant opacity-50">© 2026 Naklo Dining Ecosystem. All rights reserved.</p>
           </div>
-          <p className="text-sm text-on-surface-variant opacity-50">© 2026 Naklo Dining Ecosystem. All rights reserved.</p>
         </div>
       </footer>
     </div>

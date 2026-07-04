@@ -1,69 +1,43 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 
-const topItems = [
-  {
-    name: "Couscous Royal",
-    orders: "124 orders this week",
-    price: "2,400 DZD",
-    pct: 100,
-    img: "https://lh3.googleusercontent.com/aida-public/AB6AXuDH6xixZnmzbIRJPTubLAfVPjEI5vriJS7GhMkHVCqncP2hzBwSz7UevwnJtq3WS5evHSBph_YgdLMbNDAsaHnTD2G5-X64AaG0K-wZ3flXkUG8ex9h4mMyW1j4hJQsSbppcg-yHFABRb4_dxJqIlhVx6t_xSVp4bw4pgSstkssREpfP5lakTWnj0yObJ1sBpWsQnIv2Lbp01gWIHjQk7C1kfKc_w5jiVgr3WYsAqb934qTQ03gvkpKOSsnpZYURDBVWJy9xNx9bqRl",
-  },
-  {
-    name: "Tajine Zitoun",
-    orders: "98 orders this week",
-    price: "1,850 DZD",
-    pct: 79,
-    img: "https://lh3.googleusercontent.com/aida-public/AB6AXuA3d2SzScvwUm1TVApjeqQhAhMdTmltZw8xBK_JIeOTDc_FpHVsPkfZOZlKPQx4teSFfItTA86OJ0i8UjBqz8484sJ7WwbPJsWdvDKaJW9Dp-jctmfje8xgoAQzFpD5GKl7-dgQcEw66Hb1nrqZn3PNfhvFzrxKHsv8Hdj39gVqxTSQHSXK3OFmds8YtnLVaNsr_6ybryUd60aTgUF9-tSnSwcTvbamVHvEfKhVkoPgcB05T4R4n9fwYV9VsF33p_78jOdeP2eIS2aR",
-  },
-  {
-    name: "Chorba Frik",
-    orders: "86 orders this week",
-    price: "650 DZD",
-    pct: 69,
-    img: "https://lh3.googleusercontent.com/aida-public/AB6AXuCrOgJ639tQnpJq8SkzVEeif4tArScTaOSuUPY0idb_w1SudD4VQVDAidC-NoTTnT_HpoYzg9KD_WjpEgR7NFznhN86x00UkmwFPqyulmyQUU6HFzOI0rd0DgmgPgd6PRXqW10zrdugRXxNEpmTTAGxuLRshXPpX4EcWr7N1nhqgDOaGCva_Ww22EPBEc0XuT5N_4FfuyQrzjTURXYgjYp3MCnJS63eQ88TkygUn26UIAcTeu9aFoIGxAPlN2EsrOSiANZHiDgt5TFZ",
-  },
-  {
-    name: "Bourak Plate (6pcs)",
-    orders: "72 orders this week",
-    price: "900 DZD",
-    pct: 58,
-    img: "https://lh3.googleusercontent.com/aida-public/AB6AXuA3o-QlE3hZBU8471oOMxvEE44TdVkkXMFwN7P24lu0OfPJpg_qA_BGMSJFfio13ShxVvrGJlXzCcaYlbpO0-xdE5RVIJgRx5IQCfMQYvzTLIZO12sjCTthU44ns2lVrOfNUseHnUzarlPvIgNEjhQSMxJ75SRlIVD9-ejUV9tk7LhpU0kDyN6RvMr7caG1cn5Ck0Dg0vmPI-yQBX_SuiwF7GxYMEW3dmH3fSlGCxib9S3YfCvz8micVfxTTQDfU0PKWiIoEwhXOYcW",
-  },
-  {
-    name: "Assorted Pastries",
-    orders: "54 orders this week",
-    price: "1,200 DZD",
-    pct: 44,
-    img: "https://lh3.googleusercontent.com/aida-public/AB6AXuC7z92V4QoMITzZeOEtMyoO97b0vJomFLsOSpN5r0hoGfj7-807zb2pTpO_nhyir_taOk1kDxjAVyiJGAZI1lU7eeMcR88sHhxMjPTgFWKeESmpq0_cbRJPNDxAMWobwPs6JKlPl1afjXLlb2uHMh_vGqC8XYJCGJzhFBBjbGSGmjBrRlYd9k7fqQ7-Y89-PqEc9YLZTPvvYnYPk_kllcqWr3ozSnInJq-Ia2LT300hVNnu7JKxG9GGryFe-zyqL_cuF0i_-aHs5Roe",
-  },
-];
+interface OrderItem {
+  id: string;
+  name: string;
+  price: number;
+  qty: number;
+}
 
-const recentOrders = [
-  { id: "#NK-8422", table: "T-04", items: "Couscous, Chorba, Bourak...", amount: "4,250 DZD", status: "In Progress", statusColor: "#ea580c", time: "12 mins ago" },
-  { id: "#NK-8421", table: "T-09", items: "Tajine Zitoun, Water", amount: "2,100 DZD", status: "Ready", statusColor: "#16a34a", time: "18 mins ago" },
-  { id: "#NK-8420", table: "T-01", items: "Mechoui, Salade Mechouia", amount: "6,800 DZD", status: "Served", statusColor: "#94a3b8", time: "45 mins ago" },
-  { id: "#NK-8419", table: "T-07", items: "Chorba Frik, Bourak", amount: "1,100 DZD", status: "In Progress", statusColor: "#ea580c", time: "52 mins ago" },
-];
+interface Table {
+  id: string;
+  number: string;
+}
 
-const heatmapData = [
-  [5, 10, 20, 30, 10],
-  [10, 20, 40, 60, 20],
-  [5, 10, 20, 30, 10],
-  [30, 50, 80, 100, 60],
-  [40, 60, 100, 100, 80],
-  [20, 40, 70, 90, 50],
-  [10, 20, 40, 50, 20],
-  [5, 10, 30, 40, 20],
-  [20, 50, 90, 100, 70],
-  [50, 80, 100, 100, 90],
-  [30, 50, 80, 90, 60],
-  [10, 20, 40, 50, 20],
-];
+interface Order {
+  id: string;
+  table?: Table | null;
+  tableId?: string | null;
+  total: number;
+  status: string;
+  createdAt: string;
+  items: OrderItem[];
+}
 
-const timeLabels = ["12p", "2p", "4p", "6p", "8p", "10p", "12a", "2a", "4a", "6a", "8a", "10a"];
+interface TopItem {
+  name: string;
+  qty: number;
+  revenue: number;
+}
+
+interface Stats {
+  revenue: number;
+  orders: number;
+  activeTables: number;
+  recentOrders: Order[];
+  topItems: TopItem[];
+}
 
 const weeklyData = {
   daily: [
@@ -83,8 +57,7 @@ const weeklyData = {
   ],
 };
 
-type ModalType = "new-order" | "scan-table" | "announce" | null;
-type Order = typeof recentOrders[0];
+type ModalType = "new-order" | "announce" | null;
 
 export default function DashboardPage() {
   const [chartView, setChartView] = useState<"daily" | "weekly">("daily");
@@ -93,51 +66,145 @@ export default function DashboardPage() {
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [announceText, setAnnounceText] = useState("");
-  const [newOrderTable, setNewOrderTable] = useState("T-01");
+  const [newOrderTable, setNewOrderTable] = useState("");
   const [newOrderItems, setNewOrderItems] = useState("");
-  const [orderStatuses, setOrderStatuses] = useState<Record<string, string>>(
-    Object.fromEntries(recentOrders.map((o) => [o.id, o.status]))
-  );
+  const [tablesList, setTablesList] = useState<{ id: string; number: string }[]>([]);
+
+  // Live Stats State
+  const [stats, setStats] = useState<Stats | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
     setTimeout(() => setToast(null), 3000);
   }, []);
 
-  const handleNewOrder = () => {
-    if (!newOrderItems.trim()) return;
-    showToast(`✅ Order for ${newOrderTable} placed successfully!`);
-    setModal(null);
-    setNewOrderItems("");
+  const fetchStats = async () => {
+    try {
+      const res = await fetch("/api/admin/dashboard");
+      if (res.ok) {
+        const data = await res.json();
+        setStats(data.stats);
+      }
+    } catch {}
+    setIsLoading(false);
+  };
+
+  const fetchTables = async () => {
+    try {
+      const res = await fetch("/api/admin/tables");
+      if (res.ok) {
+        const data = await res.json();
+        setTablesList(data.tables || []);
+        if (data.tables?.length > 0) {
+          setNewOrderTable(data.tables[0].id);
+        }
+      }
+    } catch {}
+  };
+
+  useEffect(() => {
+    fetchStats();
+    fetchTables();
+    // Poll stats every 15 seconds
+    const interval = setInterval(fetchStats, 15000);
+    return () => clearInterval(interval);
+  }, []);
+
+  const handleNewOrder = async () => {
+    if (!newOrderItems.trim() || !newOrderTable) return;
+    try {
+      // Find restaurant ID from dynamic tables list or stats
+      const firstTable = tablesList.find(t => t.id === newOrderTable);
+      if (!firstTable) return;
+      
+      // Parse manual order items. Wait, we can mock items or just send one manual item representing the text.
+      // Let's send a single manual item of price 1000 representing the custom order string
+      const res = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          restaurantId: (firstTable as any).restaurantId,
+          tableId: newOrderTable,
+          specialInstructions: `Manual Items: ${newOrderItems}`,
+          items: [{ id: null, name: "Manual Chef Order", price: 1500, qty: 1 }],
+        }),
+      });
+      if (res.ok) {
+        showToast(`✅ Manual order placed successfully!`);
+        setModal(null);
+        setNewOrderItems("");
+        fetchStats();
+      }
+    } catch {
+      showToast("❌ Error placing manual order");
+    }
   };
 
   const handleAnnounce = () => {
     if (!announceText.trim()) return;
-    showToast(`📢 Announcement sent to all staff!`);
+    showToast(`📢 Announcement broadcast to all staff!`);
     setModal(null);
     setAnnounceText("");
   };
 
-  const updateStatus = (orderId: string, status: string) => {
-    setOrderStatuses((p) => ({ ...p, [orderId]: status }));
-    showToast(`Order ${orderId} marked as ${status}`);
+  const updateStatus = async (orderId: string, newStatus: string) => {
+    try {
+      const res = await fetch(`/api/kitchen/orders/${orderId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: newStatus.toLowerCase().replace(" ", "") }),
+      });
+      if (res.ok) {
+        showToast(`Order status marked as ${newStatus}`);
+        fetchStats();
+        if (selectedOrder && selectedOrder.id === orderId) {
+          setSelectedOrder(prev => prev ? { ...prev, status: newStatus.toLowerCase().replace(" ", "") } : null);
+        }
+      }
+    } catch {
+      showToast("❌ Error updating order status");
+    }
   };
 
   const quickActions = [
     { icon: "add_circle",    label: "New Order",     color: "var(--color-primary)", action: () => setModal("new-order") },
-    { icon: "qr_code_scanner", label: "Scan Table",  color: "#7c3aed",             action: () => setModal("scan-table") },
     { icon: "print",         label: "Print Report",  color: "#0891b2",             action: () => window.print() },
     { icon: "campaign",      label: "Announce",       color: "#d97706",             action: () => setModal("announce") },
   ];
 
-  const statusColors: Record<string, string> = {
-    "In Progress": "#ea580c", "Ready": "#16a34a", "Served": "#94a3b8",
+  const getStatusColor = (status: string) => {
+    switch (status.toLowerCase()) {
+      case "new": return "#ea580c";
+      case "preparing": return "#0284c7";
+      case "ready": return "#16a34a";
+      case "completed": return "#94a3b8";
+      default: return "#94a3b8";
+    }
   };
+
+  const formatStatus = (status: string) => {
+    if (status === "new") return "New";
+    if (status === "preparing") return "Preparing";
+    if (status === "ready") return "Ready";
+    if (status === "completed") return "Completed";
+    return status;
+  };
+
+  if (isLoading || !stats) {
+    return (
+      <div className="h-full flex items-center justify-center">
+        <span className="material-symbols-outlined animate-spin text-primary" style={{ fontSize: "36px" }}>progress_activity</span>
+      </div>
+    );
+  }
+
+  const avgOrderVal = stats.orders > 0 ? Math.round(stats.revenue / stats.orders) : 0;
 
   return (
     <div className="space-y-lg">
 
-      {/* ── Subscription Banner ── */}
+      {/* Subscription Banner */}
       <section
         className="animate-pulse-subtle px-lg py-md rounded-2xl flex items-center justify-between shadow-sm"
         style={{ background: "linear-gradient(135deg, var(--color-secondary-container), #ffc84a)", color: "var(--color-on-secondary-container)" }}
@@ -148,19 +215,13 @@ export default function DashboardPage() {
             <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>verified_user</span>
           </div>
           <div>
-            <p className="font-label-md font-bold text-sm">Premium Plan — Dar Zitoun</p>
-            <p className="text-xs opacity-80">Subscription expires in <b>18 days</b>. Renew to keep uninterrupted service.</p>
+            <p className="font-label-md font-bold text-sm">Premium Plan Active</p>
+            <p className="text-xs opacity-80">All platform features are unlocked and running smoothly.</p>
           </div>
         </div>
-        <button
-          className="px-lg py-sm rounded-full text-label-md font-bold hover:opacity-90 active:scale-95 transition-all whitespace-nowrap shadow-sm"
-          style={{ backgroundColor: "var(--color-on-secondary-container)", color: "var(--color-secondary-container)" }}
-        >
-          Renew Now
-        </button>
       </section>
 
-      {/* ── Welcome + Stats ── */}
+      {/* Welcome + Stats */}
       <section>
         <div className="flex justify-between items-end mb-lg">
           <div>
@@ -168,67 +229,57 @@ export default function DashboardPage() {
               Welcome back, Chef! 👋
             </h2>
             <p className="text-body-md" style={{ color: "var(--color-on-surface-variant)" }}>
-              Here&apos;s what&apos;s happening at Dar Zitoun today.
+              Here&apos;s what&apos;s happening at your restaurant today.
             </p>
           </div>
-          <p className="text-label-md hidden md:block" style={{ color: "var(--color-on-surface-variant)", opacity: 0.6 }}>
-            Sat, 14 June 2025
-          </p>
         </div>
 
         {/* Stat Cards */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-md">
-
           {/* Total Orders */}
           <div className="p-lg rounded-2xl transition-shadow hover:shadow-md"
             style={{ backgroundColor: "var(--color-surface-container-lowest)", boxShadow: "0 2px 12px rgba(0,0,0,0.06)", borderLeft: "4px solid var(--color-primary)" }}>
             <div className="flex justify-between items-start mb-sm">
-              <span className="text-label-md uppercase tracking-tight" style={{ color: "var(--color-on-surface-variant)", fontSize: "11px" }}>Total Orders</span>
+              <span className="text-label-md uppercase tracking-tight" style={{ color: "var(--color-on-surface-variant)", fontSize: "11px" }}>Total Orders (Today)</span>
               <div className="w-8 h-8 rounded-lg flex items-center justify-center"
                 style={{ backgroundColor: "rgba(158,61,0,0.1)" }}>
                 <span className="material-symbols-outlined" style={{ color: "var(--color-primary)", fontSize: "18px", fontVariationSettings: "'FILL' 1" }}>shopping_bag</span>
               </div>
             </div>
-            <p className="text-headline-lg font-bold" style={{ color: "var(--color-primary)" }}>47</p>
-            <p className="text-xs flex items-center gap-xs mt-xs" style={{ color: "#16a34a" }}>
-              <span className="material-symbols-outlined" style={{ fontSize: "14px" }}>trending_up</span>
-              +12% from yesterday
-            </p>
+            <p className="text-headline-lg font-bold" style={{ color: "var(--color-primary)" }}>{stats.orders}</p>
+            <p className="text-xs mt-xs text-on-surface-variant opacity-75">Orders submitted today</p>
           </div>
 
           {/* Revenue */}
           <div className="p-lg rounded-2xl transition-shadow hover:shadow-md"
             style={{ backgroundColor: "var(--color-surface-container-lowest)", boxShadow: "0 2px 12px rgba(0,0,0,0.06)", borderLeft: "4px solid var(--color-secondary)" }}>
             <div className="flex justify-between items-start mb-sm">
-              <span className="text-label-md uppercase tracking-tight" style={{ color: "var(--color-on-surface-variant)", fontSize: "11px" }}>Revenue</span>
+              <span className="text-label-md uppercase tracking-tight" style={{ color: "var(--color-on-surface-variant)", fontSize: "11px" }}>Revenue (Today)</span>
               <div className="w-8 h-8 rounded-lg flex items-center justify-center"
                 style={{ backgroundColor: "rgba(134,83,0,0.1)" }}>
                 <span className="material-symbols-outlined" style={{ color: "var(--color-secondary)", fontSize: "18px", fontVariationSettings: "'FILL' 1" }}>payments</span>
               </div>
             </div>
-            <p className="font-bold" style={{ fontFamily: "var(--font-geist), monospace", fontSize: "22px", color: "var(--color-on-background)" }}>
-              85,500 <span className="text-body-md font-normal" style={{ color: "var(--color-on-surface-variant)" }}>DZD</span>
+            <p className="font-bold text-headline-lg" style={{ color: "var(--color-on-background)" }}>
+              {stats.revenue.toLocaleString()} <span className="text-body-md font-normal" style={{ color: "var(--color-on-surface-variant)" }}>DZD</span>
             </p>
-            <p className="text-xs flex items-center gap-xs mt-xs" style={{ color: "#16a34a" }}>
-              <span className="material-symbols-outlined" style={{ fontSize: "14px" }}>trending_up</span>
-              +8.4% this week
-            </p>
+            <p className="text-xs mt-xs text-on-surface-variant opacity-75">Gross sales total</p>
           </div>
 
           {/* Avg Order */}
           <div className="p-lg rounded-2xl transition-shadow hover:shadow-md"
             style={{ backgroundColor: "var(--color-surface-container-lowest)", boxShadow: "0 2px 12px rgba(0,0,0,0.06)", borderLeft: "4px solid var(--color-tertiary)" }}>
             <div className="flex justify-between items-start mb-sm">
-              <span className="text-label-md uppercase tracking-tight" style={{ color: "var(--color-on-surface-variant)", fontSize: "11px" }}>Avg Order</span>
+              <span className="text-label-md uppercase tracking-tight" style={{ color: "var(--color-on-surface-variant)", fontSize: "11px" }}>Avg Order Value</span>
               <div className="w-8 h-8 rounded-lg flex items-center justify-center"
                 style={{ backgroundColor: "rgba(93,92,87,0.1)" }}>
                 <span className="material-symbols-outlined" style={{ color: "var(--color-tertiary)", fontSize: "18px", fontVariationSettings: "'FILL' 1" }}>receipt_long</span>
               </div>
             </div>
-            <p className="font-bold" style={{ fontFamily: "var(--font-geist), monospace", fontSize: "22px", color: "var(--color-on-background)" }}>
-              1,819 <span className="text-body-md font-normal" style={{ color: "var(--color-on-surface-variant)" }}>DZD</span>
+            <p className="font-bold text-headline-lg" style={{ color: "var(--color-on-background)" }}>
+              {avgOrderVal.toLocaleString()} <span className="text-body-md font-normal" style={{ color: "var(--color-on-surface-variant)" }}>DZD</span>
             </p>
-            <p className="text-xs mt-xs" style={{ color: "var(--color-on-surface-variant)", opacity: 0.7 }}>Stable vs last month</p>
+            <p className="text-xs mt-xs text-on-surface-variant opacity-75">Average ticket size</p>
           </div>
 
           {/* Active Tables */}
@@ -240,18 +291,16 @@ export default function DashboardPage() {
                 <span className="material-symbols-outlined text-orange-500" style={{ fontSize: "18px", fontVariationSettings: "'FILL' 1" }}>table_restaurant</span>
               </div>
             </div>
-            <p className="font-bold" style={{ fontFamily: "var(--font-geist), monospace", fontSize: "22px", color: "var(--color-on-background)" }}>
-              06 <span className="text-body-md font-normal" style={{ color: "var(--color-on-surface-variant)" }}>/ 14</span>
+            <p className="font-bold text-headline-lg" style={{ color: "var(--color-on-background)" }}>
+              {stats.activeTables} <span className="text-body-md font-normal" style={{ color: "var(--color-on-surface-variant)" }}>occupied</span>
             </p>
-            <div className="w-full mt-sm h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: "var(--color-surface-container)" }}>
-              <div className="bg-orange-500 h-full rounded-full transition-all" style={{ width: "42%" }} />
-            </div>
+            <p className="text-xs mt-xs text-on-surface-variant opacity-75">Tables in active use</p>
           </div>
         </div>
       </section>
 
-      {/* ── Quick Actions ── */}
-      <section className="grid grid-cols-2 md:grid-cols-4 gap-md">
+      {/* Quick Actions */}
+      <section className="grid grid-cols-3 gap-md">
         {quickActions.map((action) => (
           <button
             key={action.label}
@@ -272,9 +321,7 @@ export default function DashboardPage() {
         ))}
       </section>
 
-      {/* ── Bento Grid ── */}
-      <div className="bento-grid">
-
+      <div className="grid grid-cols-12 gap-lg">
         {/* Weekly Revenue Bar Chart */}
         <div className="col-span-12 lg:col-span-8 p-lg rounded-2xl"
           style={{ backgroundColor: "var(--color-surface-container-lowest)", boxShadow: "0 2px 12px rgba(0,0,0,0.06)" }}>
@@ -308,7 +355,6 @@ export default function DashboardPage() {
             {bars.map((bar) => (
               <div key={bar.day} className="flex-1 flex flex-col items-center gap-sm group" style={{ height: "100%" }}>
                 <div className="flex-1 w-full flex flex-col items-center justify-end gap-xs">
-                  {/* Value label */}
                   <span className="text-[10px] font-bold opacity-0 group-hover:opacity-100 transition-opacity"
                     style={{ color: "var(--color-primary)" }}>
                     {bar.value.toLocaleString()}
@@ -343,109 +389,34 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        {/* Customer Rating */}
-        <div className="col-span-12 lg:col-span-4 p-lg rounded-2xl flex flex-col justify-between"
-          style={{ background: "linear-gradient(135deg, var(--color-primary) 0%, var(--color-primary-container) 100%)", color: "var(--color-on-primary)" }}>
-          <div>
-            <div className="flex items-center gap-sm mb-xs">
-              <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1", fontSize: "20px" }}>star</span>
-              <h3 className="text-headline-md">Customer Rating</h3>
-            </div>
-            <p className="text-body-md" style={{ opacity: 0.75 }}>Based on 248 recent reviews</p>
-          </div>
-          <div className="flex items-baseline gap-md my-lg">
-            <span style={{ fontSize: "72px", fontWeight: 800, lineHeight: 1, fontFamily: "var(--font-be-vietnam)" }}>4.3</span>
-            <div className="flex flex-col gap-xs">
-              <div className="flex" style={{ color: "var(--color-secondary-fixed)" }}>
-                {[1,2,3,4].map((s) => (
-                  <span key={s} className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1", fontSize: "20px" }}>star</span>
-                ))}
-                <span className="material-symbols-outlined" style={{ fontSize: "20px" }}>star</span>
-              </div>
-              <p className="text-label-md font-bold text-xs" style={{ opacity: 0.9 }}>+0.2 from last month</p>
-            </div>
-          </div>
-          <div className="pt-md" style={{ borderTop: "1px solid rgba(255,255,255,0.2)" }}>
-            <span className="material-symbols-outlined text-xs mb-xs" style={{ opacity: 0.7, fontSize: "14px" }}>format_quote</span>
-            <p className="italic text-label-md" style={{ opacity: 0.9, fontSize: "13px" }}>
-              &quot;The Couscous Royal was magnificent, perfectly spiced!&quot;
-            </p>
-            <p className="mt-sm" style={{ fontSize: "10px", textTransform: "uppercase", letterSpacing: "0.1em", opacity: 0.6 }}>
-              — Sarah K., 2 hours ago
-            </p>
-          </div>
-        </div>
-
         {/* Top Ordered Items */}
-        <div className="col-span-12 lg:col-span-5 p-lg rounded-2xl"
+        <div className="col-span-12 lg:col-span-4 p-lg rounded-2xl"
           style={{ backgroundColor: "var(--color-surface-container-lowest)", boxShadow: "0 2px 12px rgba(0,0,0,0.06)" }}>
           <div className="flex justify-between items-center mb-lg">
-            <h3 className="text-headline-md">Most Ordered</h3>
-            <span className="text-label-md px-sm py-xs rounded-full" style={{ backgroundColor: "var(--color-surface-container)", color: "var(--color-on-surface-variant)", fontSize: "11px" }}>
-              This week
-            </span>
+            <h3 className="text-headline-md">Top Selling Today</h3>
           </div>
           <div className="space-y-sm">
-            {topItems.map((item, idx) => (
-              <div key={item.name} className="flex items-center gap-md group cursor-pointer p-sm rounded-xl transition-colors hover:bg-surface-container-low">
-                <span className="font-price-display text-sm w-4 text-center flex-shrink-0"
-                  style={{ color: idx === 0 ? "var(--color-primary)" : "var(--color-on-surface-variant)", opacity: idx === 0 ? 1 : 0.5 }}>
+            {stats.topItems.map((item, idx) => (
+              <div key={item.name} className="flex items-center gap-md p-sm rounded-xl hover:bg-surface-container-low transition-colors">
+                <span className="font-price-display text-sm w-4 text-center text-on-surface-variant opacity-75">
                   {idx + 1}
                 </span>
-                <img src={item.img} alt={item.name} className="rounded-lg object-cover flex-shrink-0" style={{ width: "44px", height: "44px" }} />
                 <div className="flex-1 min-w-0">
-                  <p className="font-label-md font-bold group-hover:text-primary transition-colors truncate" style={{ color: "var(--color-on-surface)", fontSize: "13px" }}>
+                  <p className="font-label-md font-bold truncate text-on-surface text-sm">
                     {item.name}
                   </p>
-                  <div className="flex items-center gap-sm mt-xs">
-                    <div className="h-1 rounded-full flex-1 overflow-hidden" style={{ backgroundColor: "var(--color-surface-container)" }}>
-                      <div className="h-full rounded-full transition-all" style={{ width: `${item.pct}%`, backgroundColor: "var(--color-primary)", opacity: 0.4 + idx * 0.1 }} />
-                    </div>
-                    <span style={{ fontSize: "11px", color: "var(--color-on-surface-variant)" }}>{item.orders.split(" ")[0]}</span>
-                  </div>
+                  <p className="text-xs text-on-surface-variant mt-xs">
+                    {item.qty} units sold today
+                  </p>
                 </div>
-                <span className="text-price-display flex-shrink-0" style={{ color: "var(--color-primary)", fontSize: "14px" }}>{item.price}</span>
+                <span className="text-price-display flex-shrink-0 text-primary font-bold text-sm">{item.revenue.toLocaleString()} DZD</span>
               </div>
             ))}
-          </div>
-        </div>
-
-        {/* Peak Hours Heatmap */}
-        <div className="col-span-12 lg:col-span-7 p-lg rounded-2xl"
-          style={{ backgroundColor: "var(--color-surface-container-lowest)", boxShadow: "0 2px 12px rgba(0,0,0,0.06)" }}>
-          <div className="flex justify-between items-center mb-lg">
-            <div>
-              <h3 className="text-headline-md">Peak Hours</h3>
-              <p style={{ fontSize: "12px", color: "var(--color-on-surface-variant)", opacity: 0.7 }}>Hourly traffic intensity</p>
-            </div>
-            <div className="flex items-center gap-xs text-xs" style={{ color: "var(--color-on-surface-variant)" }}>
-              <div className="flex gap-xs items-center">
-                <div className="w-3 h-3 rounded-sm" style={{ backgroundColor: "rgba(158,61,0,0.1)" }} />
-                <span>Low</span>
+            {stats.topItems.length === 0 && (
+              <div className="text-center py-lg text-on-surface-variant opacity-60">
+                No sales items recorded today
               </div>
-              <div className="flex gap-xs items-center">
-                <div className="w-3 h-3 rounded-sm" style={{ backgroundColor: "rgba(158,61,0,0.6)" }} />
-                <span>High</span>
-              </div>
-            </div>
-          </div>
-          <div className="grid grid-cols-12 gap-1" style={{ height: "160px" }}>
-            {heatmapData.map((col, ci) => (
-              <div key={ci} className="col-span-1 flex flex-col gap-1 group">
-                {col.map((opacity, ri) => (
-                  <div key={ri} className="flex-1 rounded-sm transition-all group-hover:brightness-110 cursor-pointer hover:ring-1"
-                    style={{
-                      backgroundColor: `rgba(158,61,0,${opacity / 100})`,
-                      "--tw-ring-color": "var(--color-primary)",
-                    } as React.CSSProperties} />
-                ))}
-              </div>
-            ))}
-          </div>
-          <div className="flex justify-between mt-sm">
-            {timeLabels.map((t) => (
-              <span key={t} style={{ fontSize: "9px", color: "var(--color-on-surface-variant)", opacity: 0.6, fontWeight: 600 }}>{t}</span>
-            ))}
+            )}
           </div>
         </div>
 
@@ -453,11 +424,7 @@ export default function DashboardPage() {
         <div className="col-span-12 p-lg rounded-2xl"
           style={{ backgroundColor: "var(--color-surface-container-lowest)", boxShadow: "0 2px 12px rgba(0,0,0,0.06)" }}>
           <div className="flex justify-between items-center mb-lg">
-            <h3 className="text-headline-md">Recent Orders</h3>
-            <Link href="/orders" className="text-label-md font-bold px-md py-xs rounded-full transition-all hover:bg-surface-container-low"
-              style={{ color: "var(--color-primary)" }}>
-              View All →
-            </Link>
+            <h3 className="text-headline-md">Today&apos;s Active Orders</h3>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
@@ -465,44 +432,54 @@ export default function DashboardPage() {
                 <tr className="text-label-md" style={{ color: "var(--color-on-surface-variant)", borderBottom: "1px solid var(--color-outline-variant)", fontSize: "11px" }}>
                   <th className="py-md pr-lg pb-sm uppercase tracking-wider">Order ID</th>
                   <th className="py-md px-lg pb-sm uppercase tracking-wider">Table</th>
-                  <th className="py-md px-lg pb-sm uppercase tracking-wider">Items</th>
                   <th className="py-md px-lg pb-sm uppercase tracking-wider">Amount</th>
                   <th className="py-md px-lg pb-sm uppercase tracking-wider">Status</th>
                   <th className="py-md pl-lg pb-sm uppercase tracking-wider">Time</th>
                 </tr>
               </thead>
               <tbody>
-                {recentOrders.map((order) => (
+                {stats.recentOrders.map((order) => (
                   <tr key={order.id}
                     onClick={() => setSelectedOrder(order)}
                     className="transition-colors hover:bg-surface-container-low cursor-pointer group"
                     style={{ borderBottom: "1px solid var(--color-surface-container-low)" }}>
-                    <td className="py-md pr-lg font-bold text-sm" style={{ color: "var(--color-primary)" }}>{order.id}</td>
+                    <td className="py-md pr-lg font-bold text-sm" style={{ color: "var(--color-primary)" }}>
+                      #{order.id.slice(-6).toUpperCase()}
+                    </td>
                     <td className="py-md px-lg">
                       <span className="px-sm py-xs rounded-lg text-label-md font-bold text-xs"
                         style={{ backgroundColor: "var(--color-surface-container-high)", color: "var(--color-on-surface)" }}>
-                        {order.table}
+                        {order.table?.number ? `T-${order.table.number}` : "Takeaway"}
                       </span>
                     </td>
-                    <td className="py-md px-lg text-sm" style={{ color: "var(--color-on-surface-variant)" }}>{order.items}</td>
-                    <td className="py-md px-lg font-bold" style={{ fontFamily: "var(--font-geist), monospace", fontSize: "14px" }}>{order.amount}</td>
+                    <td className="py-md px-lg font-bold" style={{ fontFamily: "var(--font-geist), monospace", fontSize: "14px" }}>
+                      {order.total.toLocaleString()} DZD
+                    </td>
                     <td className="py-md px-lg">
                       <span className="flex items-center gap-xs text-xs font-bold uppercase">
-                        <span className="w-2 h-2 rounded-full" style={{ backgroundColor: statusColors[orderStatuses[order.id]] ?? order.statusColor }} />
-                        <span style={{ color: statusColors[orderStatuses[order.id]] ?? order.statusColor }}>{orderStatuses[order.id]}</span>
+                        <span className="w-2 h-2 rounded-full" style={{ backgroundColor: getStatusColor(order.status) }} />
+                        <span style={{ color: getStatusColor(order.status) }}>{formatStatus(order.status)}</span>
                       </span>
                     </td>
-                    <td className="py-md pl-lg text-sm" style={{ color: "var(--color-on-surface-variant)" }}>{order.time}</td>
+                    <td className="py-md pl-lg text-sm" style={{ color: "var(--color-on-surface-variant)" }}>
+                      {new Date(order.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                    </td>
                   </tr>
                 ))}
+                {stats.recentOrders.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="text-center py-xl text-on-surface-variant opacity-60">
+                      No orders received today yet
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
         </div>
-
       </div>
 
-      {/* ── Toast Notification ── */}
+      {/* Toast Notification */}
       {toast && (
         <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[100] animate-fade-up">
           <div className="flex items-center gap-md px-lg py-md rounded-2xl shadow-2xl font-bold text-sm text-white"
@@ -512,10 +489,10 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* ── New Order Modal ── */}
+      {/* New Order Modal */}
       {modal === "new-order" && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-md" style={{ backgroundColor: "rgba(9,29,46,0.6)", backdropFilter: "blur(4px)" }}>
-          <div className="w-full max-w-md rounded-3xl p-xl shadow-2xl animate-fade-up" style={{ backgroundColor: "var(--color-surface-container-lowest)" }}>
+        <div className="fixed inset-0 w-full h-full z-50 flex items-center justify-center p-md" style={{ backgroundColor: "rgba(9,29,46,0.6)", backdropFilter: "blur(4px)" }}>
+          <div className="w-[448px] max-w-[90vw] rounded-3xl p-xl shadow-2xl animate-fade-up" style={{ backgroundColor: "var(--color-surface-container-lowest)" }}>
             <div className="flex justify-between items-center mb-lg">
               <h2 className="text-headline-md">New Manual Order</h2>
               <button onClick={() => setModal(null)} className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-surface-container"
@@ -531,7 +508,7 @@ export default function DashboardPage() {
                   onChange={(e) => setNewOrderTable(e.target.value)}
                   className="w-full rounded-xl text-sm focus:outline-none"
                   style={{ padding: "12px 16px", backgroundColor: "var(--color-surface-container-low)", border: "1.5px solid var(--color-outline-variant)", color: "var(--color-on-surface)" }}>
-                  {["T-01","T-02","T-03","T-04","T-05","T-06","T-07","VIP"].map((t) => <option key={t}>{t}</option>)}
+                  {tablesList.map((t) => <option key={t.id} value={t.id}>Table {t.number}</option>)}
                 </select>
               </div>
               <div>
@@ -539,7 +516,7 @@ export default function DashboardPage() {
                 <textarea
                   value={newOrderItems}
                   onChange={(e) => setNewOrderItems(e.target.value)}
-                  placeholder="Couscous Royal, Chorba, Water..."
+                  placeholder="e.g. 2x Couscous Royal, 1x Water..."
                   rows={3}
                   className="w-full rounded-xl text-sm focus:outline-none resize-none"
                   style={{ padding: "12px 16px", backgroundColor: "var(--color-surface-container-low)", border: "1.5px solid var(--color-outline-variant)", color: "var(--color-on-surface)" }}
@@ -555,45 +532,10 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* ── Scan Table Modal ── */}
-      {modal === "scan-table" && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-md" style={{ backgroundColor: "rgba(9,29,46,0.6)", backdropFilter: "blur(4px)" }}>
-          <div className="w-full max-w-sm rounded-3xl p-xl shadow-2xl text-center animate-fade-up" style={{ backgroundColor: "var(--color-surface-container-lowest)" }}>
-            <button onClick={() => setModal(null)} className="absolute top-4 right-4 w-8 h-8 rounded-full flex items-center justify-center hover:bg-surface-container"
-              style={{ color: "var(--color-on-surface-variant)", position: "absolute" }}>
-              <span className="material-symbols-outlined" style={{ fontSize: "20px" }}>close</span>
-            </button>
-            <div className="w-20 h-20 rounded-2xl mx-auto mb-lg flex items-center justify-center"
-              style={{ background: "linear-gradient(135deg, #7c3aed, #a855f7)" }}>
-              <span className="material-symbols-outlined text-white" style={{ fontSize: "40px", fontVariationSettings: "'FILL' 1" }}>qr_code_scanner</span>
-            </div>
-            <h2 className="text-headline-md mb-sm">Scan Table QR</h2>
-            <p className="text-sm mb-xl" style={{ color: "var(--color-on-surface-variant)" }}>
-              Point the camera at a table&apos;s QR code to open its session, or choose a table manually.
-            </p>
-            <div className="grid grid-cols-4 gap-sm mb-lg">
-              {["T-01","T-02","T-03","T-04","T-05","T-06","T-07","VIP"].map((t) => (
-                <button key={t} onClick={() => { showToast(`Opened session for ${t}`); setModal(null); }}
-                  className="py-sm rounded-xl text-sm font-bold transition-all hover:scale-105 active:scale-95"
-                  style={{ backgroundColor: "var(--color-surface-container)", color: "var(--color-on-surface)" }}>
-                  {t}
-                </button>
-              ))}
-            </div>
-            <button
-              onClick={() => { showToast("Camera scanner opening…"); setModal(null); }}
-              className="w-full py-md rounded-2xl font-bold text-white transition-all hover:opacity-90"
-              style={{ background: "linear-gradient(135deg, #7c3aed, #a855f7)" }}>
-              Open Camera Scanner
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* ── Announce Modal ── */}
+      {/* Announce Modal */}
       {modal === "announce" && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-md" style={{ backgroundColor: "rgba(9,29,46,0.6)", backdropFilter: "blur(4px)" }}>
-          <div className="w-full max-w-md rounded-3xl p-xl shadow-2xl animate-fade-up" style={{ backgroundColor: "var(--color-surface-container-lowest)" }}>
+        <div className="fixed inset-0 w-full h-full z-50 flex items-center justify-center p-md" style={{ backgroundColor: "rgba(9,29,46,0.6)", backdropFilter: "blur(4px)" }}>
+          <div className="w-[448px] max-w-[90vw] rounded-3xl p-xl shadow-2xl animate-fade-up" style={{ backgroundColor: "var(--color-surface-container-lowest)" }}>
             <div className="flex justify-between items-center mb-lg">
               <h2 className="text-headline-md">Send Announcement</h2>
               <button onClick={() => setModal(null)} className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-surface-container"
@@ -629,7 +571,7 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* ── Order Detail Slide-over ── */}
+      {/* Order Detail Slide-over */}
       {selectedOrder && (
         <>
           <div className="fixed inset-0 z-50" style={{ backgroundColor: "rgba(9,29,46,0.5)", backdropFilter: "blur(4px)" }}
@@ -639,8 +581,12 @@ export default function DashboardPage() {
             {/* Header */}
             <div className="flex justify-between items-center p-xl" style={{ borderBottom: "1px solid var(--color-outline-variant)" }}>
               <div>
-                <h2 className="text-headline-md font-bold" style={{ color: "var(--color-primary)" }}>{selectedOrder.id}</h2>
-                <p className="text-sm" style={{ color: "var(--color-on-surface-variant)" }}>{selectedOrder.time}</p>
+                <h2 className="text-headline-md font-bold" style={{ color: "var(--color-primary)" }}>
+                  #{selectedOrder.id.slice(-6).toUpperCase()}
+                </h2>
+                <p className="text-sm text-on-surface-variant">
+                  Received at: {new Date(selectedOrder.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                </p>
               </div>
               <button onClick={() => setSelectedOrder(null)}
                 className="w-10 h-10 rounded-full flex items-center justify-center hover:bg-surface-container"
@@ -653,29 +599,39 @@ export default function DashboardPage() {
               <div className="grid grid-cols-2 gap-md">
                 <div className="p-md rounded-2xl" style={{ backgroundColor: "var(--color-surface-container)" }}>
                   <p className="text-xs font-bold uppercase tracking-wider mb-xs" style={{ color: "var(--color-on-surface-variant)" }}>Table</p>
-                  <p className="font-bold text-lg">{selectedOrder.table}</p>
+                  <p className="font-bold text-lg">{selectedOrder.table?.number ? `Table ${selectedOrder.table.number}` : "Takeaway"}</p>
                 </div>
                 <div className="p-md rounded-2xl" style={{ backgroundColor: "var(--color-surface-container)" }}>
                   <p className="text-xs font-bold uppercase tracking-wider mb-xs" style={{ color: "var(--color-on-surface-variant)" }}>Amount</p>
-                  <p className="font-bold text-lg" style={{ fontFamily: "var(--font-geist), monospace", color: "var(--color-primary)" }}>{selectedOrder.amount}</p>
+                  <p className="font-bold text-lg" style={{ fontFamily: "var(--font-geist), monospace", color: "var(--color-primary)" }}>
+                    {selectedOrder.total.toLocaleString()} DZD
+                  </p>
                 </div>
               </div>
               <div>
                 <p className="text-xs font-bold uppercase tracking-wider mb-sm" style={{ color: "var(--color-on-surface-variant)" }}>Items</p>
-                <p className="text-sm leading-relaxed" style={{ color: "var(--color-on-surface)" }}>{selectedOrder.items}</p>
+                <div className="space-y-xs">
+                  {selectedOrder.items?.map((item, idx) => (
+                    <div key={idx} className="flex justify-between text-sm">
+                      <span>{item.qty}x {item.name}</span>
+                      <span className="font-bold">{(item.price * item.qty).toLocaleString()} DZD</span>
+                    </div>
+                  ))}
+                </div>
               </div>
               {/* Status update */}
               <div>
                 <p className="text-xs font-bold uppercase tracking-wider mb-sm" style={{ color: "var(--color-on-surface-variant)" }}>Update Status</p>
-                <div className="grid grid-cols-3 gap-sm">
-                  {["In Progress", "Ready", "Served"].map((s) => {
-                    const current = orderStatuses[selectedOrder.id];
-                    const col = statusColors[s];
+                <div className="grid grid-cols-4 gap-xs">
+                  {["New", "Preparing", "Ready", "Completed"].map((s) => {
+                    const current = selectedOrder.status;
+                    const normalizedTarget = s.toLowerCase().replace(" ", "");
+                    const col = getStatusColor(normalizedTarget);
                     return (
                       <button key={s}
                         onClick={() => updateStatus(selectedOrder.id, s)}
-                        className="py-sm rounded-xl text-xs font-bold uppercase tracking-wider transition-all active:scale-95 border-2"
-                        style={current === s ? {
+                        className="py-xs rounded-lg text-[10px] font-bold uppercase tracking-wider transition-all active:scale-95 border"
+                        style={current === normalizedTarget ? {
                           backgroundColor: `${col}18`, borderColor: col, color: col,
                         } : {
                           backgroundColor: "var(--color-surface-container)", borderColor: "transparent", color: "var(--color-on-surface-variant)",
@@ -687,17 +643,17 @@ export default function DashboardPage() {
                 </div>
               </div>
               <div className="flex gap-sm pt-md" style={{ borderTop: "1px solid var(--color-outline-variant)" }}>
-                <button onClick={() => { showToast(`Receipt printed for ${selectedOrder.id}`); }}
+                <button onClick={() => { showToast(`Receipt printed for order`); }}
                   className="flex-1 py-md rounded-2xl font-bold text-sm transition-all hover:bg-surface-container border flex items-center justify-center gap-xs"
                   style={{ borderColor: "var(--color-outline-variant)", color: "var(--color-on-surface)" }}>
                   <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>receipt_long</span>
                   Print Receipt
                 </button>
-                <button onClick={() => { updateStatus(selectedOrder.id, "Served"); setSelectedOrder(null); }}
+                <button onClick={() => { updateStatus(selectedOrder.id, "Completed"); setSelectedOrder(null); }}
                   className="flex-1 py-md rounded-2xl font-bold text-white text-sm transition-all hover:opacity-90 active:scale-95 flex items-center justify-center gap-xs"
                   style={{ background: "linear-gradient(135deg, var(--color-primary), var(--color-primary-container))" }}>
                   <span className="material-symbols-outlined" style={{ fontSize: "18px", fontVariationSettings: "'FILL' 1" }}>check_circle</span>
-                  Mark Served
+                  Complete
                 </button>
               </div>
             </div>

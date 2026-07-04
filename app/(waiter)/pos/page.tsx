@@ -1,82 +1,187 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 
 type TableStatus = "available" | "occupied" | "cleaning";
 
-const mockTables = [
-  { id: "t1",  number: "1",   status: "occupied" as TableStatus,  bill: "1,200", time: "15m" },
-  { id: "t2",  number: "2",   status: "available" as TableStatus },
-  { id: "t3",  number: "3",   status: "available" as TableStatus },
-  { id: "t4",  number: "4",   status: "cleaning" as TableStatus },
-  { id: "t5",  number: "5",   status: "occupied" as TableStatus,  bill: "4,500", time: "45m" },
-  { id: "t6",  number: "6",   status: "occupied" as TableStatus,  bill: "800",   time: "5m" },
-  { id: "t7",  number: "7",   status: "available" as TableStatus },
-  { id: "t8",  number: "8",   status: "cleaning" as TableStatus },
-  { id: "t9",  number: "9",   status: "available" as TableStatus },
-  { id: "t10", number: "10",  status: "available" as TableStatus },
-  { id: "vip", number: "VIP", status: "occupied" as TableStatus,  bill: "12,500", time: "1h 12m" },
-  { id: "t12", number: "12",  status: "available" as TableStatus },
-];
+interface OrderItem {
+  id: string;
+  name: string;
+  price: number;
+  qty: number;
+}
 
-const MENU_ITEMS = [
-  { name: "Chorba Frik",    price: 450 },
-  { name: "Bourak Plate",   price: 900 },
-  { name: "Couscous Royal", price: 1500 },
-  { name: "Tajine Zitoune", price: 1200 },
-  { name: "Mint Tea Pot",   price: 300 },
-  { name: "Coca Cola",      price: 200 },
-];
+interface Order {
+  id: string;
+  status: string;
+  total: number;
+  createdAt: string;
+  items: OrderItem[];
+}
 
-type CartItem = { name: string; price: number; qty: number };
+interface Table {
+  id: string;
+  number: string;
+  capacity: number;
+  status: TableStatus;
+  restaurantId: string;
+  orders: Order[];
+}
+
+interface MenuItem {
+  id: string;
+  name: string;
+  price: number;
+}
+
+type CartItem = { id: string; name: string; price: number; qty: number };
 
 export default function WaiterPOSPage() {
   const [activeTable, setActiveTable] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
-  const [tables, setTables] = useState(mockTables);
+  const [tables, setTables] = useState<Table[]>([]);
+  const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
   const [showAddItemDrawer, setShowAddItemDrawer] = useState(false);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [showFireConfirm, setShowFireConfirm] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
 
   const showToast = (msg: string) => { setToast(msg); setTimeout(() => setToast(null), 3000); };
 
+  const fetchTables = async () => {
+    try {
+      const res = await fetch("/api/admin/tables");
+      if (res.ok) {
+        const data = await res.json();
+        setTables(data.tables || []);
+      }
+    } catch {}
+    setIsLoading(false);
+  };
+
+  const fetchMenu = async () => {
+    try {
+      const res = await fetch("/api/admin/menu");
+      if (res.ok) {
+        const data = await res.json();
+        const allItems = data.categories.flatMap((cat: any) => cat.items || []);
+        setMenuItems(allItems);
+      }
+    } catch {}
+  };
+
+  useEffect(() => {
+    fetchTables();
+    fetchMenu();
+    // Poll tables every 10 seconds for real-time occupancy updates
+    const interval = setInterval(fetchTables, 10000);
+    return () => clearInterval(interval);
+  }, []);
+
   const selectedTable = tables.find((t) => t.id === activeTable);
 
-  const addToCart = (item: typeof MENU_ITEMS[0]) => {
+  // Calculate bill total of active orders
+  const activeOrdersForSelected = selectedTable?.orders || [];
+  const selectedTableBill = activeOrdersForSelected.reduce((sum, o) => sum + o.total, 0);
+
+  // Calculate time since oldest active order was placed
+  let selectedTableTime = "";
+  if (activeOrdersForSelected.length > 0) {
+    const oldestTime = new Date(activeOrdersForSelected[activeOrdersForSelected.length - 1].createdAt).getTime();
+    const diffMins = Math.round((Date.now() - oldestTime) / 60000);
+    selectedTableTime = diffMins < 60 ? `${diffMins}m` : `${Math.floor(diffMins / 60)}h ${diffMins % 60}m`;
+  }
+
+  const addToCart = (item: MenuItem) => {
     setCart((p) => {
-      const existing = p.find((c) => c.name === item.name);
-      if (existing) return p.map((c) => c.name === item.name ? { ...c, qty: c.qty + 1 } : c);
-      return [...p, { ...item, qty: 1 }];
+      const existing = p.find((c) => c.id === item.id);
+      if (existing) return p.map((c) => c.id === item.id ? { ...c, qty: c.qty + 1 } : c);
+      return [...p, { id: item.id, name: item.name, price: item.price, qty: 1 }];
     });
   };
 
-  const removeFromCart = (name: string) => {
-    setCart((p) => p.filter((c) => c.name !== name));
+  const removeFromCart = (id: string) => {
+    setCart((p) => p.map((c) => c.id === id ? { ...c, qty: c.qty - 1 } : c).filter((c) => c.qty > 0));
   };
 
-  const handleFireOrder = () => {
-    if (cart.length === 0) { showToast("Add items first!"); return; }
-    const total = cart.reduce((a, c) => a + c.price * c.qty, 0);
-    setTables((p) => p.map((t) => t.id === activeTable
-      ? { ...t, status: "occupied" as TableStatus, bill: total.toLocaleString(), time: "0m" }
-      : t
-    ));
-    showToast(`🔥 Order fired to kitchen for Table ${selectedTable?.number}!`);
-    setCart([]);
-    setShowAddItemDrawer(false);
-    setShowFireConfirm(false);
+  const handleFireOrder = async () => {
+    if (cart.length === 0 || !activeTable || !selectedTable) { showToast("Add items first!"); return; }
+    try {
+      const res = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          restaurantId: selectedTable.restaurantId,
+          tableId: activeTable,
+          items: cart.map((c) => ({ id: c.id, name: c.name, price: c.price, qty: c.qty })),
+        }),
+      });
+      if (res.ok) {
+        showToast(`🔥 Order fired to kitchen for Table ${selectedTable.number}!`);
+        setCart([]);
+        setShowAddItemDrawer(false);
+        setShowFireConfirm(false);
+        fetchTables();
+      } else {
+        showToast("❌ Failed to fire order");
+      }
+    } catch {
+      showToast("❌ Network error");
+    }
   };
 
-  const handleMarkClean = (id: string) => {
-    setTables((p) => p.map((t) => t.id === id ? { ...t, status: "available" as TableStatus } : t));
-    showToast("Table marked as clean and available");
+  const handleMarkClean = async (id: string) => {
+    try {
+      const res = await fetch(`/api/admin/tables/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "available" }),
+      });
+      if (res.ok) {
+        showToast("Table marked as clean and available");
+        fetchTables();
+      }
+    } catch {
+      showToast("❌ Error updating table status");
+    }
   };
 
-  const handleCloseTable = (id: string) => {
-    setTables((p) => p.map((t) => t.id === id ? { ...t, status: "cleaning" as TableStatus, bill: undefined, time: undefined } : t));
-    if (activeTable === id) setActiveTable(null);
-    showToast("Table closed and set to cleaning");
+  const handleCloseTable = async (id: string) => {
+    try {
+      // 1. Mark table as cleaning
+      const resTable = await fetch(`/api/admin/tables/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "cleaning" }),
+      });
+
+      // 2. Complete all active orders on this table
+      const activeOrders = selectedTable?.orders || [];
+      for (const order of activeOrders) {
+        await fetch(`/api/kitchen/orders/${order.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status: "completed" }),
+        });
+      }
+
+      if (resTable.ok) {
+        if (activeTable === id) setActiveTable(null);
+        showToast("Table closed and set to cleaning");
+        fetchTables();
+      }
+    } catch {
+      showToast("❌ Error closing table");
+    }
   };
+
+  if (isLoading) {
+    return (
+      <div className="h-full bg-surface-container flex items-center justify-center">
+        <span className="material-symbols-outlined animate-spin text-primary" style={{ fontSize: "36px" }}>progress_activity</span>
+      </div>
+    );
+  }
 
   return (
     <div className="h-full bg-surface-container relative overflow-hidden">
@@ -92,31 +197,42 @@ export default function WaiterPOSPage() {
 
         {/* Table Grid */}
         <div className="grid grid-cols-3 gap-sm">
-          {tables.map((table) => (
-            <button
-              key={table.id}
-              onClick={() => setActiveTable(table.id)}
-              className="aspect-square rounded-2xl flex flex-col items-center justify-center p-sm relative transition-all active:scale-95 shadow-sm border-2"
-              style={{
-                backgroundColor: table.status === "available" ? "var(--color-surface-container-lowest)" :
-                                 table.status === "occupied" ? "rgba(254,165,32,0.1)" : "rgba(59,130,246,0.1)",
-                borderColor: table.status === "available" ? "var(--color-outline-variant)" :
-                             table.status === "occupied" ? "#fea520" : "#3b82f6",
-                color: table.status === "available" ? "var(--color-on-surface)" :
-                       table.status === "occupied" ? "#9e3d00" : "#1d4ed8",
-              }}>
-              <span className="font-display-md text-3xl font-bold">{table.number}</span>
-              {table.status === "occupied" && (
-                <div className="absolute bottom-sm w-full text-center">
-                  <span className="block text-[10px] font-bold opacity-70">{table.time}</span>
-                  <span className="block text-xs font-bold font-price-display">{table.bill}</span>
-                </div>
-              )}
-              {table.status === "cleaning" && (
-                <span className="material-symbols-outlined absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 opacity-20" style={{ fontSize: "40px" }}>cleaning_services</span>
-              )}
-            </button>
-          ))}
+          {tables.map((table) => {
+            const tableOrders = table.orders || [];
+            const billSum = tableOrders.reduce((sum, o) => sum + o.total, 0);
+            let timeText = "";
+            if (tableOrders.length > 0) {
+              const oldestTime = new Date(tableOrders[tableOrders.length - 1].createdAt).getTime();
+              const diffMins = Math.round((Date.now() - oldestTime) / 60000);
+              timeText = diffMins < 60 ? `${diffMins}m` : `${Math.floor(diffMins / 60)}h`;
+            }
+
+            return (
+              <button
+                key={table.id}
+                onClick={() => setActiveTable(table.id)}
+                className="aspect-square rounded-2xl flex flex-col items-center justify-center p-sm relative transition-all active:scale-95 shadow-sm border-2"
+                style={{
+                  backgroundColor: table.status === "available" ? "var(--color-surface-container-lowest)" :
+                                   table.status === "occupied" ? "rgba(254,165,32,0.1)" : "rgba(59,130,246,0.1)",
+                  borderColor: table.status === "available" ? "var(--color-outline-variant)" :
+                               table.status === "occupied" ? "#fea520" : "#3b82f6",
+                  color: table.status === "available" ? "var(--color-on-surface)" :
+                         table.status === "occupied" ? "#9e3d00" : "#1d4ed8",
+                }}>
+                <span className="font-display-md text-3xl font-bold">{table.number}</span>
+                {table.status === "occupied" && (
+                  <div className="absolute bottom-sm w-full text-center">
+                    <span className="block text-[10px] font-bold opacity-70">{timeText}</span>
+                    <span className="block text-xs font-bold font-price-display">{billSum.toLocaleString()}</span>
+                  </div>
+                )}
+                {table.status === "cleaning" && (
+                  <span className="material-symbols-outlined absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 opacity-20" style={{ fontSize: "40px" }}>cleaning_services</span>
+                )}
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -137,7 +253,7 @@ export default function WaiterPOSPage() {
               </div>
               <div className="text-right">
                 <p className="text-sm text-on-surface-variant">Current Bill</p>
-                <p className="font-price-display font-bold text-xl text-primary">{selectedTable.bill || "0"} DZD</p>
+                <p className="font-price-display font-bold text-xl text-primary">{selectedTableBill.toLocaleString()} DZD</p>
               </div>
             </div>
 
@@ -148,11 +264,12 @@ export default function WaiterPOSPage() {
                 <span className="material-symbols-outlined text-primary">add_circle</span>
                 Add Item
               </button>
-              <a href="/receipt/8842"
+              <button
+                onClick={() => showToast("Receipt printing coming soon")}
                 className="flex-1 py-md rounded-xl bg-surface-container-low border border-outline-variant font-bold text-sm flex flex-col items-center justify-center gap-xs hover:bg-surface-container-high transition-colors text-on-surface">
                 <span className="material-symbols-outlined" style={{ color: "#16a34a" }}>print</span>
                 Print Bill
-              </a>
+              </button>
               {selectedTable.status === "occupied" && (
                 <button
                   onClick={() => handleCloseTable(selectedTable.id)}
@@ -182,11 +299,11 @@ export default function WaiterPOSPage() {
                 </div>
                 <div className="flex-1 overflow-y-auto p-sm space-y-xs">
                   {cart.map((item) => (
-                    <div key={item.name} className="flex justify-between items-center py-1">
+                    <div key={item.id} className="flex justify-between items-center py-1">
                       <span>{item.qty}x {item.name}</span>
                       <div className="flex items-center gap-sm">
                         <span className="font-price-display font-bold">{(item.price * item.qty).toLocaleString()}</span>
-                        <button onClick={() => removeFromCart(item.name)} className="w-6 h-6 rounded-full hover:bg-red-100 flex items-center justify-center" style={{ color: "var(--color-error)" }}>
+                        <button onClick={() => removeFromCart(item.id)} className="w-6 h-6 rounded-full hover:bg-red-100 flex items-center justify-center" style={{ color: "var(--color-error)" }}>
                           <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>remove</span>
                         </button>
                       </div>
@@ -215,7 +332,7 @@ export default function WaiterPOSPage() {
         )}
       </div>
 
-      {/* ── Add Items Drawer ── */}
+      {/* Add Items Drawer */}
       {showAddItemDrawer && (
         <div className="fixed inset-0 z-50 flex items-end justify-center" style={{ backgroundColor: "rgba(0,0,0,0.4)", backdropFilter: "blur(4px)" }}>
           <div className="w-full max-w-lg bg-background rounded-t-3xl shadow-2xl max-h-[70vh] flex flex-col">
@@ -226,10 +343,10 @@ export default function WaiterPOSPage() {
               </button>
             </div>
             <div className="flex-1 overflow-y-auto p-lg grid grid-cols-2 gap-sm">
-              {MENU_ITEMS.map((item) => {
-                const inCart = cart.find((c) => c.name === item.name);
+              {menuItems.map((item) => {
+                const inCart = cart.find((c) => c.id === item.id);
                 return (
-                  <button key={item.name} onClick={() => addToCart(item)}
+                  <button key={item.id} onClick={() => addToCart(item)}
                     className="p-md rounded-2xl text-left border-2 transition-all active:scale-95"
                     style={inCart ? {
                       borderColor: "var(--color-primary)", backgroundColor: "rgba(158,61,0,0.06)",
@@ -254,7 +371,7 @@ export default function WaiterPOSPage() {
         </div>
       )}
 
-      {/* ── Fire Confirm Modal ── */}
+      {/* Fire Confirm Modal */}
       {showFireConfirm && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center p-md" style={{ backgroundColor: "rgba(0,0,0,0.5)", backdropFilter: "blur(4px)" }}>
           <div className="w-full max-w-sm rounded-3xl p-xl shadow-2xl animate-fade-up bg-background">
