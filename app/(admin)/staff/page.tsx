@@ -37,18 +37,27 @@ export default function StaffPage() {
     };
     loadCodes();
   }, []);
-
   const handleSaveCode = async (role: "kitchen" | "waiter", newCode: string) => {
-    if (!newCode.trim()) {
-      showToast("❌ Code cannot be empty.");
-      return;
+    const trimmedCode = newCode.trim() || "";
+    
+    // Store previous values for rollback
+    const prevDisplayCode = role === "kitchen" ? kitchenCode : waiterCode;
+    const prevEditCode = role === "kitchen" ? editKitchen : editWaiter;
+    
+    // Optimistic update - update UI immediately
+    if (role === "kitchen") {
+      setKitchenCode(trimmedCode);
+      setEditKitchen(trimmedCode);
+    } else {
+      setWaiterCode(trimmedCode);
+      setEditWaiter(trimmedCode);
     }
     
     setIsSaving(role);
     try {
       const payload = role === "kitchen" 
-        ? { kitchenCode: newCode.trim() }
-        : { waiterCode: newCode.trim() };
+        ? { kitchenCode: trimmedCode }
+        : { waiterCode: trimmedCode };
 
       const res = await fetch("/api/admin/settings", {
         method: "PATCH",
@@ -57,18 +66,29 @@ export default function StaffPage() {
       });
 
       if (res.ok) {
-        if (role === "kitchen") {
-          setKitchenCode(newCode.trim());
-        } else {
-          setWaiterCode(newCode.trim());
-        }
         showToast("✅ Staff access code updated successfully!");
       } else {
         const data = await res.json();
         showToast(`❌ ${data.error || "Failed to update code."}`);
+        // Revert optimistic update on error
+        if (role === "kitchen") {
+          setKitchenCode(prevDisplayCode);
+          setEditKitchen(prevEditCode);
+        } else {
+          setWaiterCode(prevDisplayCode);
+          setEditWaiter(prevEditCode);
+        }
       }
     } catch {
       showToast("❌ Network error.");
+      // Revert optimistic update on error
+      if (role === "kitchen") {
+        setKitchenCode(prevDisplayCode);
+        setEditKitchen(prevEditCode);
+      } else {
+        setWaiterCode(prevDisplayCode);
+        setEditWaiter(prevEditCode);
+      }
     } finally {
       setIsSaving(null);
     }
@@ -82,14 +102,7 @@ export default function StaffPage() {
       random += chars.charAt(Math.floor(Math.random() * chars.length));
     }
     const newGenerated = `${prefix}-${random}`;
-    
-    if (role === "kitchen") {
-      setEditKitchen(newGenerated);
-      handleSaveCode("kitchen", newGenerated);
-    } else {
-      setEditWaiter(newGenerated);
-      handleSaveCode("waiter", newGenerated);
-    }
+    handleSaveCode(role, newGenerated);
   };
 
   const handleCopy = (codeText: string) => {
@@ -167,7 +180,7 @@ export default function StaffPage() {
           <div className="flex gap-sm pt-md border-t border-outline-variant">
             <button
               onClick={() => handleSaveCode("kitchen", editKitchen)}
-              disabled={isSaving !== null || editKitchen.trim() === kitchenCode}
+              disabled={isSaving === "kitchen" || editKitchen.trim() === kitchenCode}
               className="flex-1 py-sm rounded-xl font-bold text-white transition-all hover:opacity-90 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center gap-xs"
               style={{ background: "linear-gradient(135deg, var(--color-primary), var(--color-primary-container))" }}
             >
@@ -185,7 +198,7 @@ export default function StaffPage() {
             </button>
             <button
               onClick={() => handleRegenerate("kitchen")}
-              disabled={isSaving !== null}
+              disabled={isSaving === "kitchen"}
               className="py-sm px-md rounded-xl font-bold bg-surface-container-high border border-outline-variant hover:bg-surface-container transition-colors disabled:opacity-50 cursor-pointer flex items-center gap-xs text-sm"
             >
               <span className="material-symbols-outlined text-[16px]">refresh</span>
@@ -240,7 +253,7 @@ export default function StaffPage() {
           <div className="flex gap-sm pt-md border-t border-outline-variant">
             <button
               onClick={() => handleSaveCode("waiter", editWaiter)}
-              disabled={isSaving !== null || editWaiter.trim() === waiterCode}
+              disabled={isSaving === "waiter" || editWaiter.trim() === waiterCode}
               className="flex-1 py-sm rounded-xl font-bold text-white transition-all hover:opacity-90 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center gap-xs"
               style={{ background: "linear-gradient(135deg, var(--color-primary), var(--color-primary-container))" }}
             >
@@ -258,7 +271,7 @@ export default function StaffPage() {
             </button>
             <button
               onClick={() => handleRegenerate("waiter")}
-              disabled={isSaving !== null}
+              disabled={isSaving === "waiter"}
               className="py-sm px-md rounded-xl font-bold bg-surface-container-high border border-outline-variant hover:bg-surface-container transition-colors disabled:opacity-50 cursor-pointer flex items-center gap-xs text-sm"
             >
               <span className="material-symbols-outlined text-[16px]">refresh</span>

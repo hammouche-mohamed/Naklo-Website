@@ -1,0 +1,41 @@
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/lib/db";
+import { getSessionFromRequest } from "@/lib/auth";
+import { createNotification } from "@/lib/notifications";
+
+export async function POST(request: NextRequest) {
+  try {
+    const session = await getSessionFromRequest(request);
+    if (!session?.restaurantId) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const body = await request.json();
+    const { tableNumber, type } = body;
+
+    if (!tableNumber || type !== "waiter") {
+      return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+    }
+
+    const table = await prisma.table.findFirst({
+      where: {
+        restaurantId: session.restaurantId,
+        OR: [{ id: tableNumber }, { number: String(tableNumber) }],
+      },
+    });
+
+    const tableLabel = table?.number ?? String(tableNumber);
+
+    await createNotification({
+      restaurantId: session.restaurantId,
+      type: "waiter_call",
+      title: "Waiter Requested",
+      description: `Table ${tableLabel} is calling for assistance`,
+    });
+
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error("[POST_KITCHEN_NOTIFICATION]", error);
+    return NextResponse.json({ error: "Server error" }, { status: 500 });
+  }
+}

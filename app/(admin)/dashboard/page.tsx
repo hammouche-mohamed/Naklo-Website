@@ -2,6 +2,8 @@
 
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
+import { useLanguage } from "@/lib/LanguageContext";
+import { t } from "@/lib/translations";
 
 interface OrderItem {
   id: string;
@@ -39,33 +41,30 @@ interface Stats {
   topItems: TopItem[];
 }
 
-const weeklyData = {
-  daily: [
-    { day: "Mon", value: 52000, pct: 60 },
-    { day: "Tue", value: 39000, pct: 45 },
-    { day: "Wed", value: 65000, pct: 75 },
-    { day: "Thu", value: 47000, pct: 55 },
-    { day: "Fri", value: 78000, pct: 90 },
-    { day: "Sat", value: 85500, pct: 100, today: true },
-    { day: "Sun", value: 73000, pct: 85 },
-  ],
-  weekly: [
-    { day: "W1", value: 310000, pct: 70 },
-    { day: "W2", value: 280000, pct: 64 },
-    { day: "W3", value: 440000, pct: 100 },
-    { day: "W4", value: 385000, pct: 87, today: true },
-  ],
+type ChartBucket = {
+  day: string;
+  value: number;
+  pct: number;
+  today?: boolean;
+};
+
+type ChartData = {
+  daily: ChartBucket[];
+  weekly: ChartBucket[];
 };
 
 type ModalType = "new-order" | "announce" | null;
 
 export default function DashboardPage() {
+  const { lang, rtl } = useLanguage();
   const [chartView, setChartView] = useState<"daily" | "weekly">("daily");
-  const bars = weeklyData[chartView];
+  const [chartData, setChartData] = useState<ChartData | null>(null);
+  const bars = chartData?.[chartView] ?? [];
   const [modal, setModal] = useState<ModalType>(null);
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [announceText, setAnnounceText] = useState("");
+  const [announceTarget, setAnnounceTarget] = useState<"WAITER" | "KITCHEN" | "BOTH">("BOTH");
   const [newOrderTable, setNewOrderTable] = useState("");
   const [newOrderItems, setNewOrderItems] = useState("");
   const [tablesList, setTablesList] = useState<{ id: string; number: string }[]>([]);
@@ -103,9 +102,35 @@ export default function DashboardPage() {
     } catch {}
   };
 
+  const fetchChartData = async () => {
+    try {
+      const res = await fetch("/api/admin/dashboard/analytics");
+      if (res.ok) {
+        const json = await res.json();
+        if (json.success) {
+          setChartData({
+            daily: json.revenueOverTime.map((item: any) => ({
+              day: item.name,
+              value: item.revenue,
+              pct: 0,
+              today: item.today,
+            })),
+            weekly: json.weeklyRevenue.map((item: any) => ({
+              day: item.day,
+              value: item.value,
+              pct: item.pct,
+              today: item.today,
+            })),
+          });
+        }
+      }
+    } catch {}
+  };
+
   useEffect(() => {
     fetchStats();
     fetchTables();
+    fetchChartData();
     // Poll stats every 15 seconds
     const interval = setInterval(fetchStats, 15000);
     return () => clearInterval(interval);
@@ -141,11 +166,33 @@ export default function DashboardPage() {
     }
   };
 
-  const handleAnnounce = () => {
+  const handleAnnounce = async () => {
     if (!announceText.trim()) return;
-    showToast(`📢 Announcement broadcast to all staff!`);
-    setModal(null);
-    setAnnounceText("");
+
+    try {
+      const res = await fetch("/api/admin/notifications", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message: announceText,
+          targets: [announceTarget],
+        }),
+      });
+
+      if (res.ok) {
+        showToast(`📢 Announcement sent to ${announceTarget === "BOTH" ? "Kitchen and Waiter" : announceTarget}.`);
+        setModal(null);
+        setAnnounceText("");
+        setAnnounceTarget("BOTH");
+      } else {
+        const data = await res.json().catch(() => ({}));
+        showToast(`❌ ${data.error || "Failed to send announcement"}`);
+        console.error("Announcement failed", { status: res.status, body: data });
+      }
+    } catch {
+      showToast("❌ Failed to send announcement");
+    }
   };
 
   const updateStatus = async (orderId: string, newStatus: string) => {
@@ -168,8 +215,6 @@ export default function DashboardPage() {
   };
 
   const quickActions = [
-    { icon: "add_circle",    label: "New Order",     color: "var(--color-primary)", action: () => setModal("new-order") },
-    { icon: "print",         label: "Print Report",  color: "#0891b2",             action: () => window.print() },
     { icon: "campaign",      label: "Announce",       color: "#d97706",             action: () => setModal("announce") },
   ];
 
@@ -184,10 +229,11 @@ export default function DashboardPage() {
   };
 
   const formatStatus = (status: string) => {
-    if (status === "new") return "New";
-    if (status === "preparing") return "Preparing";
-    if (status === "ready") return "Ready";
-    if (status === "completed") return "Completed";
+    if (status === "new") return t(lang, "statusNew");
+    if (status === "preparing") return t(lang, "statusPreparing");
+    if (status === "ready") return t(lang, "statusReady");
+    if (status === "completed") return t(lang, "statusCompleted");
+    if (status === "cancelled") return t(lang, "statusCancelled");
     return status;
   };
 
@@ -202,7 +248,7 @@ export default function DashboardPage() {
   const avgOrderVal = stats.orders > 0 ? Math.round(stats.revenue / stats.orders) : 0;
 
   return (
-    <div className="space-y-lg">
+    <div className="space-y-lg" dir={rtl ? "rtl" : "ltr"}>
 
       {/* Subscription Banner */}
       <section
@@ -226,10 +272,10 @@ export default function DashboardPage() {
         <div className="flex justify-between items-end mb-lg">
           <div>
             <h2 className="text-headline-lg" style={{ color: "var(--color-on-background)" }}>
-              Welcome back, Chef! 👋
+              {lang === "ar" ? "مرحباً بك مجدداً، شيف! 👋" : lang === "en" ? "Welcome back, Chef! 👋" : "Bon retour, Chef ! 👋"}
             </h2>
             <p className="text-body-md" style={{ color: "var(--color-on-surface-variant)" }}>
-              Here&apos;s what&apos;s happening at your restaurant today.
+              {lang === "ar" ? "إليك ما يحدث في مطعمك اليوم." : lang === "en" ? "Here's what's happening at your restaurant today." : "Voici ce qui se passe dans votre restaurant aujourd'hui."}
             </p>
           </div>
         </div>
@@ -238,23 +284,23 @@ export default function DashboardPage() {
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-md">
           {/* Total Orders */}
           <div className="p-lg rounded-2xl transition-shadow hover:shadow-md"
-            style={{ backgroundColor: "var(--color-surface-container-lowest)", boxShadow: "0 2px 12px rgba(0,0,0,0.06)", borderLeft: "4px solid var(--color-primary)" }}>
+            style={{ backgroundColor: "var(--color-surface-container-lowest)", boxShadow: "0 2px 12px rgba(0,0,0,0.06)", borderLeft: rtl ? "none" : "4px solid var(--color-primary)", borderRight: rtl ? "4px solid var(--color-primary)" : "none" }}>
             <div className="flex justify-between items-start mb-sm">
-              <span className="text-label-md uppercase tracking-tight" style={{ color: "var(--color-on-surface-variant)", fontSize: "11px" }}>Total Orders (Today)</span>
+              <span className="text-label-md uppercase tracking-tight" style={{ color: "var(--color-on-surface-variant)", fontSize: "11px" }}>{t(lang, "ordersToday")}</span>
               <div className="w-8 h-8 rounded-lg flex items-center justify-center"
                 style={{ backgroundColor: "rgba(158,61,0,0.1)" }}>
                 <span className="material-symbols-outlined" style={{ color: "var(--color-primary)", fontSize: "18px", fontVariationSettings: "'FILL' 1" }}>shopping_bag</span>
               </div>
             </div>
             <p className="text-headline-lg font-bold" style={{ color: "var(--color-primary)" }}>{stats.orders}</p>
-            <p className="text-xs mt-xs text-on-surface-variant opacity-75">Orders submitted today</p>
+            <p className="text-xs mt-xs text-on-surface-variant opacity-75">{lang === "ar" ? "الطلبات المقدمة اليوم" : lang === "en" ? "Orders submitted today" : "Commandes soumises aujourd'hui"}</p>
           </div>
 
           {/* Revenue */}
           <div className="p-lg rounded-2xl transition-shadow hover:shadow-md"
-            style={{ backgroundColor: "var(--color-surface-container-lowest)", boxShadow: "0 2px 12px rgba(0,0,0,0.06)", borderLeft: "4px solid var(--color-secondary)" }}>
+            style={{ backgroundColor: "var(--color-surface-container-lowest)", boxShadow: "0 2px 12px rgba(0,0,0,0.06)", borderLeft: rtl ? "none" : "4px solid var(--color-secondary)", borderRight: rtl ? "4px solid var(--color-secondary)" : "none" }}>
             <div className="flex justify-between items-start mb-sm">
-              <span className="text-label-md uppercase tracking-tight" style={{ color: "var(--color-on-surface-variant)", fontSize: "11px" }}>Revenue (Today)</span>
+              <span className="text-label-md uppercase tracking-tight" style={{ color: "var(--color-on-surface-variant)", fontSize: "11px" }}>{t(lang, "revenueToday")}</span>
               <div className="w-8 h-8 rounded-lg flex items-center justify-center"
                 style={{ backgroundColor: "rgba(134,83,0,0.1)" }}>
                 <span className="material-symbols-outlined" style={{ color: "var(--color-secondary)", fontSize: "18px", fontVariationSettings: "'FILL' 1" }}>payments</span>
@@ -263,14 +309,14 @@ export default function DashboardPage() {
             <p className="font-bold text-headline-lg" style={{ color: "var(--color-on-background)" }}>
               {stats.revenue.toLocaleString()} <span className="text-body-md font-normal" style={{ color: "var(--color-on-surface-variant)" }}>DZD</span>
             </p>
-            <p className="text-xs mt-xs text-on-surface-variant opacity-75">Gross sales total</p>
+            <p className="text-xs mt-xs text-on-surface-variant opacity-75">{lang === "ar" ? "إجمالي المبيعات" : lang === "en" ? "Gross sales total" : "Total des ventes brutes"}</p>
           </div>
 
           {/* Avg Order */}
           <div className="p-lg rounded-2xl transition-shadow hover:shadow-md"
-            style={{ backgroundColor: "var(--color-surface-container-lowest)", boxShadow: "0 2px 12px rgba(0,0,0,0.06)", borderLeft: "4px solid var(--color-tertiary)" }}>
+            style={{ backgroundColor: "var(--color-surface-container-lowest)", boxShadow: "0 2px 12px rgba(0,0,0,0.06)", borderLeft: rtl ? "none" : "4px solid var(--color-tertiary)", borderRight: rtl ? "4px solid var(--color-tertiary)" : "none" }}>
             <div className="flex justify-between items-start mb-sm">
-              <span className="text-label-md uppercase tracking-tight" style={{ color: "var(--color-on-surface-variant)", fontSize: "11px" }}>Avg Order Value</span>
+              <span className="text-label-md uppercase tracking-tight" style={{ color: "var(--color-on-surface-variant)", fontSize: "11px" }}>{t(lang, "avgOrderValue")}</span>
               <div className="w-8 h-8 rounded-lg flex items-center justify-center"
                 style={{ backgroundColor: "rgba(93,92,87,0.1)" }}>
                 <span className="material-symbols-outlined" style={{ color: "var(--color-tertiary)", fontSize: "18px", fontVariationSettings: "'FILL' 1" }}>receipt_long</span>
@@ -279,22 +325,22 @@ export default function DashboardPage() {
             <p className="font-bold text-headline-lg" style={{ color: "var(--color-on-background)" }}>
               {avgOrderVal.toLocaleString()} <span className="text-body-md font-normal" style={{ color: "var(--color-on-surface-variant)" }}>DZD</span>
             </p>
-            <p className="text-xs mt-xs text-on-surface-variant opacity-75">Average ticket size</p>
+            <p className="text-xs mt-xs text-on-surface-variant opacity-75">{lang === "ar" ? "متوسط حجم الفاتورة" : lang === "en" ? "Average ticket size" : "Taille moyenne du ticket"}</p>
           </div>
 
           {/* Active Tables */}
           <div className="p-lg rounded-2xl transition-shadow hover:shadow-md"
-            style={{ backgroundColor: "var(--color-surface-container-lowest)", boxShadow: "0 2px 12px rgba(0,0,0,0.06)", borderLeft: "4px solid #f97316" }}>
+            style={{ backgroundColor: "var(--color-surface-container-lowest)", boxShadow: "0 2px 12px rgba(0,0,0,0.06)", borderLeft: rtl ? "none" : "4px solid #f97316", borderRight: rtl ? "4px solid #f97316" : "none" }}>
             <div className="flex justify-between items-start mb-sm">
-              <span className="text-label-md uppercase tracking-tight" style={{ color: "var(--color-on-surface-variant)", fontSize: "11px" }}>Active Tables</span>
+              <span className="text-label-md uppercase tracking-tight" style={{ color: "var(--color-on-surface-variant)", fontSize: "11px" }}>{t(lang, "activeTables")}</span>
               <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ backgroundColor: "rgba(249,115,22,0.1)" }}>
                 <span className="material-symbols-outlined text-orange-500" style={{ fontSize: "18px", fontVariationSettings: "'FILL' 1" }}>table_restaurant</span>
               </div>
             </div>
             <p className="font-bold text-headline-lg" style={{ color: "var(--color-on-background)" }}>
-              {stats.activeTables} <span className="text-body-md font-normal" style={{ color: "var(--color-on-surface-variant)" }}>occupied</span>
+              {stats.activeTables} <span className="text-body-md font-normal" style={{ color: "var(--color-on-surface-variant)" }}>{lang === "ar" ? "نشطة" : lang === "en" ? "occupied" : "occupées"}</span>
             </p>
-            <p className="text-xs mt-xs text-on-surface-variant opacity-75">Tables in active use</p>
+            <p className="text-xs mt-xs text-on-surface-variant opacity-75">{lang === "ar" ? "الطاولات المستخدمة حالياً" : lang === "en" ? "Tables in active use" : "Tables en cours d'utilisation"}</p>
           </div>
         </div>
       </section>
@@ -327,9 +373,9 @@ export default function DashboardPage() {
           style={{ backgroundColor: "var(--color-surface-container-lowest)", boxShadow: "0 2px 12px rgba(0,0,0,0.06)" }}>
           <div className="flex justify-between items-center mb-xl">
             <div>
-              <h3 className="text-headline-md">Revenue Breakdown</h3>
+              <h3 className="text-headline-md">{lang === "ar" ? "تفاصيل المبيعات" : lang === "en" ? "Revenue Breakdown" : "Détails des Ventes"}</h3>
               <p className="text-xs mt-xs" style={{ color: "var(--color-on-surface-variant)", opacity: 0.7 }}>
-                {chartView === "daily" ? "Last 7 days" : "Last 4 weeks"}
+                {chartView === "daily" ? (lang === "ar" ? "آخر 7 أيام" : lang === "en" ? "Last 7 days" : "7 derniers jours") : (lang === "ar" ? "آخر 4 أسابيع" : lang === "en" ? "Last 4 weeks" : "4 dernières semaines")}
               </p>
             </div>
             <div className="flex gap-xs p-xs rounded-full" style={{ backgroundColor: "var(--color-surface-container)" }}>
@@ -369,10 +415,10 @@ export default function DashboardPage() {
                       position: "relative",
                     }}
                   >
-                    {(bar as any).today && (
+                      {(bar as any).today && (
                       <div className="absolute -top-9 left-1/2 -translate-x-1/2 text-white px-sm py-[2px] rounded-full text-[10px] whitespace-nowrap font-bold"
                         style={{ backgroundColor: "var(--color-on-background)" }}>
-                        Today
+                        {lang === "ar" ? "اليوم" : lang === "en" ? "Today" : "Aujourd'hui"}
                       </div>
                     )}
                   </div>
@@ -393,7 +439,7 @@ export default function DashboardPage() {
         <div className="col-span-12 lg:col-span-4 p-lg rounded-2xl"
           style={{ backgroundColor: "var(--color-surface-container-lowest)", boxShadow: "0 2px 12px rgba(0,0,0,0.06)" }}>
           <div className="flex justify-between items-center mb-lg">
-            <h3 className="text-headline-md">Top Selling Today</h3>
+            <h3 className="text-headline-md">{t(lang, "popularItems")}</h3>
           </div>
           <div className="space-y-sm">
             {stats.topItems.map((item, idx) => (
@@ -406,7 +452,7 @@ export default function DashboardPage() {
                     {item.name}
                   </p>
                   <p className="text-xs text-on-surface-variant mt-xs">
-                    {item.qty} units sold today
+                    {item.qty} {lang === "ar" ? "وحدات بيعت اليوم" : lang === "en" ? "units sold today" : "unités vendues aujourd'hui"}
                   </p>
                 </div>
                 <span className="text-price-display flex-shrink-0 text-primary font-bold text-sm">{item.revenue.toLocaleString()} DZD</span>
@@ -414,7 +460,7 @@ export default function DashboardPage() {
             ))}
             {stats.topItems.length === 0 && (
               <div className="text-center py-lg text-on-surface-variant opacity-60">
-                No sales items recorded today
+                {lang === "ar" ? "لا توجد مبيعات مسجلة اليوم" : lang === "en" ? "No sales items recorded today" : "Aucune vente enregistrée aujourd'hui"}
               </div>
             )}
           </div>
@@ -424,17 +470,17 @@ export default function DashboardPage() {
         <div className="col-span-12 p-lg rounded-2xl"
           style={{ backgroundColor: "var(--color-surface-container-lowest)", boxShadow: "0 2px 12px rgba(0,0,0,0.06)" }}>
           <div className="flex justify-between items-center mb-lg">
-            <h3 className="text-headline-md">Today&apos;s Active Orders</h3>
+            <h3 className="text-headline-md">{t(lang, "recentOrders")}</h3>
           </div>
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+            <table className="w-full text-left border-collapse" dir={rtl ? "rtl" : "ltr"}>
               <thead>
                 <tr className="text-label-md" style={{ color: "var(--color-on-surface-variant)", borderBottom: "1px solid var(--color-outline-variant)", fontSize: "11px" }}>
-                  <th className="py-md pr-lg pb-sm uppercase tracking-wider">Order ID</th>
-                  <th className="py-md px-lg pb-sm uppercase tracking-wider">Table</th>
-                  <th className="py-md px-lg pb-sm uppercase tracking-wider">Amount</th>
-                  <th className="py-md px-lg pb-sm uppercase tracking-wider">Status</th>
-                  <th className="py-md pl-lg pb-sm uppercase tracking-wider">Time</th>
+                  <th className="py-md pr-lg pb-sm uppercase tracking-wider">{lang === "ar" ? "معرف الطلب" : lang === "en" ? "Order ID" : "ID Commande"}</th>
+                  <th className="py-md px-lg pb-sm uppercase tracking-wider">{t(lang, "tableHeader")}</th>
+                  <th className="py-md px-lg pb-sm uppercase tracking-wider">{lang === "ar" ? "المبلغ" : lang === "en" ? "Amount" : "Montant"}</th>
+                  <th className="py-md px-lg pb-sm uppercase tracking-wider">{t(lang, "statusHeader")}</th>
+                  <th className="py-md pl-lg pb-sm uppercase tracking-wider">{t(lang, "timeHeader")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -449,7 +495,7 @@ export default function DashboardPage() {
                     <td className="py-md px-lg">
                       <span className="px-sm py-xs rounded-lg text-label-md font-bold text-xs"
                         style={{ backgroundColor: "var(--color-surface-container-high)", color: "var(--color-on-surface)" }}>
-                        {order.table?.number ? `T-${order.table.number}` : "Takeaway"}
+                        {order.table?.number ? `T-${order.table.number}` : t(lang, "takeaway")}
                       </span>
                     </td>
                     <td className="py-md px-lg font-bold" style={{ fontFamily: "var(--font-geist), monospace", fontSize: "14px" }}>
@@ -469,7 +515,7 @@ export default function DashboardPage() {
                 {stats.recentOrders.length === 0 && (
                   <tr>
                     <td colSpan={5} className="text-center py-xl text-on-surface-variant opacity-60">
-                      No orders received today yet
+                      {lang === "ar" ? "لم يتم استلام طلبات اليوم بعد" : lang === "en" ? "No orders received today yet" : "Aucune commande reçue aujourd'hui pour le moment"}
                     </td>
                   </tr>
                 )}
@@ -489,48 +535,7 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* New Order Modal */}
-      {modal === "new-order" && (
-        <div className="fixed inset-0 w-full h-full z-50 flex items-center justify-center p-md" style={{ backgroundColor: "rgba(9,29,46,0.6)", backdropFilter: "blur(4px)" }}>
-          <div className="w-[448px] max-w-[90vw] rounded-3xl p-xl shadow-2xl animate-fade-up" style={{ backgroundColor: "var(--color-surface-container-lowest)" }}>
-            <div className="flex justify-between items-center mb-lg">
-              <h2 className="text-headline-md">New Manual Order</h2>
-              <button onClick={() => setModal(null)} className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-surface-container"
-                style={{ color: "var(--color-on-surface-variant)" }}>
-                <span className="material-symbols-outlined" style={{ fontSize: "20px" }}>close</span>
-              </button>
-            </div>
-            <div className="space-y-md">
-              <div>
-                <label className="text-xs font-bold uppercase tracking-wider block mb-xs" style={{ color: "var(--color-on-surface-variant)" }}>Table</label>
-                <select
-                  value={newOrderTable}
-                  onChange={(e) => setNewOrderTable(e.target.value)}
-                  className="w-full rounded-xl text-sm focus:outline-none"
-                  style={{ padding: "12px 16px", backgroundColor: "var(--color-surface-container-low)", border: "1.5px solid var(--color-outline-variant)", color: "var(--color-on-surface)" }}>
-                  {tablesList.map((t) => <option key={t.id} value={t.id}>Table {t.number}</option>)}
-                </select>
-              </div>
-              <div>
-                <label className="text-xs font-bold uppercase tracking-wider block mb-xs" style={{ color: "var(--color-on-surface-variant)" }}>Items (comma separated)</label>
-                <textarea
-                  value={newOrderItems}
-                  onChange={(e) => setNewOrderItems(e.target.value)}
-                  placeholder="e.g. 2x Couscous Royal, 1x Water..."
-                  rows={3}
-                  className="w-full rounded-xl text-sm focus:outline-none resize-none"
-                  style={{ padding: "12px 16px", backgroundColor: "var(--color-surface-container-low)", border: "1.5px solid var(--color-outline-variant)", color: "var(--color-on-surface)" }}
-                />
-              </div>
-              <button onClick={handleNewOrder}
-                className="w-full py-md rounded-2xl font-bold text-white transition-all hover:opacity-90 active:scale-95"
-                style={{ background: "linear-gradient(135deg, var(--color-primary), var(--color-primary-container))" }}>
-                Place Order
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+
 
       {/* Announce Modal */}
       {modal === "announce" && (
@@ -543,7 +548,26 @@ export default function DashboardPage() {
                 <span className="material-symbols-outlined" style={{ fontSize: "20px" }}>close</span>
               </button>
             </div>
-            <p className="text-sm mb-lg" style={{ color: "var(--color-on-surface-variant)" }}>This message will be sent to all active kitchen and waitstaff screens.</p>
+            <p className="text-sm mb-sm" style={{ color: "var(--color-on-surface-variant)" }}>Choose who should receive this announcement.</p>
+            <div className="flex gap-xs mb-lg">
+              {(["WAITER", "KITCHEN", "BOTH"] as const).map((role) => (
+                <button
+                  key={role}
+                  type="button"
+                  onClick={() => setAnnounceTarget(role)}
+                  className="px-md py-xs rounded-full font-bold transition-all"
+                  style={announceTarget === role ? {
+                    backgroundColor: "var(--color-primary)",
+                    color: "white",
+                  } : {
+                    backgroundColor: "var(--color-surface-container)",
+                    color: "var(--color-on-surface-variant)",
+                  }}
+                >
+                  {role === "BOTH" ? "All" : role === "WAITER" ? "Waiter" : "Kitchen"}
+                </button>
+              ))}
+            </div>
             <textarea
               value={announceText}
               onChange={(e) => setAnnounceText(e.target.value)}

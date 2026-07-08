@@ -3,31 +3,39 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import ThemeToggle from "./ThemeToggle";
+import { useLanguage } from "@/lib/LanguageContext";
+import { t } from "@/lib/translations";
 
 const navItems = [
-  { href: "/dashboard", icon: "dashboard", label: "Dashboard" },
-  { href: "/orders", icon: "restaurant", label: "Live Orders" },
-  { href: "/menu-manager", icon: "menu_book", label: "Menu Manager" },
-  { href: "/table-manager", icon: "grid_view", label: "Table Manager" },
-  { href: "/staff", icon: "badge", label: "Staff" },
-  { href: "/history", icon: "history", label: "History" },
-  { href: "/analytics", icon: "monitoring", label: "Analytics" },
-  { href: "/subscription", icon: "payments", label: "Subscription" },
-  { href: "/settings", icon: "settings", label: "Settings" },
+  { href: "/dashboard", icon: "dashboard", key: "dashboard" as const },
+  { href: "/orders", icon: "restaurant", key: "liveOrders" as const },
+  { href: "/menu-manager", icon: "menu_book", key: "menuManager" as const },
+  { href: "/stock", icon: "inventory", key: "stock" as const },
+  { href: "/table-manager", icon: "grid_view", key: "tableManager" as const },
+  { href: "/staff", icon: "badge", key: "staff" as const },
+  { href: "/history", icon: "history", key: "history" as const },
+  { href: "/analytics", icon: "monitoring", key: "analytics" as const },
+  { href: "/subscription", icon: "payments", key: "subscription" as const },
+  { href: "/settings", icon: "settings", key: "settings" as const },
 ];
 
 export default function SideNav() {
   const pathname = usePathname();
+  const { lang, rtl } = useLanguage();
 
   return (
-    <aside className="fixed left-0 top-0 h-full w-64 flex flex-col py-lg z-50"
-      style={{ backgroundColor: "var(--color-surface-container-lowest)", boxShadow: "4px 0 24px rgba(0,0,0,0.06)" }}>
-
+    <aside
+      className={`fixed top-0 h-full w-64 flex flex-col py-lg z-50 print:hidden ${rtl ? "right-0" : "left-0"}`}
+      style={{
+        backgroundColor: "var(--color-surface-container-lowest)",
+        boxShadow: rtl ? "-4px 0 24px rgba(0,0,0,0.06)" : "4px 0 24px rgba(0,0,0,0.06)",
+      }}
+    >
       {/* Brand */}
       <div className="px-lg mb-xl">
         <div className="flex items-center gap-sm mb-xs">
           {/* Logo mark */}
-          <div className="w-8 h-8 rounded-lg flex items-center justify-center"
+          <div className="w-8 h-8 rounded-lg flex items-center justify-center font-bold"
             style={{ background: "linear-gradient(135deg, var(--color-primary), var(--color-primary-container))" }}>
             <span className="material-symbols-outlined text-white" style={{ fontSize: "18px", fontVariationSettings: "'FILL' 1" }}>
               nfc
@@ -37,7 +45,7 @@ export default function SideNav() {
             Naklo
           </h1>
         </div>
-        <p className="font-label-md text-xs pl-[40px]" style={{ color: "var(--color-on-surface-variant)", opacity: 0.6 }}>
+        <p className={`font-label-md text-xs ${rtl ? "pr-[40px]" : "pl-[40px]"}`} style={{ color: "var(--color-on-surface-variant)", opacity: 0.6 }}>
           Algeria Central Branch
         </p>
       </div>
@@ -45,7 +53,7 @@ export default function SideNav() {
       {/* Nav section label */}
       <p className="px-lg mb-xs font-label-md text-[10px] uppercase tracking-widest"
         style={{ color: "var(--color-on-surface-variant)", opacity: 0.4 }}>
-        Main Menu
+        {t(lang, "mainMenu")}
       </p>
 
       {/* Nav links */}
@@ -72,7 +80,7 @@ export default function SideNav() {
             >
               {/* Active indicator bar */}
               {isActive && (
-                <span className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-6 rounded-r-full"
+                <span className={`absolute top-1/2 -translate-y-1/2 w-1 h-6 ${rtl ? "right-0 rounded-l-full" : "left-0 rounded-r-full"}`}
                   style={{ backgroundColor: "var(--color-primary)" }} />
               )}
               <span
@@ -85,7 +93,7 @@ export default function SideNav() {
               >
                 {item.icon}
               </span>
-              <span>{item.label}</span>
+              <span>{t(lang, item.key)}</span>
             </Link>
           );
         })}
@@ -93,13 +101,6 @@ export default function SideNav() {
 
       {/* Bottom actions */}
       <div className="mt-auto px-sm pt-md" style={{ borderTop: "1px solid var(--color-outline-variant)" }}>
-        <div className="px-sm pb-md">
-          <button className="w-full text-on-primary rounded-xl font-label-md font-bold flex items-center justify-center gap-xs hover:opacity-90 active:scale-95 transition-all shadow-sm"
-            style={{ padding: "10px 16px", background: "linear-gradient(135deg, var(--color-primary), var(--color-primary-container))" }}>
-            <span className="material-symbols-outlined text-[18px]">add</span>
-            New Order
-          </button>
-        </div>
         <div className="flex items-center justify-between px-md py-sm">
           <Link
             href="/login"
@@ -107,7 +108,7 @@ export default function SideNav() {
             style={{ color: "var(--color-error)" }}
           >
             <span className="material-symbols-outlined" style={{ fontSize: "20px" }}>logout</span>
-            <span className="font-label-md">Log Out</span>
+            <span className="font-label-md">{t(lang, "logout")}</span>
           </Link>
           <ThemeToggle />
         </div>

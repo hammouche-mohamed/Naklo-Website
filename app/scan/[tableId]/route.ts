@@ -1,12 +1,22 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
-import { prisma } from "@/lib/db";
+import { getSessionFromRequest } from "@/lib/auth";
 
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ tableId: string }> }
 ) {
   const tableId = (await params).tableId;
+
+  const session = await getSessionFromRequest(request);
+  const effectiveRole = session?.selectedRole || session?.role;
+
+  if (session && ["RESTAURANT_OWNER", "ADMIN", "WAITER"].includes(effectiveRole || "") && tableId !== "takeaway") {
+    const url = request.nextUrl.clone();
+    url.pathname = "/pos";
+    url.searchParams.set("tableId", tableId);
+    return NextResponse.redirect(url);
+  }
 
   const url = request.nextUrl.clone();
   url.pathname = "/menu";
@@ -44,16 +54,6 @@ export async function GET(
       sameSite: "lax",
       maxAge: 60 * 60 * 4,
     });
-
-    // Update table status to occupied on scan
-    try {
-      await prisma.table.update({
-        where: { id: tableId },
-        data: { status: "occupied" },
-      });
-    } catch (err) {
-      console.error("[SCAN_TABLE_ERROR]", err);
-    }
   }
 
   return response;

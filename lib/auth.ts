@@ -1,6 +1,7 @@
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import { NextRequest } from "next/server";
+import { prisma } from "@/lib/db";
 
 const JWT_SECRET = new TextEncoder().encode(
   process.env.JWT_SECRET ?? "naklo-super-secret-jwt-key-2026"
@@ -50,4 +51,33 @@ export async function getSessionFromRequest(
   const token = request.cookies.get(COOKIE_NAME)?.value;
   if (!token) return null;
   return verifyToken(token);
+}
+
+/** Resolve a valid restaurant-backed session using either restaurantId or slug */
+export async function getValidatedSession(
+  request: NextRequest
+): Promise<SessionPayload | null> {
+  const session = await getSessionFromRequest(request);
+  if (!session) return null;
+
+  if (session.restaurantId) {
+    return session;
+  }
+
+  if (!session.restaurantSlug) {
+    return null;
+  }
+
+  const restaurant = await prisma.restaurant.findUnique({
+    where: { slug: session.restaurantSlug },
+  });
+
+  if (!restaurant) {
+    return null;
+  }
+
+  return {
+    ...session,
+    restaurantId: restaurant.id,
+  };
 }

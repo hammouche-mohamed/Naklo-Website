@@ -98,7 +98,15 @@ async function main() {
   // ─── Demo Restaurant: Dar Zitoun ─────────────────────────────────
   const restaurant = await prisma.restaurant.upsert({
     where: { slug: "dar-zitoun" },
-    update: {},
+    update: {
+      subscriptionTier: "MID",
+      subscriptionStatus: "ACTIVE",
+      subscriptionStartDate: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
+      subscriptionEndDate: new Date(new Date().getFullYear(), new Date().getMonth() + 1, 1),
+      subscriptionGracePeriodEnd: null,
+      isAccessDisabled: false,
+      lastPaymentDate: new Date(),
+    },
     create: {
       name: "Dar Zitoun",
       slug: "dar-zitoun",
@@ -109,26 +117,52 @@ async function main() {
       plan: "PRO",
       planExpiresAt: new Date(Date.now() + 18 * 24 * 60 * 60 * 1000), // 18 days
       adminPassword: "admin123",
-      // Staff access codes — set by restaurant owner via the Staff page
       kitchenCode: "KITCHEN123",
       waiterCode: "WAITER123",
+      // Subscription initialization
+      subscriptionTier: "MID",
+      subscriptionStatus: "ACTIVE",
+      subscriptionStartDate: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
+      subscriptionEndDate: new Date(new Date().getFullYear(), new Date().getMonth() + 1, 1),
+      subscriptionGracePeriodEnd: null,
+      isAccessDisabled: false,
+      lastPaymentDate: new Date(),
     },
   });
-  console.log("✅ Restaurant:", restaurant.name);
+  console.log("✅ Restaurant:", restaurant.name, "- Subscription Tier:", restaurant.subscriptionTier);
 
   // ─── Restaurant Owner ─────────────────────────────────────────────
   const ownerHash = await bcrypt.hash("restaurant123", 12);
-  const owner = await prisma.user.upsert({
-    where: { email: "restaurant@darzitoun.dz" },
-    update: {},
-    create: {
-      email: "restaurant@darzitoun.dz",
-      passwordHash: ownerHash,
-      name: "Chef Karim",
-      role: "RESTAURANT_OWNER",
-      restaurantId: restaurant.id,
+  const existingOwner = await prisma.user.findFirst({
+    where: {
+      OR: [
+        { email: "restaurant@darzitoun.dz" },
+        { role: "RESTAURANT_OWNER", restaurantId: restaurant.id },
+      ],
     },
   });
+
+  const owner = existingOwner
+    ? await prisma.user.update({
+        where: { id: existingOwner.id },
+        data: {
+          email: "restaurant@darzitoun.dz",
+          passwordHash: ownerHash,
+          name: "Chef Karim",
+          role: "RESTAURANT_OWNER",
+          restaurantId: restaurant.id,
+        },
+      })
+    : await prisma.user.create({
+        data: {
+          email: "restaurant@darzitoun.dz",
+          passwordHash: ownerHash,
+          name: "Chef Karim",
+          role: "RESTAURANT_OWNER",
+          restaurantId: restaurant.id,
+        },
+      });
+
   console.log("✅ Owner:", owner.email);
 
   // ─── Restaurant Settings ──────────────────────────────────────────
@@ -150,6 +184,7 @@ async function main() {
       vatRate: 19.0,
       serviceCharge: 0,
       openingHours: JSON.stringify(defaultHours),
+      notifSoundAlerts: true,
     },
   });
 
@@ -266,6 +301,32 @@ async function main() {
     }
   }
   console.log("✅ Menu items seeded");
+
+  // ─── Inventory Items (consumables) ─────────────────────────────
+  const inventoryData = [
+    { name: "Coca Cola Bottle", unit: "bottle", stock: 50, lowThreshold: 5 },
+    { name: "Orange Juice Carton", unit: "carton", stock: 30, lowThreshold: 5 },
+    { name: "Mineral Water", unit: "bottle", stock: 100, lowThreshold: 10 },
+    { name: "Bread Loaf", unit: "loaf", stock: 40, lowThreshold: 5 },
+    { name: "Sauce Bottle", unit: "bottle", stock: 20, lowThreshold: 3 },
+  ];
+
+  for (const inv of inventoryData) {
+    const existing = await prisma.inventoryItem.findFirst({ where: { name: inv.name, restaurantId: restaurant.id } });
+    if (!existing) {
+      await prisma.inventoryItem.create({ data: { ...inv, restaurantId: restaurant.id } });
+    }
+  }
+
+  // Map Coca Cola menu item to Coca Cola Bottle inventory usage (1 bottle per order)
+  const cokeMenu = await prisma.menuItem.findFirst({ where: { name: "Coca Cola", categoryId: createdCats["Drinks"] } });
+  const cokeInv = await prisma.inventoryItem.findFirst({ where: { name: "Coca Cola Bottle", restaurantId: restaurant.id } });
+  if (cokeMenu && cokeInv) {
+    const exists = await prisma.inventoryUsage.findFirst({ where: { menuItemId: cokeMenu.id, inventoryItemId: cokeInv.id } });
+    if (!exists) {
+      await prisma.inventoryUsage.create({ data: { menuItemId: cokeMenu.id, inventoryItemId: cokeInv.id, qtyPerItem: 1 } });
+    }
+  }
 
   // ─── Tables ───────────────────────────────────────────────────────
   const tables = [

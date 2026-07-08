@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { createNotification } from "@/lib/notifications";
+import { parseOpeningHours, isOpenNow } from "@/lib/openingHours";
 
 export async function POST(request: NextRequest) {
   try {
@@ -8,6 +10,20 @@ export async function POST(request: NextRequest) {
 
     if (!restaurantId || !items || !Array.isArray(items) || items.length === 0) {
       return NextResponse.json({ error: "Invalid order data" }, { status: 400 });
+    }
+
+    const restaurant = await prisma.restaurant.findUnique({
+      where: { id: restaurantId },
+      include: { settings: true },
+    });
+
+    if (!restaurant) {
+      return NextResponse.json({ error: "Restaurant not found" }, { status: 404 });
+    }
+
+    const openingHours = parseOpeningHours(restaurant.settings?.openingHours);
+    if (!isOpenNow(openingHours)) {
+      return NextResponse.json({ error: "The restaurant is currently closed." }, { status: 403 });
     }
 
     // Validate orderType
@@ -25,6 +41,20 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Takeaway orders cannot have a table" }, { status: 400 });
     }
 
+    // Validate table for dine-in
+    if (tableId && orderType === "dine-in") {
+      const table = await prisma.table.findUnique({ where: { id: tableId } });
+      if (!table || table.restaurantId !== restaurantId) {
+        return NextResponse.json({ error: "Table not found" }, { status: 404 });
+      }
+      if (table.status === "reserved") {
+        return NextResponse.json({ error: "This table is reserved" }, { status: 400 });
+      }
+      if (table.status === "cleaning") {
+        return NextResponse.json({ error: "This table is being cleaned" }, { status: 400 });
+      }
+    }
+
     // Calculate total from items
     let total = 0;
     const orderItemsData = items.map((item: any) => {
@@ -34,7 +64,7 @@ export async function POST(request: NextRequest) {
         name: item.name,
         price: item.price,
         qty: item.qty,
-        notes: item.note,
+        notes: item.notes ?? item.note ?? null,
       };
     });
 
@@ -54,14 +84,75 @@ export async function POST(request: NextRequest) {
       },
       include: {
         items: true,
+        table: true,
       },
     });
 
-    // If there's a table, update its status to occupied
+    // Decrement inventory based on InventoryUsage mappings
+    try {
+      // For each ordered item, find inventory usages and decrement accordingly
+      for (const oi of order.items) {
+        if (!oi.menuItemId) continue;
+
+        const usages = await prisma.inventoryUsage.findMany({
+          where: { menuItemId: oi.menuItemId },
+          include: { inventoryItem: true },
+        });
+
+        for (const u of usages) {
+          const totalConsumed = Math.ceil(u.qtyPerItem * oi.qty);
+
+          // If inventory is unlimited (null), skip
+          if (u.inventoryItem.stock === null) continue;
+
+          const newStock = (u.inventoryItem.stock ?? 0) - totalConsumed;
+
+          await prisma.inventoryItem.update({
+            where: { id: u.inventoryItemId },
+            data: { stock: newStock < 0 ? 0 : newStock },
+          });
+
+          // Create low stock notification if threshold reached
+          const threshold = u.inventoryItem.lowThreshold ?? 3;
+          if (newStock <= threshold) {
+            await createNotification({
+              restaurantId,
+              type: "low_stock",
+              title: `Low stock: ${u.inventoryItem.name}`,
+              description: `${u.inventoryItem.name} — ${newStock < 0 ? 0 : newStock} left`,
+            });
+          }
+        }
+      }
+    } catch (err) {
+      console.error("[ORDER_INVENTORY_UPDATE]", err);
+    }
+
+    const orderRef = order.id.slice(-4).toUpperCase();
+    const itemCount = order.items.reduce((sum, i) => sum + i.qty, 0);
+    const tableDesc = order.table
+      ? `Table ${order.table.number} — ${itemCount} item${itemCount !== 1 ? "s" : ""}`
+      : `Takeaway — ${itemCount} item${itemCount !== 1 ? "s" : ""}`;
+
+    await createNotification({
+      restaurantId,
+      type: "new_order",
+      title: `New Order #${orderRef}`,
+      description: tableDesc,
+    });
+
+    // If there's a table, update its status to reserved
     if (tableId && orderType === "dine-in") {
-      await prisma.table.update({
+      const table = await prisma.table.update({
         where: { id: tableId },
-        data: { status: "occupied" },
+        data: { status: "reserved" },
+      });
+
+      await createNotification({
+        restaurantId,
+        type: "table_reserved",
+        title: `Table ${table.number} Reserved`,
+        description: `Order #${orderRef} placed — table is now reserved`,
       });
     }
 

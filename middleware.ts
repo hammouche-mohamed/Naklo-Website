@@ -27,6 +27,7 @@ const ROLE_ROUTES: Record<string, string[]> = {
     "/staff",
     "/subscription",
     "/api/admin",
+    "/stock",
     "/kitchen",
     "/pos",
   ],
@@ -41,11 +42,25 @@ const ROLE_ROUTES: Record<string, string[]> = {
     "/staff",
     "/subscription",
     "/api/admin",
+    "/stock",
     "/kitchen",
     "/pos",
   ],
-  KITCHEN: ["/kitchen", "/api/kitchen"],
-  WAITER: ["/pos", "/api/kitchen"],
+  KITCHEN: ["/kitchen", "/api/kitchen", "/api/admin/menu", "/api/admin/settings", "/api/admin/notifications", "/api/admin/inventory"],
+  WAITER: [
+    "/pos",
+    "/api/kitchen",
+    "/api/admin/tables",
+    "/api/admin/menu",
+    "/api/admin/settings",
+    "/api/admin/notifications",
+  ],
+  CLIENT: [
+    "/menu",
+    "/api/orders",
+    "/api/restaurants",
+    "/api/scan",
+  ],
 };
 
 export async function middleware(request: NextRequest) {
@@ -118,6 +133,8 @@ function getRoleHome(role: string): string {
       return "/kitchen/display";
     case "WAITER":
       return "/pos";
+    case "CLIENT":
+      return "/menu";
     default:
       return "/login";
   }

@@ -1,427 +1,280 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
+import { useLanguage } from "@/lib/LanguageContext";
+import { t } from "@/lib/translations";
 
-interface PlatformPlan {
-  id: string;
-  name: string;
-  priceDzd: number;
-  priceSemiAnnual: number;
-  priceYearly: number;
-  description: string;
-  badge?: string | null;
-  features: string[];
-  highlighted: boolean;
+interface Subscription {
+  subscriptionTier: string;
+  subscriptionStatus: string;
+  subscriptionStartDate: string | null;
+  subscriptionEndDate: string | null;
+  subscriptionGracePeriodEnd: string | null;
+  isAccessDisabled: boolean;
+  lastPaymentDate: string | null;
 }
 
+const TIER_INFO = {
+  BASIC: { nameKey: "tierBasic", price: "500 DZD/month", features: ["basic_feat_1", "basic_feat_2", "basic_feat_3"] },
+  MID: { nameKey: "tierMid", price: "1000 DZD/month", features: ["mid_feat_1", "mid_feat_2", "mid_feat_3"] },
+  ADVANCED: { nameKey: "tierAdvanced", price: "1500 DZD/month", features: ["advanced_feat_1", "advanced_feat_2", "advanced_feat_3", "advanced_feat_4"] },
+};
+
+const STATUS_INFO: Record<string, { key: string; color: string }> = {
+  ACTIVE: { key: "subscriptionStatusActive", color: "text-green-600" },
+  GRACE_PERIOD: { key: "subscriptionStatusGracePeriod", color: "text-orange-600" },
+  EXPIRED: { key: "subscriptionStatusExpired", color: "text-red-600" },
+  SUSPENDED: { key: "subscriptionStatusSuspended", color: "text-red-800" },
+};
+
 export default function SubscriptionPage() {
-  const [toast, setToast] = useState<string | null>(null);
-  const [showUpgradeModal, setShowUpgradeModal] = useState(false);
-  const [showPaymentModal, setShowPaymentModal] = useState(false);
-  const [selectedPlan, setSelectedPlan] = useState("PRO");
-  const [paymentForm, setPaymentForm] = useState({ number: "", expiry: "", cvv: "", name: "" });
-
+  const [subscription, setSubscription] = useState<Subscription | null>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [restaurantPlan, setRestaurantPlan] = useState("FREE");
-  const [planExpiresAt, setPlanExpiresAt] = useState<string | null>(null);
-  const [activeBillingCycle, setActiveBillingCycle] = useState<"monthly" | "semi" | "yearly">("monthly");
-  const [plansList, setPlansList] = useState<PlatformPlan[]>([]);
-  const [billingCycle, setBillingCycle] = useState<"monthly" | "semi" | "yearly">("monthly");
-
-  const showToast = (msg: string) => { setToast(msg); setTimeout(() => setToast(null), 3500); };
-
-  const loadData = async () => {
-    setIsLoading(true);
-    try {
-      // Load restaurant settings to get current active plan
-      const settingsRes = await fetch("/api/admin/settings");
-      if (settingsRes.ok) {
-        const settingsData = await settingsRes.json();
-        if (settingsData.restaurant) {
-          setRestaurantPlan(settingsData.restaurant.plan || "FREE");
-          setSelectedPlan(settingsData.restaurant.plan || "FREE");
-          if (settingsData.restaurant.planExpiresAt) {
-            setPlanExpiresAt(settingsData.restaurant.planExpiresAt);
-          }
-        }
-      }
-
-      // Load platform plans
-      const plansRes = await fetch("/api/plans");
-      if (plansRes.ok) {
-        const plansData = await plansRes.json();
-        if (plansData.plans) {
-          setPlansList(plansData.plans.map((p: any) => {
-            let parsedFeatures: string[] = [];
-            if (typeof p.features === "string") {
-              try {
-                const arr = JSON.parse(p.features);
-                parsedFeatures = arr.map((f: any) => typeof f === "string" ? f : f.text);
-              } catch {
-                parsedFeatures = [];
-              }
-            }
-            return {
-              id: p.id,
-              name: p.name,
-              priceDzd: p.priceDzd,
-              priceSemiAnnual: p.priceSemiAnnual !== undefined && p.priceSemiAnnual !== null ? p.priceSemiAnnual : Math.round(p.priceDzd * 6 * 0.9),
-              priceYearly: p.priceYearly !== undefined && p.priceYearly !== null ? p.priceYearly : Math.round(p.priceDzd * 12 * 0.8),
-              description: p.description || "",
-              badge: p.badge || null,
-              features: parsedFeatures,
-              highlighted: p.popular || p.id === "PRO",
-            };
-          }));
-        }
-      }
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  const [selectedTier, setSelectedTier] = useState<string | null>(null);
+  const [isUpgrading, setIsUpgrading] = useState(false);
+  const [processingTier, setProcessingTier] = useState<string | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const { lang } = useLanguage();
 
   useEffect(() => {
-    loadData();
+    const fetchSubscription = async () => {
+      try {
+        const res = await fetch("/api/restaurants/subscription/status");
+        if (res.ok) {
+          const data = await res.json();
+          setSubscription(data.subscription);
+          setSelectedTier(data.subscription.subscriptionTier);
+        }
+      } catch (error) {
+        console.error("Failed to fetch subscription:", error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchSubscription();
   }, []);
 
-  const handleUpgradePlan = async () => {
+  const handleUpgrade = async (toTier: string) => {
+    if (toTier === subscription?.subscriptionTier) return;
+
+    setIsUpgrading(true);
+    setProcessingTier(toTier);
     try {
-      const res = await fetch("/api/admin/subscription", {
+      const res = await fetch("/api/restaurants/subscription/upgrade", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ planId: selectedPlan, billingCycle }),
+        body: JSON.stringify({ toTier, paymentMethod: "STRIPE" }),
       });
-      const data = await res.json();
+
       if (res.ok) {
-        setRestaurantPlan(selectedPlan);
-        setActiveBillingCycle(billingCycle);
-        if (data.planExpiresAt) setPlanExpiresAt(data.planExpiresAt);
-        const cycleLabel = billingCycle === "monthly" ? "Monthly" : billingCycle === "semi" ? "6-Month" : "Yearly";
-        showToast(`✅ Plan upgraded to ${plansList.find((p) => p.id === selectedPlan)?.name} (${cycleLabel})!`);
-        setShowUpgradeModal(false);
+        const data = await res.json();
+        setSuccessMessage(`${t(lang, "upgrade_successful")}\n${t(lang, "chargeLabel")} ${data.chargeAmount} DZD${data.proratedAmount ? `\n${t(lang, "proratedLabel")} ${data.proratedAmount} DZD` : ""}`);
+        setSelectedTier(toTier);
+        const refreshRes = await fetch("/api/restaurants/subscription/status");
+        if (refreshRes.ok) {
+          const refreshData = await refreshRes.json();
+          setSubscription(refreshData.subscription);
+        }
       } else {
-        showToast(`❌ Error: ${data.error || "Failed to update plan"}`);
+        const error = await res.json();
+        setErrorMessage(error.error || t(lang, "upgrade_successful"));
       }
-    } catch {
-      showToast("❌ Network error updating subscription.");
+    } catch (error) {
+      setErrorMessage("Network error");
+      console.error(error);
+    } finally {
+      setIsUpgrading(false);
+      setProcessingTier(null);
     }
   };
 
-  const handleSavePayment = () => {
-    if (!paymentForm.number || !paymentForm.expiry || !paymentForm.cvv || !paymentForm.name) return;
-    showToast("✅ Payment method updated!");
-    setShowPaymentModal(false);
-  };
+  const handleDowngrade = async (toTier: string) => {
+    if (!confirm(t(lang, "confirmDowngrade"))) {
+      return;
+    }
+    setProcessingTier(toTier);
+    try {
+      const res = await fetch("/api/restaurants/subscription/downgrade", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ toTier }),
+      });
 
-  const handleDownloadInvoice = (date: string) => {
-    showToast(`📄 Downloading invoice for ${date}…`);
-  };
-
-  const handleCancelPlan = () => {
-    showToast("Cancellation request sent. You'll keep access until end of billing period.");
+      if (res.ok) {
+        setSuccessMessage(t(lang, "downgradeScheduled"));
+      } else {
+        const error = await res.json();
+        setErrorMessage(error.error || t(lang, "downgradeScheduled"));
+      }
+    } catch (error) {
+      setErrorMessage("Network error");
+      console.error(error);
+    } finally {
+      setProcessingTier(null);
+    }
   };
 
   if (isLoading) {
     return (
       <div className="h-full flex items-center justify-center">
-        <span className="material-symbols-outlined animate-spin text-primary" style={{ fontSize: "36px" }}>progress_activity</span>
+        <span className="material-symbols-outlined animate-spin text-primary" style={{ fontSize: "36px" }}>
+          progress_activity
+        </span>
       </div>
     );
   }
 
-  // Find active plan details
-  const activePlanObj = plansList.find((p) => p.id === restaurantPlan);
-  const activePlanName = activePlanObj ? activePlanObj.name : `${restaurantPlan} Tier`;
-  const activePlanDesc = activePlanObj ? activePlanObj.description : "Custom tier features enabled.";
+  if (!subscription) {
+    return (
+      <div className="h-full flex items-center justify-center">
+        <p className="text-on-surface-variant">{t(lang, "failedLoadSubscription")}</p>
+      </div>
+    );
+  }
 
-  // Price based on active billing cycle
-  const activePlanPrice = activePlanObj
-    ? activeBillingCycle === "semi"
-      ? activePlanObj.priceSemiAnnual
-      : activeBillingCycle === "yearly"
-      ? activePlanObj.priceYearly
-      : activePlanObj.priceDzd
-    : 0;
-  const activePeriodLabel = activeBillingCycle === "semi" ? "6 months" : activeBillingCycle === "yearly" ? "year" : "month";
-
-  const nextBillingDate = planExpiresAt
-    ? new Date(planExpiresAt).toLocaleDateString("en-DZ", { year: "numeric", month: "long", day: "numeric" })
-    : "N/A";
+  const statusInfo = STATUS_INFO[subscription.subscriptionStatus] || { key: "unknown", color: "text-gray-600" };
+  const tierInfo = TIER_INFO[subscription.subscriptionTier as keyof typeof TIER_INFO] || TIER_INFO.BASIC;
+  const statusLabel = statusInfo.key === "unknown" ? "Unknown" : t(lang, statusInfo.key as any);
+  const endDate = subscription.subscriptionEndDate ? new Date(subscription.subscriptionEndDate).toLocaleDateString() : "N/A";
+  const graceEnd = subscription.subscriptionGracePeriodEnd ? new Date(subscription.subscriptionGracePeriodEnd).toLocaleDateString() : null;
 
   return (
-    <div className="h-full flex flex-col max-w-[900px] overflow-y-auto custom-scrollbar pr-sm">
+    <div className="h-full flex flex-col overflow-y-auto custom-scrollbar pr-sm">
       <div className="mb-xl">
-        <h1 className="text-display-sm font-bold text-on-background">Subscription</h1>
-        <p className="text-body-md mt-xs text-on-surface-variant">Manage your Naklo billing, plans, and invoices.</p>
+        <h1 className="text-display-sm font-bold text-on-background">{t(lang, "subscription")}</h1>
+        <p className="text-body-md mt-xs text-on-surface-variant">{t(lang, "subscription_manage_desc")}</p>
       </div>
 
-      {/* Active Plan Card */}
-      <div className="rounded-3xl p-xl text-white shadow-xl relative overflow-hidden mb-xl animate-fade-in"
-        style={{ background: "linear-gradient(135deg, #091d2e 0%, #1a2f42 100%)" }}>
-        <div className="absolute right-[-40px] top-[-40px] w-48 h-48 rounded-full border-4 opacity-10" style={{ borderColor: "var(--color-primary)" }} />
-        <div className="relative z-10 flex justify-between items-start mb-lg">
+      {/* Current Status */}
+      <div className="p-lg rounded-3xl bg-surface-container-lowest border border-outline-variant shadow-sm mb-lg">
+        <div className="flex justify-between items-start mb-md">
           <div>
-            <span className="px-sm py-xs rounded-full text-xs font-bold bg-white/20 backdrop-blur-md mb-md inline-block">Active Plan</span>
-            <h2 className="text-display-md font-bold text-primary">{activePlanName}</h2>
-            <p className="opacity-70 mt-xs">{activePlanDesc}</p>
+            <h2 className="font-bold text-lg text-on-background">{t(lang, tierInfo.nameKey as any)}</h2>
+            <p className="text-body-sm text-on-surface-variant mt-xs">{tierInfo.price}</p>
           </div>
-          <div className="text-right">
-            <span className="text-3xl font-price-display font-bold">{activePlanPrice.toLocaleString()} DZD</span>
-            <p className="opacity-70 text-sm">/ {activePeriodLabel}</p>
-          </div>
+          <span className={`font-bold text-sm px-md py-sm rounded-lg ${statusInfo.color} bg-surface-container`}>
+            {statusLabel}
+          </span>
         </div>
-        <div className="relative z-10 pt-lg border-t border-white/20 flex justify-between items-center flex-wrap gap-md">
+
+        <div className="grid grid-cols-2 gap-md mt-lg">
           <div>
-            <p className="text-sm opacity-80">Next billing date</p>
-            <p className="font-bold">{nextBillingDate}</p>
+            <p className="text-label-sm text-on-surface-variant uppercase">{t(lang, "expires")}</p>
+            <p className="font-bold text-on-background mt-xs">{endDate}</p>
           </div>
-          <div className="flex gap-sm">
-            <button
-              onClick={() => setShowUpgradeModal(true)}
-              className="px-lg py-sm rounded-xl font-bold bg-white text-black transition-all hover:opacity-90 active:scale-95 shadow-md">
-              Manage Plan
-            </button>
-            <button
-              onClick={handleCancelPlan}
-              className="px-lg py-sm rounded-xl font-bold transition-all hover:bg-white/10 border border-white/30 text-white">
-              Cancel
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Usage stats */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-md mb-xl">
-        {[
-          { label: "Tables Used", value: "14", limit: restaurantPlan === "FREE" ? "2 tables max" : "Unlimited", icon: "table_restaurant", color: "var(--color-primary)" },
-          { label: "Menu Items", value: "32", limit: "Unlimited", icon: "restaurant_menu", color: "#0891b2" },
-          { label: "Staff Accounts", value: "4", limit: restaurantPlan === "FREE" ? "1 account max" : "25 max", icon: "group", color: "#16a34a" },
-        ].map((s) => (
-          <div key={s.label} className="p-lg rounded-3xl flex flex-col gap-sm"
-            style={{ backgroundColor: "var(--color-surface-container-lowest)", border: "1px solid var(--color-outline-variant)" }}>
-            <div className="flex items-center gap-sm">
-              <span className="material-symbols-outlined" style={{ fontSize: "20px", color: s.color, fontVariationSettings: "'FILL' 1" }}>{s.icon}</span>
-              <span className="text-xs font-bold uppercase tracking-wider text-on-surface-variant">{s.label}</span>
+          {graceEnd && (
+            <div>
+              <p className="text-label-sm text-on-surface-variant uppercase">{t(lang, "gracePeriodEnds")}</p>
+              <p className="font-bold text-red-600 mt-xs">{graceEnd}</p>
             </div>
-            <p className="font-bold text-2xl">{s.value}</p>
-            <p className="text-xs text-on-surface-variant">{s.limit}</p>
-          </div>
-        ))}
-      </div>
-
-      {/* Payment Method & Invoices */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-lg">
-        <div className="p-lg rounded-3xl bg-surface-container-lowest border border-outline-variant shadow-sm">
-          <h3 className="font-bold text-lg mb-md">Payment Method</h3>
-          <div className="flex items-center gap-md p-md rounded-xl border border-outline-variant mb-md">
-            <div className="w-12 h-8 rounded bg-slate-800 flex items-center justify-center text-white font-bold italic text-xs">VISA</div>
-            <div className="flex-1">
-              <p className="font-bold">Visa ending in 4242</p>
-              <p className="text-sm text-on-surface-variant">Expires 12/28</p>
-            </div>
-            <span className="w-2 h-2 rounded-full bg-green-500" title="Active" />
-          </div>
-          <button
-            onClick={() => setShowPaymentModal(true)}
-            className="text-primary font-bold text-sm hover:underline">
-            Update Payment Method
-          </button>
-        </div>
-
-        <div className="p-lg rounded-3xl bg-surface-container-lowest border border-outline-variant shadow-sm">
-          <h3 className="font-bold text-lg mb-md">Recent Invoices</h3>
-          <div className="space-y-sm">
-            {[
-              { date: "Jun 15, 2026", amount: `${activePlanPrice.toLocaleString()} DZD`, status: "Paid" },
-              { date: "May 15, 2026", amount: `${activePlanPrice.toLocaleString()} DZD`, status: "Paid" },
-              { date: "Apr 15, 2026", amount: `${activePlanPrice.toLocaleString()} DZD`, status: "Paid" },
-            ].map((inv) => (
-              <div key={inv.date} className="flex justify-between items-center p-sm rounded-xl hover:bg-surface-container transition-colors">
-                <div>
-                  <p className="font-bold text-sm">{inv.date}</p>
-                  <p className="text-xs text-on-surface-variant">{inv.amount}</p>
-                </div>
-                <div className="flex items-center gap-sm">
-                  <span className="px-sm py-[2px] rounded-full text-[10px] font-bold bg-green-100 text-green-800 border border-green-200">{inv.status}</span>
-                  <button
-                    onClick={() => handleDownloadInvoice(inv.date)}
-                    className="w-8 h-8 rounded-full flex items-center justify-center bg-surface-container hover:bg-surface-container-high transition-colors text-primary">
-                    <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>download</span>
-                  </button>
-                </div>
-              </div>
-            ))}
+          )}
+          <div>
+            <p className="text-label-sm text-on-surface-variant uppercase">{t(lang, "lastPayment")}</p>
+            <p className="font-bold text-on-background mt-xs">
+              {subscription.lastPaymentDate ? new Date(subscription.lastPaymentDate).toLocaleDateString() : "N/A"}
+            </p>
           </div>
         </div>
+
+        {subscription.isAccessDisabled && (
+          <div className="mt-lg p-md rounded-lg bg-red-50 border border-red-200">
+            <p className="text-red-800 font-bold">{t(lang, "accountSuspendedTitle")}</p>
+            <p className="text-red-700 text-sm mt-xs">{t(lang, "accountSuspendedBody")}</p>
+          </div>
+        )}
       </div>
 
-      {/* ── Choose Plan Modal ── */}
-      {showUpgradeModal && (
-        <div className="fixed inset-0 w-full h-full z-50 flex items-center justify-center p-md" style={{ backgroundColor: "rgba(9,29,46,0.7)", backdropFilter: "blur(4px)" }}>
-          <div className="w-[768px] max-w-[90vw] rounded-3xl p-xl shadow-2xl animate-fade-up max-h-[90vh] overflow-y-auto" style={{ backgroundColor: "var(--color-surface-container-lowest)" }}>
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-md mb-xl">
-              <div>
-                <h2 className="text-headline-md text-2xl font-bold">Choose a Plan</h2>
-                <p className="text-sm text-on-surface-variant">Select the tier and billing period that suits your restaurant.</p>
-              </div>
+      {/* Tier Selection */}
+      <div className="mb-lg">
+        <h3 className="font-bold text-lg mb-md">{t(lang, "choosePlan")}</h3>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-lg">
+          {["BASIC", "MID", "ADVANCED"].map((tier) => {
+            const tierData = TIER_INFO[tier as keyof typeof TIER_INFO];
+            const isCurrent = tier === subscription.subscriptionTier;
+            const lowerIndex = ["BASIC", "MID"].indexOf(tier);
+            const currentIndex = ["BASIC", "MID"].indexOf(subscription.subscriptionTier as string);
+            const isLowerTier = currentIndex >= 0 && lowerIndex >= 0 && lowerIndex < currentIndex;
+            const disabled = isCurrent || isUpgrading || subscription.isAccessDisabled || (subscription.subscriptionTier === "MID" && tier === "BASIC");
 
-              {/* Billing Switcher */}
-              <div className="flex gap-xs bg-surface-container-low p-xs rounded-2xl border border-outline-variant shadow-sm self-start sm:self-center">
-                {[
-                  { key: "monthly", label: "Monthly" },
-                  { key: "semi", label: "6 Mo", discount: "10% off" },
-                  { key: "yearly", label: "Yearly", discount: "20% off" }
-                ].map((b) => (
-                  <button key={b.key} onClick={() => setBillingCycle(b.key as any)}
-                    className={`px-md py-sm rounded-xl text-xs font-bold transition-all flex items-center gap-xs relative ${
-                      billingCycle === b.key
-                        ? "bg-primary text-white shadow-md scale-[1.02]"
-                        : "text-on-surface-variant hover:text-on-surface"
-                    }`}>
-                    <span>{b.label}</span>
-                    {b.discount && (
-                      <span className={`text-[8px] px-sm py-[1px] rounded-full font-bold uppercase ${
-                        billingCycle === b.key ? "bg-white/20 text-white" : "bg-primary/10 text-primary"
-                      }`}>
-                        {b.discount}
-                      </span>
-                    )}
-                  </button>
+            return (
+            <div
+              key={tier}
+              className={`p-lg rounded-3xl border-2 transition-all ${
+                selectedTier === tier
+                  ? "border-primary bg-primary-container bg-opacity-10"
+                  : "border-outline-variant bg-surface-container-lowest"
+              }`}
+            >
+              <h4 className="font-bold text-lg text-on-background">{t(lang, tierData.nameKey as any)}</h4>
+              <p className="text-primary font-bold text-lg mt-sm">{tierData.price}</p>
+
+              <ul className="mt-md space-y-sm">
+                {tierData.features.map((feature, i) => (
+                  <li key={i} className="flex items-center gap-sm text-sm text-on-surface">
+                    <span className="material-symbols-outlined text-green-600" style={{ fontSize: "18px" }}>
+                      check_circle
+                    </span>
+                    {t(lang, feature as any)}
+                  </li>
                 ))}
-              </div>
+              </ul>
 
-              <button onClick={() => setShowUpgradeModal(false)} className="absolute top-md right-md w-8 h-8 rounded-full flex items-center justify-center hover:bg-surface-container" style={{ color: "var(--color-on-surface-variant)" }}>
-                <span className="material-symbols-outlined" style={{ fontSize: "20px" }}>close</span>
+              <button
+                onClick={() => {
+                  if (disabled) return;
+                  if (isLowerTier) handleDowngrade(tier);
+                  else handleUpgrade(tier);
+                }}
+                disabled={disabled}
+                className={`w-full mt-lg py-md rounded-xl font-bold transition-all ${
+                  isCurrent ? "bg-surface-container text-on-surface cursor-default" : "bg-primary text-on-primary hover:bg-primary-hover"
+                }`}
+              >
+                {processingTier === tier ? (
+                  t(lang, "processing")
+                ) : isCurrent ? (
+                  t(lang, "currentPlan")
+                ) : isLowerTier ? (
+                  t(lang, "downgradeMonthEnd")
+                ) : (
+                  t(lang, "upgrade")
+                )}
               </button>
             </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-md mb-xl">
-              {plansList.map((p) => {
-                const planPrice = billingCycle === "monthly" 
-                  ? p.priceDzd 
-                  : billingCycle === "semi" 
-                  ? p.priceSemiAnnual 
-                  : p.priceYearly;
-
-                const periodText = billingCycle === "monthly" 
-                  ? "/ mo" 
-                  : billingCycle === "semi" 
-                  ? "/ 6 mo" 
-                  : "/ yr";
-
-                const monthlyRate = billingCycle === "monthly" 
-                  ? p.priceDzd 
-                  : billingCycle === "semi" 
-                  ? Math.round(planPrice / 6) 
-                  : Math.round(planPrice / 12);
-
-                const isSelected = selectedPlan === p.id;
-
-                return (
-                  <button key={p.id} onClick={() => setSelectedPlan(p.id)}
-                    className="flex flex-col p-lg rounded-2xl text-left border-2 transition-all justify-between hover:scale-[1.01]"
-                    style={isSelected ? {
-                      borderColor: "var(--color-primary)", backgroundColor: "rgba(158,61,0,0.06)",
-                    } : { borderColor: "var(--color-outline-variant)", backgroundColor: "var(--color-surface-container)" }}>
-                    <div className="w-full">
-                      <div className="flex justify-between items-center mb-sm">
-                        <span className="text-xs font-bold uppercase tracking-wider" style={{ color: isSelected ? "var(--color-primary)" : "var(--color-on-surface-variant)" }}>{p.name}</span>
-                        {p.badge && (
-                          <span className="text-[9px] font-bold px-sm py-[2px] rounded bg-amber-500/10 text-amber-600 border border-amber-500/20">{p.badge}</span>
-                        )}
-                      </div>
-                      <div className="mb-md">
-                        <span className="text-2xl font-bold">{planPrice.toLocaleString()} DZD</span>
-                        <span className="text-xs text-on-surface-variant ml-1">{periodText}</span>
-                        {billingCycle !== "monthly" && planPrice > 0 && (
-                          <p className="text-[10px] text-on-surface-variant font-medium mt-1">
-                            (~{monthlyRate.toLocaleString()} DZD/mo)
-                          </p>
-                        )}
-                      </div>
-                      <ul className="space-y-xs">
-                        {p.features.slice(0, 5).map((f) => (
-                          <li key={f} className="flex items-center gap-xs text-xs">
-                            <span className="material-symbols-outlined text-green-500" style={{ fontSize: "14px", fontVariationSettings: "'FILL' 1" }}>check_circle</span>
-                            <span className="truncate">{f}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                    {isSelected && (
-                      <div className="w-full mt-lg pt-sm border-t border-primary/20 text-center text-xs font-bold text-primary">
-                        Selected Plan
-                      </div>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-            <button onClick={handleUpgradePlan}
-              className="w-full py-md rounded-2xl font-bold text-white transition-all hover:opacity-90 active:scale-95"
-              style={{ background: "linear-gradient(135deg, var(--color-primary), var(--color-primary-container))" }}>
-              Confirm Plan Change
-            </button>
-          </div>
+            );
+          })}
         </div>
-      )}
+      </div>
 
-      {/* ── Update Payment Modal ── */}
-      {showPaymentModal && (
-        <div className="fixed inset-0 w-full h-full z-50 flex items-center justify-center p-md" style={{ backgroundColor: "rgba(9,29,46,0.7)", backdropFilter: "blur(4px)" }}>
-          <div className="w-[448px] max-w-[90vw] rounded-3xl p-xl shadow-2xl relative border" style={{ backgroundColor: "var(--color-surface-container-lowest)" }}>
-            <div className="flex justify-between items-center mb-lg">
-              <h2 className="text-headline-md">Update Payment Method</h2>
-              <button onClick={() => setShowPaymentModal(false)} className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-surface-container" style={{ color: "var(--color-on-surface-variant)" }}>
-                <span className="material-symbols-outlined" style={{ fontSize: "20px" }}>close</span>
+      {/* Pricing Info */}
+      <div className="p-lg rounded-3xl bg-surface-container-lowest border border-outline-variant">
+        <h4 className="font-bold text-on-background mb-md">{t(lang, "pricingDetails")}</h4>
+        <ul className="space-y-sm text-sm text-on-surface-variant">
+          <li>• {t(lang, "pricing_upgrading")}</li>
+          <li>• {t(lang, "pricing_downgrading")}</li>
+          <li>• {t(lang, "pricing_gracePeriod")}</li>
+          <li>• {t(lang, "pricing_nonpayment")}</li>
+        </ul>
+      </div>
+
+      {/* Error / Success popup */}
+      {(errorMessage || successMessage) && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-md" style={{ backgroundColor: "rgba(0,0,0,0.4)" }}>
+          <div className="w-[420px] max-w-full rounded-2xl p-lg" style={{ backgroundColor: "var(--color-surface-container-lowest)", boxShadow: "0 10px 30px rgba(0,0,0,0.2)" }}>
+            <div className="mb-md">
+              <h3 className="font-bold text-lg">{errorMessage ? t(lang, "dialogError") : t(lang, "dialogNotice")}</h3>
+            </div>
+            <div className="text-sm mb-lg" style={{ whiteSpace: "pre-wrap" }}>{errorMessage || successMessage}</div>
+            <div className="flex justify-end">
+              <button
+                onClick={() => { setErrorMessage(null); setSuccessMessage(null); }}
+                className="px-md py-sm rounded-lg bg-primary text-on-primary font-bold"
+              >
+                OK
               </button>
             </div>
-            <div className="space-y-md">
-              {[
-                { label: "Cardholder Name", key: "name" as const, type: "text", placeholder: "Ahmed Bouazza" },
-                { label: "Card Number", key: "number" as const, type: "text", placeholder: "1234 5678 9012 3456" },
-              ].map((f) => (
-                <div key={f.key}>
-                  <label className="text-xs font-bold uppercase tracking-wider block mb-xs" style={{ color: "var(--color-on-surface-variant)" }}>{f.label}</label>
-                  <input type={f.type} placeholder={f.placeholder} value={paymentForm[f.key]}
-                    onChange={(e) => setPaymentForm((p) => ({ ...p, [f.key]: e.target.value }))}
-                    className="w-full rounded-xl text-sm focus:outline-none"
-                    style={{ padding: "12px 16px", backgroundColor: "var(--color-surface-container-low)", border: "1.5px solid var(--color-outline-variant)", color: "var(--color-on-surface)" }} />
-                </div>
-              ))}
-              <div className="grid grid-cols-2 gap-md">
-                <div>
-                  <label className="text-xs font-bold uppercase tracking-wider block mb-xs" style={{ color: "var(--color-on-surface-variant)" }}>Expiry</label>
-                  <input type="text" placeholder="MM/YY" value={paymentForm.expiry}
-                    onChange={(e) => setPaymentForm((p) => ({ ...p, expiry: e.target.value }))}
-                    className="w-full rounded-xl text-sm focus:outline-none"
-                    style={{ padding: "12px 16px", backgroundColor: "var(--color-surface-container-low)", border: "1.5px solid var(--color-outline-variant)", color: "var(--color-on-surface)" }} />
-                </div>
-                <div>
-                  <label className="text-xs font-bold uppercase tracking-wider block mb-xs" style={{ color: "var(--color-on-surface-variant)" }}>CVV</label>
-                  <input type="text" placeholder="123" maxLength={4} value={paymentForm.cvv}
-                    onChange={(e) => setPaymentForm((p) => ({ ...p, cvv: e.target.value }))}
-                    className="w-full rounded-xl text-sm focus:outline-none"
-                    style={{ padding: "12px 16px", backgroundColor: "var(--color-surface-container-low)", border: "1.5px solid var(--color-outline-variant)", color: "var(--color-on-surface)" }} />
-                </div>
-              </div>
-              <button onClick={handleSavePayment}
-                className="w-full py-md rounded-2xl font-bold text-white transition-all hover:opacity-90 active:scale-95"
-                style={{ background: "linear-gradient(135deg, var(--color-primary), var(--color-primary-container))" }}>
-                Save Payment Method
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {toast && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[100] animate-fade-up">
-          <div className="px-lg py-md rounded-2xl shadow-2xl font-bold text-sm text-white"
-            style={{ background: "linear-gradient(135deg, var(--color-primary), var(--color-primary-container))" }}>
-            {toast}
           </div>
         </div>
       )}

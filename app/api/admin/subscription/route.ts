@@ -2,17 +2,24 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getSessionFromRequest } from "@/lib/auth";
 
+function addMonths(date: Date, months: number): Date {
+  const result = new Date(date.getTime());
+  const targetMonth = result.getMonth() + months;
+  result.setMonth(targetMonth);
+  if (result.getMonth() !== ((targetMonth % 12) + 12) % 12) {
+    result.setDate(0);
+  }
+  return result;
+}
+
 function computeExpiry(billingCycle: string): Date {
   const now = new Date();
   if (billingCycle === "semi") {
-    now.setMonth(now.getMonth() + 6);
+    return addMonths(now, 6);
   } else if (billingCycle === "yearly") {
-    now.setFullYear(now.getFullYear() + 1);
-  } else {
-    // monthly (default)
-    now.setMonth(now.getMonth() + 1);
+    return addMonths(now, 12);
   }
-  return now;
+  return addMonths(now, 1);
 }
 
 export async function POST(request: NextRequest) {

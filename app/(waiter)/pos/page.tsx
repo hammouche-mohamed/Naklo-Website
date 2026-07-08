@@ -1,8 +1,10 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useLanguage } from "@/lib/LanguageContext";
+import { t } from "@/lib/translations";
 
-type TableStatus = "available" | "occupied" | "cleaning";
+type TableStatus = "available" | "occupied" | "cleaning" | "reserved";
 
 interface OrderItem {
   id: string;
@@ -32,6 +34,16 @@ interface MenuItem {
   id: string;
   name: string;
   price: number;
+  available: boolean;
+  description?: string | null;
+  image?: string | null;
+  categoryId?: string | null;
+}
+
+interface MenuCategory {
+  id: string;
+  name: string;
+  items: MenuItem[];
 }
 
 type CartItem = { id: string; name: string; price: number; qty: number };
@@ -40,11 +52,13 @@ export default function WaiterPOSPage() {
   const [activeTable, setActiveTable] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [tables, setTables] = useState<Table[]>([]);
-  const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
+  const [menuCategories, setMenuCategories] = useState<MenuCategory[]>([]);
+  const [openCategories, setOpenCategories] = useState<Record<string, boolean>>({});
   const [showAddItemDrawer, setShowAddItemDrawer] = useState(false);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [showFireConfirm, setShowFireConfirm] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const { lang } = useLanguage();
 
   const showToast = (msg: string) => { setToast(msg); setTimeout(() => setToast(null), 3000); };
 
@@ -61,24 +75,70 @@ export default function WaiterPOSPage() {
 
   const fetchMenu = async () => {
     try {
-      const res = await fetch("/api/admin/menu");
+      const res = await fetch("/api/admin/menu", { cache: "no-store" });
       if (res.ok) {
         const data = await res.json();
-        const allItems = data.categories.flatMap((cat: any) => cat.items || []);
-        setMenuItems(allItems);
+        const categories = data.categories || [];
+        setMenuCategories(categories);
+        setOpenCategories(
+          categories.reduce((acc: Record<string, boolean>, category: MenuCategory) => {
+            acc[category.id] = false;
+            return acc;
+          }, {})
+        );
       }
-    } catch {}
+    } catch {
+      console.error("Failed to load waiter menu");
+    }
   };
 
   useEffect(() => {
     fetchTables();
     fetchMenu();
-    // Poll tables every 10 seconds for real-time occupancy updates
-    const interval = setInterval(fetchTables, 10000);
+    // Poll tables every 5 seconds for real-time occupancy updates
+    const interval = setInterval(fetchTables, 5000);
     return () => clearInterval(interval);
   }, []);
 
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const tableIdParam = params.get("tableId");
+    if (tableIdParam && tables.length > 0) {
+      const foundTable = tables.find(t => t.id === tableIdParam || t.number === tableIdParam);
+      if (foundTable) {
+        setActiveTable(foundTable.id);
+        const newUrl = window.location.pathname;
+        window.history.replaceState({}, "", newUrl);
+      }
+    }
+  }, [tables]);
+
+  const handleUpdateStatus = async (id: string, newStatus: TableStatus) => {
+    try {
+      const res = await fetch(`/api/admin/tables/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: newStatus }),
+      });
+      if (res.ok) {
+        showToast(t(lang, "tableStatusUpdated"));
+        fetchTables();
+      } else {
+        showToast(t(lang, "failedUpdateTableStatus"));
+      }
+    } catch {
+      showToast(t(lang, "failedUpdateTableStatus"));
+    }
+  };
+
   const selectedTable = tables.find((t) => t.id === activeTable);
+
+  const statusLabels: Record<TableStatus, string> = {
+    available: t(lang, "tableStatusAvailable"),
+    occupied: t(lang, "tableStatusOccupied"),
+    reserved: t(lang, "tableStatusReserved"),
+    cleaning: t(lang, "tableStatusCleaning"),
+  };
 
   // Calculate bill total of active orders
   const activeOrdersForSelected = selectedTable?.orders || [];
@@ -104,8 +164,15 @@ export default function WaiterPOSPage() {
     setCart((p) => p.map((c) => c.id === id ? { ...c, qty: c.qty - 1 } : c).filter((c) => c.qty > 0));
   };
 
+  const toggleCategory = (categoryId: string) => {
+    setOpenCategories((prev) => ({
+      ...prev,
+      [categoryId]: !prev[categoryId],
+    }));
+  };
+
   const handleFireOrder = async () => {
-    if (cart.length === 0 || !activeTable || !selectedTable) { showToast("Add items first!"); return; }
+    if (cart.length === 0 || !activeTable || !selectedTable) { showToast(t(lang, "addItemsFirst")); return; }
     try {
       const res = await fetch("/api/orders", {
         method: "POST",
@@ -117,16 +184,16 @@ export default function WaiterPOSPage() {
         }),
       });
       if (res.ok) {
-        showToast(`🔥 Order fired to kitchen for Table ${selectedTable.number}!`);
+        showToast(`${t(lang, "orderFiredToKitchen")} ${selectedTable.number}!`);
         setCart([]);
         setShowAddItemDrawer(false);
         setShowFireConfirm(false);
         fetchTables();
       } else {
-        showToast("❌ Failed to fire order");
+        showToast(t(lang, "failedFireOrder"));
       }
     } catch {
-      showToast("❌ Network error");
+      showToast(t(lang, "networkError"));
     }
   };
 
@@ -138,11 +205,11 @@ export default function WaiterPOSPage() {
         body: JSON.stringify({ status: "available" }),
       });
       if (res.ok) {
-        showToast("Table marked as clean and available");
+        showToast(t(lang, "tableMarkedCleanAvailable"));
         fetchTables();
       }
     } catch {
-      showToast("❌ Error updating table status");
+      showToast(t(lang, "failedUpdateTableStatus"));
     }
   };
 
@@ -167,11 +234,11 @@ export default function WaiterPOSPage() {
 
       if (resTable.ok) {
         if (activeTable === id) setActiveTable(null);
-        showToast("Table closed and set to cleaning");
+        showToast(t(lang, "tableClosedCleaning"));
         fetchTables();
       }
     } catch {
-      showToast("❌ Error closing table");
+      showToast(t(lang, "failedUpdateTableStatus"));
     }
   };
 
@@ -184,19 +251,25 @@ export default function WaiterPOSPage() {
   }
 
   return (
-    <div className="h-full bg-surface-container relative overflow-hidden">
-      <div className="p-md pb-[90px]">
-        <div className="flex items-center justify-between mb-md">
-          <h2 className="font-bold text-on-surface-variant uppercase tracking-widest text-sm">Floor Map</h2>
-          <div className="flex items-center gap-md text-xs font-bold text-on-surface-variant">
-            <span className="flex items-center gap-xs"><span className="w-3 h-3 rounded-full bg-amber-400" />Occupied</span>
-            <span className="flex items-center gap-xs"><span className="w-3 h-3 rounded-full bg-green-500" />Free</span>
-            <span className="flex items-center gap-xs"><span className="w-3 h-3 rounded-full bg-blue-400" />Cleaning</span>
+    <div className="min-h-screen bg-[#eaf0ff] relative overflow-hidden">
+      <div className="p-lg pb-[90px] max-w-[1280px] mx-auto">
+        <div className="rounded-[2rem] border border-outline-variant/40 bg-background/95 shadow-[0_24px_80px_rgba(15,23,42,0.08)] p-6">
+          <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between mb-8">
+            <div>
+              <h2 className="font-bold text-on-surface text-xl uppercase tracking-[0.18em]">{t(lang, "floorMap")}</h2>
+              <p className="mt-2 text-sm text-on-surface-variant">{t(lang, "tablePlanDescription") ?? "View and manage your dining room layout."}</p>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 text-xs font-semibold text-on-surface-variant">
+              <span className="flex items-center gap-xs"><span className="w-3 h-3 rounded-full bg-amber-400" />{t(lang, "legendOccupied")}</span>
+              <span className="flex items-center gap-xs"><span className="w-3 h-3 rounded-full bg-green-500" />{t(lang, "legendFree")}</span>
+              <span className="flex items-center gap-xs"><span className="w-3 h-3 rounded-full bg-purple-500" />{t(lang, "legendReserved")}</span>
+              <span className="flex items-center gap-xs"><span className="w-3 h-3 rounded-full bg-blue-400" />{t(lang, "legendCleaning")}</span>
+            </div>
           </div>
         </div>
 
         {/* Table Grid */}
-        <div className="grid grid-cols-3 gap-sm">
+        <div className="max-w-[calc(100%-3rem)] mx-auto mt-4 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4">
           {tables.map((table) => {
             const tableOrders = table.orders || [];
             const billSum = tableOrders.reduce((sum, o) => sum + o.total, 0);
@@ -211,24 +284,30 @@ export default function WaiterPOSPage() {
               <button
                 key={table.id}
                 onClick={() => setActiveTable(table.id)}
-                className="aspect-square rounded-2xl flex flex-col items-center justify-center p-sm relative transition-all active:scale-95 shadow-sm border-2"
+                className="aspect-square rounded-[2rem] flex flex-col items-center justify-center p-4 relative transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg shadow-sm border bg-white"
                 style={{
-                  backgroundColor: table.status === "available" ? "var(--color-surface-container-lowest)" :
-                                   table.status === "occupied" ? "rgba(254,165,32,0.1)" : "rgba(59,130,246,0.1)",
-                  borderColor: table.status === "available" ? "var(--color-outline-variant)" :
-                               table.status === "occupied" ? "#fea520" : "#3b82f6",
+                  borderColor: table.status === "available" ? "rgba(148,163,184,0.25)" :
+                               table.status === "occupied" ? "#f59e0b" :
+                               table.status === "reserved" ? "#8b5cf6" : "#60a5fa",
+                  backgroundColor: table.status === "available" ? "#ffffff" :
+                                   table.status === "occupied" ? "rgba(254,209,67,0.16)" :
+                                   table.status === "reserved" ? "rgba(167,139,250,0.14)" : "rgba(96,165,250,0.14)",
                   color: table.status === "available" ? "var(--color-on-surface)" :
-                         table.status === "occupied" ? "#9e3d00" : "#1d4ed8",
+                         table.status === "occupied" ? "#92400e" :
+                         table.status === "reserved" ? "#6d28d9" : "#1d4ed8",
                 }}>
-                <span className="font-display-md text-3xl font-bold">{table.number}</span>
+                <span className="font-display-md text-2xl font-bold">{table.number}</span>
+                {table.status === "reserved" && (
+                  <span className="material-symbols-outlined absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 opacity-20" style={{ fontSize: "32px" }}>event_seat</span>
+                )}
                 {table.status === "occupied" && (
-                  <div className="absolute bottom-sm w-full text-center">
+                  <div className="absolute bottom-2 w-full text-center">
                     <span className="block text-[10px] font-bold opacity-70">{timeText}</span>
                     <span className="block text-xs font-bold font-price-display">{billSum.toLocaleString()}</span>
                   </div>
                 )}
                 {table.status === "cleaning" && (
-                  <span className="material-symbols-outlined absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 opacity-20" style={{ fontSize: "40px" }}>cleaning_services</span>
+                  <span className="material-symbols-outlined absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 opacity-20" style={{ fontSize: "32px" }}>cleaning_services</span>
                 )}
               </button>
             );
@@ -236,134 +315,226 @@ export default function WaiterPOSPage() {
         </div>
       </div>
 
-      {/* POS Sliding Drawer */}
-      <div className={`fixed inset-x-0 bottom-[80px] h-[75vh] bg-background rounded-t-3xl shadow-[0_-10px_40px_rgba(0,0,0,0.15)] transition-transform duration-300 z-40 border-t border-outline-variant flex flex-col ${activeTable ? "translate-y-0" : "translate-y-full"}`}>
-        <div className="w-full flex justify-center py-sm cursor-pointer" onClick={() => setActiveTable(null)}>
-          <div className="w-12 h-1.5 rounded-full bg-outline-variant" />
-        </div>
-
+      {/* Table Details Modal */}
+      <div className={`${activeTable ? "fixed inset-0 z-40 flex items-center justify-center" : "hidden"}`}>
+        <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setActiveTable(null)} />
         {selectedTable && (
-          <div className="px-lg flex-1 flex flex-col overflow-hidden pb-md">
-            <div className="flex justify-between items-center mb-md pb-md border-b border-outline-variant">
+          <div className="relative z-10 w-full max-w-4xl max-h-[85vh] overflow-hidden rounded-[2rem] bg-background border border-outline-variant shadow-2xl">
+            <div className="flex items-center justify-between px-lg py-md border-b border-outline-variant">
               <div>
                 <h3 className="font-display-md text-3xl font-bold text-tertiary">Table {selectedTable.number}</h3>
                 <span className="inline-block px-xs py-[2px] rounded uppercase text-[10px] font-bold bg-surface-container-high text-on-surface-variant mt-1">
                   {selectedTable.status}
                 </span>
               </div>
-              <div className="text-right">
-                <p className="text-sm text-on-surface-variant">Current Bill</p>
-                <p className="font-price-display font-bold text-xl text-primary">{selectedTableBill.toLocaleString()} DZD</p>
-              </div>
+              <button onClick={() => setActiveTable(null)} className="w-10 h-10 rounded-full bg-surface-container-high flex items-center justify-center text-on-surface-variant hover:bg-surface-container-highest transition-all">
+                <span className="material-symbols-outlined">close</span>
+              </button>
             </div>
 
-            <div className="flex gap-sm mb-md">
-              <button
-                onClick={() => { setShowAddItemDrawer(true); }}
-                className="flex-1 py-md rounded-xl bg-surface-container-low border border-outline-variant font-bold text-sm flex flex-col items-center justify-center gap-xs hover:bg-surface-container-high transition-colors text-on-surface">
-                <span className="material-symbols-outlined text-primary">add_circle</span>
-                Add Item
-              </button>
-              <button
-                onClick={() => showToast("Receipt printing coming soon")}
-                className="flex-1 py-md rounded-xl bg-surface-container-low border border-outline-variant font-bold text-sm flex flex-col items-center justify-center gap-xs hover:bg-surface-container-high transition-colors text-on-surface">
-                <span className="material-symbols-outlined" style={{ color: "#16a34a" }}>print</span>
-                Print Bill
-              </button>
-              {selectedTable.status === "occupied" && (
-                <button
-                  onClick={() => handleCloseTable(selectedTable.id)}
-                  className="flex-1 py-md rounded-xl bg-surface-container-low border border-outline-variant font-bold text-sm flex flex-col items-center justify-center gap-xs hover:bg-red-50 transition-colors"
-                  style={{ color: "var(--color-error)" }}>
-                  <span className="material-symbols-outlined">table_restaurant</span>
-                  Close Table
-                </button>
-              )}
-              {selectedTable.status === "cleaning" && (
-                <button
-                  onClick={() => handleMarkClean(selectedTable.id)}
-                  className="flex-1 py-md rounded-xl bg-surface-container-low border border-outline-variant font-bold text-sm flex flex-col items-center justify-center gap-xs hover:bg-green-50 transition-colors"
-                  style={{ color: "#16a34a" }}>
-                  <span className="material-symbols-outlined">done_all</span>
-                  Mark Clean
-                </button>
-              )}
-            </div>
-
-            {/* Cart / Order Items */}
-            {cart.length > 0 ? (
-              <div className="flex-1 bg-surface-container-lowest border border-outline-variant rounded-2xl flex flex-col overflow-hidden mb-md">
-                <div className="p-sm bg-surface-container-low font-bold text-xs uppercase tracking-widest text-on-surface-variant border-b border-outline-variant flex justify-between">
-                  <span>New Items to Fire</span>
-                  <span>{cart.reduce((a, c) => a + c.price * c.qty, 0).toLocaleString()} DZD</span>
+            <div className="px-lg py-md flex flex-col gap-md h-full overflow-hidden">
+              <div className="flex items-center justify-between gap-sm">
+                <div>
+                  <p className="text-sm text-on-surface-variant">{t(lang, "currentBill")}</p>
+                  <p className="font-price-display font-bold text-xl text-primary">{selectedTableBill.toLocaleString()} DZD</p>
                 </div>
-                <div className="flex-1 overflow-y-auto p-sm space-y-xs">
-                  {cart.map((item) => (
-                    <div key={item.id} className="flex justify-between items-center py-1">
-                      <span>{item.qty}x {item.name}</span>
-                      <div className="flex items-center gap-sm">
-                        <span className="font-price-display font-bold">{(item.price * item.qty).toLocaleString()}</span>
-                        <button onClick={() => removeFromCart(item.id)} className="w-6 h-6 rounded-full hover:bg-red-100 flex items-center justify-center" style={{ color: "var(--color-error)" }}>
-                          <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>remove</span>
+                <div className="rounded-3xl bg-surface-container-low px-sm py-2 text-xs font-semibold text-on-surface-variant">
+                  {statusLabels[selectedTable.status]}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-[1fr_auto] gap-sm">
+                <div className="rounded-3xl border border-outline-variant bg-surface-container-low p-md">
+                  <div className="flex gap-4 flex-wrap mb-md">
+                    <button
+                      onClick={() => { setShowAddItemDrawer(true); }}
+                      className="min-w-[140px] py-4 px-5 rounded-2xl bg-surface-container-high border border-outline-variant font-bold text-sm flex items-center justify-center gap-2 hover:bg-surface-container transition-colors text-on-surface">
+                      <span className="material-symbols-outlined text-primary">add_circle</span>
+                      {t(lang, "addItem")}
+                    </button>
+                    {selectedTableBill > 0 && (
+                      <button
+                        onClick={() => showToast(t(lang, "receiptPrintingComingSoon"))}
+                        className="min-w-[140px] py-4 px-5 rounded-2xl bg-surface-container-low border border-outline-variant font-bold text-sm flex items-center justify-center gap-2 hover:bg-surface-container-high transition-colors text-on-surface">
+                        <span className="material-symbols-outlined" style={{ color: "#16a34a" }}>print</span>
+                        {t(lang, "printBill")}
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-sm">
+                    {selectedTable.status === "reserved" && (
+                      <button
+                        onClick={() => handleUpdateStatus(selectedTable.id, "available")}
+                        className="w-full py-md rounded-xl bg-surface-container-low border border-outline-variant font-bold text-sm flex items-center justify-center gap-xs hover:bg-green-50 transition-colors text-green-700">
+                        <span className="material-symbols-outlined">lock_open</span>
+                        {t(lang, "makeFree")}
+                      </button>
+                    )}
+
+                    {selectedTable.status === "occupied" && (
+                      <>
+                        <button
+                          onClick={() => handleUpdateStatus(selectedTable.id, "available")}
+                          className="w-full py-md rounded-xl bg-surface-container-low border border-outline-variant font-bold text-sm flex items-center justify-center gap-xs hover:bg-green-50 transition-colors text-green-700">
+                          <span className="material-symbols-outlined">lock_open</span>
+                          Make Free
+                        </button>
+                        <button
+                          onClick={() => handleCloseTable(selectedTable.id)}
+                          className="w-full py-md rounded-xl bg-surface-container-low border border-outline-variant font-bold text-sm flex items-center justify-center gap-xs hover:bg-red-50 transition-colors text-error">
+                          <span className="material-symbols-outlined">table_restaurant</span>
+                          {t(lang, "closeTable")}
+                        </button>
+                      </>
+                    )}
+
+                    {selectedTable.status === "cleaning" && (
+                      <button
+                        onClick={() => handleMarkClean(selectedTable.id)}
+                        className="w-full py-md rounded-xl bg-surface-container-low border border-outline-variant font-bold text-sm flex items-center justify-center gap-xs hover:bg-green-50 transition-colors"
+                        style={{ color: "#16a34a" }}>
+                        <span className="material-symbols-outlined">done_all</span>
+                        {t(lang, "markClean")}
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="rounded-3xl border border-outline-variant bg-surface-container-low p-md flex flex-col overflow-hidden">
+                  {cart.length > 0 ? (
+                    <>
+                      <div className="mb-md rounded-3xl bg-surface-container-high p-sm text-xs font-bold uppercase tracking-widest text-on-surface-variant">
+                        {t(lang, "newItemsToFire")}
+                      </div>
+                      <div className="flex-1 overflow-y-auto space-y-xs">
+                        {cart.map((item) => (
+                          <div key={item.id} className="flex justify-between items-center gap-sm rounded-2xl bg-background p-3">
+                            <span>{item.qty}x {item.name}</span>
+                            <div className="flex items-center gap-sm">
+                              <span className="font-price-display font-bold">{(item.price * item.qty).toLocaleString()}</span>
+                              <button onClick={() => removeFromCart(item.id)} className="w-8 h-8 rounded-full hover:bg-red-100 flex items-center justify-center" style={{ color: "var(--color-error)" }}>
+                                <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>remove</span>
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                      <div className="mt-md">
+                        <button onClick={() => setShowFireConfirm(true)}
+                          className="w-full py-md rounded-xl font-bold text-white shadow-md flex items-center justify-center gap-xs transition-all active:scale-95 hover:opacity-90"
+                          style={{ background: "linear-gradient(135deg, #ea580c, #c2410c)" }}>
+                          <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>local_fire_department</span>
+                          {cart.reduce((a, c) => a + c.qty, 0)} {t(lang, "fireItemsToKitchen")}
                         </button>
                       </div>
+                    </>
+                  ) : (
+                    <div className="flex h-full flex-col items-center justify-center text-on-surface-variant gap-sm">
+                      <span className="material-symbols-outlined opacity-50" style={{ fontSize: "40px" }}>receipt_long</span>
+                      <p className="font-bold text-sm opacity-80">{t(lang, "noItemsAddedYet")}</p>
+                      <button onClick={() => setShowAddItemDrawer(true)} className="text-xs font-bold hover:underline" style={{ color: "var(--color-primary)" }}>
+                        {t(lang, "addItemsArrow")}
+                      </button>
                     </div>
-                  ))}
-                </div>
-                <div className="p-sm">
-                  <button onClick={() => setShowFireConfirm(true)}
-                    className="w-full py-md rounded-xl font-bold text-white shadow-md flex items-center justify-center gap-xs transition-all active:scale-95 hover:opacity-90"
-                    style={{ background: "linear-gradient(135deg, #ea580c, #c2410c)" }}>
-                    <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>local_fire_department</span>
-                    Fire {cart.reduce((a, c) => a + c.qty, 0)} Items to Kitchen
-                  </button>
+                  )}
                 </div>
               </div>
-            ) : (
-              <div className="flex-1 bg-surface-container-lowest border border-outline-variant rounded-2xl flex flex-col items-center justify-center text-on-surface-variant mb-md">
-                <span className="material-symbols-outlined mb-sm opacity-50" style={{ fontSize: "40px" }}>receipt_long</span>
-                <p className="font-bold text-sm opacity-80">No items added yet</p>
-                <button onClick={() => setShowAddItemDrawer(true)} className="mt-sm text-xs font-bold hover:underline" style={{ color: "var(--color-primary)" }}>
-                  Add items →
-                </button>
-              </div>
-            )}
+            </div>
           </div>
         )}
       </div>
 
-      {/* Add Items Drawer */}
+      {/* Add Items Modal */}
       {showAddItemDrawer && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center" style={{ backgroundColor: "rgba(0,0,0,0.4)", backdropFilter: "blur(4px)" }}>
-          <div className="w-full max-w-lg bg-background rounded-t-3xl shadow-2xl max-h-[70vh] flex flex-col">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-md"
+          style={{ backgroundColor: "rgba(0,0,0,0.55)", backdropFilter: "blur(4px)" }}
+          onClick={() => setShowAddItemDrawer(false)}
+        >
+          <div
+            onClick={(event) => event.stopPropagation()}
+            className="w-full max-w-5xl max-h-[88vh] overflow-hidden rounded-[2rem] bg-background border border-outline-variant shadow-2xl flex flex-col"
+          >
             <div className="flex justify-between items-center p-lg border-b border-outline-variant">
-              <h2 className="font-bold text-xl">Add Items</h2>
-              <button onClick={() => setShowAddItemDrawer(false)} className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-surface-container" style={{ color: "var(--color-on-surface-variant)" }}>
+              <div>
+                <h2 className="font-bold text-xl">{t(lang, "addItemsTitle")}</h2>
+                <p className="text-sm text-on-surface-variant">{t(lang, "addItemsSubtitle")}</p>
+              </div>
+              <button onClick={() => setShowAddItemDrawer(false)} className="w-10 h-10 rounded-full flex items-center justify-center hover:bg-surface-container" style={{ color: "var(--color-on-surface-variant)" }}>
                 <span className="material-symbols-outlined" style={{ fontSize: "20px" }}>close</span>
               </button>
             </div>
-            <div className="flex-1 overflow-y-auto p-lg grid grid-cols-2 gap-sm">
-              {menuItems.map((item) => {
-                const inCart = cart.find((c) => c.id === item.id);
-                return (
-                  <button key={item.id} onClick={() => addToCart(item)}
-                    className="p-md rounded-2xl text-left border-2 transition-all active:scale-95"
-                    style={inCart ? {
-                      borderColor: "var(--color-primary)", backgroundColor: "rgba(158,61,0,0.06)",
-                    } : { borderColor: "var(--color-outline-variant)", backgroundColor: "var(--color-surface-container)" }}>
-                    <p className="font-bold text-sm">{item.name}</p>
-                    <p className="font-price-display text-xs mt-1" style={{ color: "var(--color-primary)" }}>{item.price.toLocaleString()} DZD</p>
-                    {inCart && <p className="text-[10px] font-bold mt-1" style={{ color: "var(--color-primary)" }}>×{inCart.qty} in cart</p>}
-                  </button>
-                );
-              })}
+            <div className="flex-1 overflow-y-auto p-lg space-y-sm">
+              {menuCategories.length === 0 ? (
+                <div className="rounded-2xl border border-outline-variant bg-surface-container p-md text-center text-on-surface-variant">
+                  No menu items available.
+                </div>
+              ) : (
+                menuCategories.map((category) => {
+                  const availableItems = category.items.filter((item) => item.available !== false);
+                  if (availableItems.length === 0) {
+                    return null;
+                  }
+                  const isOpen = openCategories[category.id] ?? false;
+                  return (
+                    <div key={category.id} className="rounded-3xl border border-outline-variant bg-surface-container overflow-hidden">
+                      <button
+                        type="button"
+                        onClick={() => toggleCategory(category.id)}
+                        className="w-full p-md flex items-center justify-between gap-3 text-left"
+                      >
+                        <div>
+                          <p className="font-bold text-on-surface">{category.name}</p>
+                          <p className="text-xs text-on-surface-variant">{availableItems.length} {t(lang, "availableItemsLabel")}</p>
+                        </div>
+                        <span className="material-symbols-outlined text-on-surface-variant" style={{ fontSize: "20px" }}>
+                          {isOpen ? "expand_less" : "expand_more"}
+                        </span>
+                      </button>
+                      {isOpen && (
+                        <div className="grid grid-cols-1 gap-xs p-md pt-0">
+                          {availableItems.map((item) => {
+                            const inCart = cart.find((c) => c.id === item.id);
+                            return (
+                              <button
+                                key={item.id}
+                                type="button"
+                                onClick={() => addToCart(item)}
+                                className="w-full rounded-2xl border-2 p-sm text-left transition-all active:scale-95 text-sm"
+                                style={inCart ? {
+                                  borderColor: "var(--color-primary)",
+                                  backgroundColor: "rgba(158,61,0,0.06)",
+                                } : { borderColor: "var(--color-outline-variant)", backgroundColor: "var(--color-surface-container)" }}
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <p className="font-bold truncate">{item.name}</p>
+                                  <span className="font-mono text-xs text-on-surface-variant">{item.price.toLocaleString()} DZD</span>
+                                </div>
+                                {item.description && (
+                                  <p className="mt-2 text-xs text-on-surface-variant line-clamp-2">{item.description}</p>
+                                )}
+                                {inCart && (
+                                  <p className="mt-2 text-[10px] font-semibold" style={{ color: "var(--color-primary)" }}>
+                                    ×{inCart.qty} in cart
+                                  </p>
+                                )}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
+              )}
             </div>
             {cart.length > 0 && (
               <div className="p-lg border-t border-outline-variant">
                 <button onClick={() => { setShowAddItemDrawer(false); }}
                   className="w-full py-md rounded-2xl font-bold text-white"
                   style={{ background: "linear-gradient(135deg, var(--color-primary), var(--color-primary-container))" }}>
-                  Done ({cart.reduce((a, c) => a + c.qty, 0)} items)
+                  {t(lang, "doneButton")} ({cart.reduce((a, c) => a + c.qty, 0)})
                 </button>
               </div>
             )}
@@ -378,19 +549,19 @@ export default function WaiterPOSPage() {
             <div className="w-16 h-16 rounded-2xl mx-auto mb-lg flex items-center justify-center" style={{ background: "linear-gradient(135deg, #ea580c, #c2410c)" }}>
               <span className="material-symbols-outlined text-white" style={{ fontSize: "32px", fontVariationSettings: "'FILL' 1" }}>local_fire_department</span>
             </div>
-            <h2 className="text-xl font-bold text-center mb-sm">Fire to Kitchen?</h2>
+            <h2 className="text-xl font-bold text-center mb-sm">{t(lang, "fireToKitchenTitle")}</h2>
             <p className="text-sm text-center text-on-surface-variant mb-xl">
-              {cart.reduce((a, c) => a + c.qty, 0)} items will be sent to the kitchen for Table {selectedTable?.number}.
+              {cart.reduce((a, c) => a + c.qty, 0)} {t(lang, "itemsWillBeSentToKitchen")} {t(lang, "tableLabel")} {selectedTable?.number}.
             </p>
             <div className="flex gap-sm">
               <button onClick={() => setShowFireConfirm(false)}
                 className="flex-1 py-md rounded-2xl font-bold border border-outline-variant hover:bg-surface-container transition-colors">
-                Cancel
+                {t(lang, "cancel")}
               </button>
               <button onClick={handleFireOrder}
                 className="flex-1 py-md rounded-2xl font-bold text-white transition-all hover:opacity-90 active:scale-95"
                 style={{ background: "linear-gradient(135deg, #ea580c, #c2410c)" }}>
-                🔥 Fire!
+                🔥 {t(lang, "fire")}
               </button>
             </div>
           </div>

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getSessionFromRequest } from "@/lib/auth";
+import { createNotification } from "@/lib/notifications";
 
 export async function PATCH(
   request: NextRequest,
@@ -32,6 +33,31 @@ export async function PATCH(
         ...(number !== undefined ? { number } : {}),
       },
     });
+
+    if (status && status !== table.status) {
+      if (status === "reserved") {
+        await createNotification({
+          restaurantId: session.restaurantId,
+          type: "table_reserved",
+          title: `Table ${updated.number} Reserved`,
+          description: `Table has been marked as reserved`,
+        });
+      } else if (status === "available") {
+        await createNotification({
+          restaurantId: session.restaurantId,
+          type: "table_freed",
+          title: `Table ${updated.number} Available`,
+          description: `Table is now available`,
+        });
+      } else if (status === "occupied") {
+        await createNotification({
+          restaurantId: session.restaurantId,
+          type: "table_occupied",
+          title: `Table ${updated.number} Occupied`,
+          description: `Table is now occupied`,
+        });
+      }
+    }
 
     return NextResponse.json({ success: true, table: updated });
   } catch (error) {

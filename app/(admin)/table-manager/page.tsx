@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 
-type TableStatus = "available" | "occupied" | "cleaning";
+type TableStatus = "available" | "occupied" | "cleaning" | "reserved";
 
 interface Order {
   id: string;
@@ -48,6 +48,14 @@ const STATUS_CONFIG = {
     label: "Cleaning",
     icon: "cleaning_services",
   },
+  reserved: {
+    bg: "rgba(124,58,237,0.08)",
+    border: "#7c3aed",
+    text: "#5b21b6",
+    badge: "rgba(124,58,237,0.12)",
+    label: "Reserved",
+    icon: "event_seat",
+  },
 };
 
 export default function TableManagerPage() {
@@ -64,6 +72,7 @@ export default function TableManagerPage() {
   const [editingTable, setEditingTable] = useState<Table | null>(null);
   const [number, setNumber] = useState("");
   const [capacity, setCapacity] = useState(4);
+  const [editingStatus, setEditingStatus] = useState<TableStatus>("available");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [tableToDelete, setTableToDelete] = useState<string | null>(null);
@@ -100,6 +109,7 @@ export default function TableManagerPage() {
     setEditingTable(null);
     setNumber("");
     setCapacity(4);
+    setEditingStatus("available");
     setModalOpen(true);
   };
 
@@ -107,6 +117,7 @@ export default function TableManagerPage() {
     setEditingTable(table);
     setNumber(table.number);
     setCapacity(table.capacity);
+    setEditingStatus(table.status);
     setModalOpen(true);
   };
 
@@ -123,6 +134,7 @@ export default function TableManagerPage() {
           body: JSON.stringify({
             number,
             capacity,
+            status: editingStatus,
             posX: editingTable.posX,
             posY: editingTable.posY,
             posW: editingTable.posW,
@@ -190,6 +202,7 @@ export default function TableManagerPage() {
     available: tables.filter((t) => t.status === "available").length,
     occupied: tables.filter((t) => t.status === "occupied").length,
     cleaning: tables.filter((t) => t.status === "cleaning").length,
+    reserved: tables.filter((t) => t.status === "reserved").length,
   };
 
   if (isLoading) {
@@ -303,7 +316,7 @@ export default function TableManagerPage() {
         <>
           {/* ── Status Filter Tabs ── */}
           <div className="flex gap-sm mb-lg flex-wrap">
-            {(["all", "available", "occupied", "cleaning"] as const).map((f) => {
+            {(["all", "available", "occupied", "reserved", "cleaning"] as const).map((f) => {
               const cfg = f !== "all" ? STATUS_CONFIG[f] : null;
               const isActive = filter === f;
               return (
@@ -554,6 +567,39 @@ export default function TableManagerPage() {
                   ))}
                 </div>
               </div>
+
+              {/* Status — only shown when editing */}
+              {editingTable && (
+                <div>
+                  <label className="block text-sm font-semibold text-on-surface-variant mb-sm uppercase tracking-widest text-xs">
+                    Table Status
+                  </label>
+                  <div className="grid grid-cols-2 gap-sm">
+                    {(["available", "reserved", "occupied", "cleaning"] as TableStatus[]).map((s) => {
+                      const cfg = STATUS_CONFIG[s];
+                      const isSelected = editingStatus === s;
+                      return (
+                        <button
+                          key={s}
+                          type="button"
+                          onClick={() => setEditingStatus(s)}
+                          className="flex items-center gap-sm px-md py-sm rounded-xl font-bold text-sm transition-all border-2"
+                          style={{
+                            backgroundColor: isSelected ? cfg.bg : "var(--color-surface-container)",
+                            borderColor: isSelected ? cfg.border : "var(--color-outline-variant)",
+                            color: isSelected ? cfg.text : "var(--color-on-surface-variant)",
+                          }}
+                        >
+                          <span className="material-symbols-outlined" style={{ fontSize: "16px", color: isSelected ? cfg.border : "var(--color-on-surface-variant)" }}>
+                            {cfg.icon}
+                          </span>
+                          {cfg.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Actions */}

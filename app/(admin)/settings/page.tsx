@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useLanguage } from "@/lib/LanguageContext";
+import { t } from "@/lib/translations";
 
 const tabs = ["General", "Hours", "Notifications"];
 const DAYS = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
@@ -17,52 +19,102 @@ export default function SettingsPage() {
   );
   const [vat, setVat] = useState("19");
   const [serviceCharge, setServiceCharge] = useState("0");
-  const [notifs, setNotifs] = useState({ newOrder: true, lowStock: true, staffLogin: false, dailySummary: true });
+  const [notifs, setNotifs] = useState({ newOrder: true, lowStock: true, staffLogin: false, soundAlerts: true, dailySummary: true });
  
+  const { lang } = useLanguage();
   const showToast = (msg: string) => { setToast(msg); setTimeout(() => setToast(null), 3000); };
- 
-  useEffect(() => {
-    const loadSettings = async () => {
+
+  const safeParseHours = (value: unknown) => {
+    if (!value || typeof value !== "string") {
+      return {} as Record<string, { open: boolean; from: string; to: string }>;
+    }
+
+    const trimmed = value.trim();
+    if (!trimmed) {
+      return {} as Record<string, { open: boolean; from: string; to: string }>;
+    }
+
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (typeof parsed === "object" && parsed !== null) {
+        return parsed as Record<string, { open: boolean; from: string; to: string }>;
+      }
+      return {} as Record<string, { open: boolean; from: string; to: string }>;
+    } catch {
       try {
-        const res = await fetch("/api/admin/settings");
-        if (res.ok) {
-          const data = await res.json();
-          const r = data.restaurant;
-          setGeneral({
-            name: r.name ?? "",
-            phone: r.phone ?? "",
-            address: r.address ?? "",
-            cuisine: r.cuisine ?? "",
-            kitchenCode: r.kitchenCode ?? "",
-            waiterCode: r.waiterCode ?? "",
-            qrBaseUrl: r.qrBaseUrl ?? "",
-          });
-          if (r.settings) {
-            setVat(String(r.settings.vatRate ?? 19));
-            setServiceCharge(String(r.settings.serviceCharge ?? 0));
-            setNotifs({
-              newOrder: r.settings.notifNewOrder,
-              lowStock: r.settings.notifLowStock,
-              staffLogin: r.settings.notifStaffLogin,
-              dailySummary: r.settings.notifDailySummary,
-            });
-            if (r.settings.openingHours && r.settings.openingHours !== "{}") {
-              try { setHours(JSON.parse(r.settings.openingHours)); } catch {}
-            }
-          }
+        const normalized = trimmed
+          .replace(/(['"])?([A-Za-z0-9_]+)\1\s*:/g, '"$2":')
+          .replace(/:\s*'([^']*)'/g, ': "$1"');
+        const parsed = JSON.parse(normalized);
+        if (typeof parsed === "object" && parsed !== null) {
+          return parsed as Record<string, { open: boolean; from: string; to: string }>;
         }
-      } catch {}
+      } catch {
+        // fall through
+      }
+      return {} as Record<string, { open: boolean; from: string; to: string }>;
+    }
+  };
+
+  const loadSettings = async () => {
+    try {
+      const res = await fetch("/api/admin/settings", { credentials: "same-origin", cache: "no-store" });
+      if (!res.ok) {
+        showToast(t(lang, "failedLoadSettings"));
+        return;
+      }
+
+      const data = await res.json().catch(() => null);
+      if (!data?.restaurant) {
+        showToast(t(lang, "failedLoadSettings"));
+        return;
+      }
+
+      const restaurant = data.restaurant;
+      setGeneral({
+        name: restaurant.name ?? "",
+        phone: restaurant.phone ?? "",
+        address: restaurant.address ?? "",
+        cuisine: restaurant.cuisine ?? "",
+        kitchenCode: restaurant.kitchenCode ?? "",
+        waiterCode: restaurant.waiterCode ?? "",
+        qrBaseUrl: restaurant.qrBaseUrl ?? "",
+      });
+
+      if (restaurant.settings) {
+        setVat(String(restaurant.settings.vatRate ?? 19));
+        setServiceCharge(String(restaurant.settings.serviceCharge ?? 0));
+
+        const parsedHours = safeParseHours(restaurant.settings.openingHours);
+        setHours((prev) => ({ ...prev, ...parsedHours }));
+
+        setNotifs({
+          newOrder: restaurant.settings.notifNewOrder ?? true,
+          lowStock: restaurant.settings.notifLowStock ?? true,
+          staffLogin: restaurant.settings.notifStaffLogin ?? false,
+          soundAlerts: restaurant.settings.notifSoundAlerts ?? true,
+          dailySummary: restaurant.settings.notifDailySummary ?? true,
+        });
+      }
+    } catch (error) {
+      console.error(error);
+      showToast(t(lang, "networkError"));
+    } finally {
       setIsLoading(false);
-    };
+    }
+  };
+
+  useEffect(() => {
     loadSettings();
-  }, []);
- 
+  }, [lang]);
+
   const handleSave = async () => {
     setIsSaving(true);
     try {
       const res = await fetch("/api/admin/settings", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
+        cache: "no-store",
         body: JSON.stringify({
           name: general.name,
           phone: general.phone,
@@ -78,18 +130,20 @@ export default function SettingsPage() {
             notifNewOrder: notifs.newOrder,
             notifLowStock: notifs.lowStock,
             notifStaffLogin: notifs.staffLogin,
+            notifSoundAlerts: notifs.soundAlerts,
             notifDailySummary: notifs.dailySummary,
           },
         }),
       });
+      const data = await res.json().catch(() => ({}));
       if (res.ok) {
-        showToast("✅ Settings saved successfully!");
+        showToast(t(lang, "saveSuccess"));
+        await loadSettings();
       } else {
-        const data = await res.json();
-        showToast(`❌ ${data.error || "Failed to save settings."}`);
+        showToast(`❌ ${data.error || t(lang, "saveFailed")}`);
       }
     } catch {
-      showToast("❌ Network error.");
+      showToast(t(lang, "networkError"));
     } finally {
       setIsSaving(false);
     }
@@ -107,8 +161,8 @@ export default function SettingsPage() {
     <div className="h-full flex flex-col max-w-[800px]">
       <div className="mb-xl flex justify-between items-end">
         <div>
-          <h1 className="text-display-sm font-bold text-on-background">Settings</h1>
-          <p className="text-body-md mt-xs text-on-surface-variant">Manage your restaurant profile and system preferences.</p>
+          <h1 className="text-display-sm font-bold text-on-background">{t(lang, "settingsPageTitle")}</h1>
+          <p className="text-body-md mt-xs text-on-surface-variant">{t(lang, "settingsPageDescription")}</p>
         </div>
         <button
           onClick={handleSave}
@@ -158,9 +212,9 @@ export default function SettingsPage() {
               <h3 className="font-bold text-lg border-b border-outline-variant pb-xs">Basic Information</h3>
               <div className="grid grid-cols-2 gap-md">
                 {[
-                  { label: "Restaurant Name", key: "name" as const, placeholder: "Dar Zitoun" },
-                  { label: "Cuisine Type", key: "cuisine" as const, placeholder: "Algerian" },
-                  { label: "Phone Number", key: "phone" as const, placeholder: "+213..." },
+                  { label: t(lang, "restaurantName"), key: "name" as const, placeholder: t(lang, "restaurantNamePlaceholder") },
+                  { label: t(lang, "cuisineType"), key: "cuisine" as const, placeholder: t(lang, "cuisineTypePlaceholder") },
+                  { label: t(lang, "phoneNumber"), key: "phone" as const, placeholder: t(lang, "phoneNumberPlaceholder") },
                 ].map((f) => (
                   <div key={f.key}>
                     <label className="block text-sm font-bold text-on-surface-variant mb-1">{f.label}</label>
@@ -170,17 +224,17 @@ export default function SettingsPage() {
                   </div>
                 ))}
                 <div className="col-span-2">
-                  <label className="block text-sm font-bold text-on-surface-variant mb-1">Address</label>
-                  <input type="text" value={general.address} placeholder="12 Rue Didouche Mourad..."
+                  <label className="block text-sm font-bold text-on-surface-variant mb-1">{t(lang, "address")}</label>
+                  <input type="text" value={general.address} placeholder={t(lang, "addressPlaceholder")}
                     onChange={(e) => setGeneral((p) => ({ ...p, address: e.target.value }))}
                     className="w-full p-sm rounded-xl border border-outline-variant bg-surface-container-lowest focus:outline-none focus:border-primary" />
                 </div>
                 <div className="col-span-2">
-                  <label className="block text-sm font-bold text-on-surface-variant mb-1">Custom QR Base URL</label>
-                  <input type="text" value={general.qrBaseUrl} placeholder="e.g. https://myrestaurant.com/scan"
+                  <label className="block text-sm font-bold text-on-surface-variant mb-1">{t(lang, "customQrBaseUrl")}</label>
+                  <input type="text" value={general.qrBaseUrl} placeholder={t(lang, "customQrBaseUrlPlaceholder")}
                     onChange={(e) => setGeneral((p) => ({ ...p, qrBaseUrl: e.target.value }))}
                     className="w-full p-sm rounded-xl border border-outline-variant bg-surface-container-lowest focus:outline-none focus:border-primary" />
-                  <p className="text-xs text-on-surface-variant mt-1 font-normal">If set, generated QR codes will point to this URL instead of the default app URL. Enter the full path including /scan or similar.</p>
+                  <p className="text-xs text-on-surface-variant mt-1 font-normal">{t(lang, "qrBaseUrlNote")}</p>
                 </div>
               </div>
             </div>
@@ -226,12 +280,13 @@ export default function SettingsPage() {
         {/* Notifications */}
         {activeTab === "Notifications" && (
           <div className="space-y-md">
-            <h3 className="font-bold text-lg border-b border-outline-variant pb-xs">Notification Preferences</h3>
+            <h3 className="font-bold text-lg border-b border-outline-variant pb-xs">{t(lang, "notificationPreferences")}</h3>
             {[
-              { key: "newOrder" as const, label: "New Order Alert", desc: "Receive a notification when a new order arrives" },
-              { key: "lowStock" as const, label: "Low Stock Warning", desc: "Alert when a menu item stock drops below 3" },
-              { key: "staffLogin" as const, label: "Staff Login Notification", desc: "Get notified when a staff member logs in" },
-              { key: "dailySummary" as const, label: "Daily Summary Email", desc: "Receive a daily revenue summary at midnight" },
+              { key: "newOrder" as const, label: t(lang, "newOrderAlert"), desc: t(lang, "newOrderAlertDesc") },
+              { key: "lowStock" as const, label: t(lang, "lowStockWarning"), desc: t(lang, "lowStockWarningDesc") },
+              { key: "staffLogin" as const, label: t(lang, "staffLoginNotification"), desc: t(lang, "staffLoginNotificationDesc") },
+              { key: "soundAlerts" as const, label: t(lang, "soundAlerts"), desc: t(lang, "soundAlertsDesc") },
+              { key: "dailySummary" as const, label: t(lang, "dailySummaryEmail"), desc: t(lang, "dailySummaryEmailDesc") },
             ].map((n) => (
               <div key={n.key} className="flex items-center justify-between p-lg rounded-2xl"
                 style={{ backgroundColor: "var(--color-surface-container-lowest)", border: "1px solid var(--color-outline-variant)" }}>

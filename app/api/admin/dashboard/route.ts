@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getSessionFromRequest } from "@/lib/auth";
+import { getValidatedSession } from "@/lib/auth";
 
 export async function GET(request: NextRequest) {
   try {
-    const session = await getSessionFromRequest(request);
+    const session = await getValidatedSession(request);
     if (!session || !session.restaurantId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -12,11 +12,12 @@ export async function GET(request: NextRequest) {
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
-    // Fetch stats for today
+    // Fetch stats for today (exclude cancelled orders from revenue)
     const orders = await prisma.order.findMany({
       where: {
         restaurantId: session.restaurantId,
         createdAt: { gte: today },
+        status: { not: "cancelled" },
       },
       include: { items: true, table: true },
     });

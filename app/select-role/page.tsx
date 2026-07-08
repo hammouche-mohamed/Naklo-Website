@@ -26,6 +26,13 @@ const roles = [
     icon: "room_service",
     color: "#16a34a",
   },
+  {
+    id: "CLIENT",
+    title: "Client",
+    description: "Browse the menu and place orders from the customer view",
+    icon: "restaurant_menu",
+    color: "#0ea5e9",
+  },
 ];
 
 export default function SelectRolePage() {
@@ -35,6 +42,9 @@ export default function SelectRolePage() {
   const [showAdminModal, setShowAdminModal] = useState(false);
   const [adminPassword, setAdminPassword] = useState("");
   const [adminError, setAdminError] = useState("");
+  const [showStaffModal, setShowStaffModal] = useState(false);
+  const [staffCode, setStaffCode] = useState("");
+  const [staffError, setStaffError] = useState("");
   const [toast, setToast] = useState<{ msg: string; type: "error" | "info" } | null>(null);
 
   const showToast = (msg: string, type: "error" | "info" = "error") => {
@@ -65,6 +75,11 @@ export default function SelectRolePage() {
       const data = await res.json();
       if (res.ok) {
         router.push(data.redirect || "/dashboard");
+      } else if (data.codeRequired) {
+        setShowStaffModal(true);
+        setStaffCode("");
+        setStaffError("");
+        setIsLoading(false);
       } else {
         showToast(data.error || "Failed to select role");
         setIsLoading(false);
@@ -102,11 +117,43 @@ export default function SelectRolePage() {
     }
   };
 
+  const handleStaffCodeSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setStaffError("");
+    setIsLoading(true);
+
+    try {
+      const res = await fetch("/api/auth/select-role", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ role: selectedRole, staffCode }),
+      });
+
+      const data = await res.json();
+      if (res.ok) {
+        router.push(data.redirect || "/dashboard");
+      } else {
+        setStaffError(data.error || "Invalid access code");
+        setIsLoading(false);
+      }
+    } catch (err) {
+      setStaffError("An error occurred");
+      setIsLoading(false);
+    }
+  };
+
   const closeAdminModal = () => {
     setShowAdminModal(false);
     setSelectedRole(null);
     setAdminPassword("");
     setAdminError("");
+  };
+
+  const closeStaffModal = () => {
+    setShowStaffModal(false);
+    setSelectedRole(null);
+    setStaffCode("");
+    setStaffError("");
   };
 
   return (
@@ -233,6 +280,79 @@ export default function SelectRolePage() {
                   <>
                     <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>shield</span>
                     Access Admin
+                  </>
+                )}
+              </button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Staff Password Modal */}
+      {showStaffModal && (
+        <div className="fixed inset-0 w-full h-full z-50 flex items-center justify-center p-md" style={{ backgroundColor: "rgba(0,0,0,0.5)", backdropFilter: "blur(4px)" }}>
+          <div className="w-[420px] max-w-full rounded-3xl p-xl shadow-2xl animate-fade-up" style={{ backgroundColor: "var(--color-surface-container-lowest)" }}>
+            <div className="flex justify-between items-center mb-lg">
+              <h2 className="text-headline-md font-bold">
+                {selectedRole === "KITCHEN" ? "Kitchen Staff" : "Waiter Staff"} Access
+              </h2>
+              <button onClick={closeStaffModal} className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-surface-container" style={{ color: "var(--color-on-surface-variant)" }}>
+                <span className="material-symbols-outlined" style={{ fontSize: "20px" }}>close</span>
+              </button>
+            </div>
+
+            <form onSubmit={handleStaffCodeSubmit} className="space-y-md">
+              <p className="text-sm" style={{ color: "var(--color-on-surface-variant)" }}>
+                Enter the {selectedRole === "KITCHEN" ? "kitchen" : "waiter"} access code configured by your admin to continue.
+              </p>
+              
+              <div>
+                <label className="text-xs font-bold uppercase tracking-widest block mb-xs" style={{ color: "var(--color-on-surface-variant)" }}>
+                  Access Code
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={staffCode}
+                  onChange={(e) => setStaffCode(e.target.value)}
+                  placeholder={selectedRole === "KITCHEN" ? "e.g. KITCHEN-XYZ" : "e.g. WAITER-XYZ"}
+                  className="w-full rounded-xl focus:outline-none text-body-md transition-all font-mono tracking-wider"
+                  style={{
+                    padding: "12px 16px",
+                    backgroundColor: "var(--color-surface-container-low)",
+                    border: `1.5px solid ${staffError ? "var(--color-error)" : "var(--color-outline-variant)"}`,
+                    color: "var(--color-on-surface)",
+                  }}
+                  autoFocus
+                />
+              </div>
+
+              {staffError && (
+                <div className="flex items-center gap-sm px-md py-sm rounded-xl text-sm font-bold"
+                  style={{ backgroundColor: "rgba(186,26,26,0.08)", color: "var(--color-error)", border: "1px solid rgba(186,26,26,0.2)" }}>
+                  <span className="material-symbols-outlined" style={{ fontSize: "16px", fontVariationSettings: "'FILL' 1" }}>error</span>
+                  {staffError}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={isLoading || !staffCode.trim()}
+                className="w-full mt-md rounded-xl font-bold text-white flex items-center justify-center gap-sm transition-all hover:opacity-90 active:scale-95 disabled:opacity-70 disabled:cursor-not-allowed"
+                style={{
+                  padding: "12px 24px",
+                  background: "linear-gradient(135deg, var(--color-primary), var(--color-primary-container))",
+                }}
+              >
+                {isLoading ? (
+                  <>
+                    <span className="material-symbols-outlined animate-spin" style={{ fontSize: "16px" }}>progress_activity</span>
+                    Verifying...
+                  </>
+                ) : (
+                  <>
+                    <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>key</span>
+                    Verify Code
                   </>
                 )}
               </button>

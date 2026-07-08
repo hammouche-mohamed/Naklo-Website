@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getSessionFromRequest } from "@/lib/auth";
+import { getValidatedSession } from "@/lib/auth";
 
 export async function GET(request: NextRequest) {
   try {
-    const session = await getSessionFromRequest(request);
+    const session = await getValidatedSession(request);
     if (!session || !session.restaurantId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -27,7 +27,7 @@ export async function GET(request: NextRequest) {
 
 export async function PATCH(request: NextRequest) {
   try {
-    const session = await getSessionFromRequest(request);
+    const session = await getValidatedSession(request);
     if (!session || !session.restaurantId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
@@ -63,6 +63,7 @@ export async function PATCH(request: NextRequest) {
             notifNewOrder: settings.notifNewOrder,
             notifLowStock: settings.notifLowStock,
             notifStaffLogin: settings.notifStaffLogin,
+            notifSoundAlerts: settings.notifSoundAlerts,
             notifDailySummary: settings.notifDailySummary,
           },
           update: {
@@ -72,6 +73,7 @@ export async function PATCH(request: NextRequest) {
             notifNewOrder: settings.notifNewOrder,
             notifLowStock: settings.notifLowStock,
             notifStaffLogin: settings.notifStaffLogin,
+            notifSoundAlerts: settings.notifSoundAlerts,
             notifDailySummary: settings.notifDailySummary,
           },
         },

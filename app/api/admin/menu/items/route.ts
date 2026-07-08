@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getSessionFromRequest } from "@/lib/auth";
 
+export const runtime = "nodejs";
+
 export async function POST(request: NextRequest) {
   try {
     const session = await getSessionFromRequest(request);
@@ -10,7 +12,7 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { name, price, description, image, categoryId, available, stock } = body;
+    const { name, price, description, image, categoryId, available, stock, ingredients, extras, sizes } = body;
 
     if (!name || price == null || !categoryId) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
@@ -31,12 +33,15 @@ export async function POST(request: NextRequest) {
         categoryId,
         available: available ?? true,
         stock: stock ?? null,
+        ingredients: Array.isArray(ingredients) ? JSON.stringify(ingredients) : (ingredients || null),
+        extras: Array.isArray(extras) ? JSON.stringify(extras) : (extras || null),
+        sizes: Array.isArray(sizes) ? JSON.stringify(sizes) : (sizes || null),
       },
     });
 
     return NextResponse.json({ success: true, item });
-  } catch (error) {
-    console.error("[POST_MENU_ITEM]", error);
-    return NextResponse.json({ error: "Server error" }, { status: 500 });
+  } catch (error: any) {
+    console.error("[POST_MENU_ITEM]", error?.message ?? error);
+    return NextResponse.json({ error: error?.message ?? "Server error" }, { status: 500 });
   }
 }

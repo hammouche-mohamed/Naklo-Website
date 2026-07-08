@@ -1,39 +1,95 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 
-const allHistory = [
-  { id: "#8210", date: "Today", time: "20:15", table: "05",       status: "Completed", total: "2,100 DZD", payment: "Card" },
-  { id: "#8209", date: "Today", time: "19:45", table: "12",       status: "Completed", total: "4,500 DZD", payment: "Cash" },
-  { id: "#8208", date: "Today", time: "19:30", table: "Takeaway", status: "Refunded",  total: "1,200 DZD", payment: "Card" },
-  { id: "#8207", date: "Today", time: "19:15", table: "VIP",      status: "Completed", total: "12,500 DZD",payment: "Card" },
-  { id: "#8206", date: "Today", time: "18:50", table: "02",       status: "Cancelled", total: "0 DZD",     payment: "None" },
-  { id: "#8101", date: "Yesterday", time: "21:10", table: "03",   status: "Completed", total: "3,200 DZD", payment: "Cash" },
-  { id: "#8100", date: "Yesterday", time: "20:00", table: "07",   status: "Completed", total: "1,800 DZD", payment: "Card" },
-];
+interface Order {
+  id: string;
+  date: string;
+  time: string;
+  table: string;
+  status: string;
+  total: string;
+  payment: string;
+}
 
 const DATE_FILTERS = ["All Time", "Today", "Yesterday", "Last 7 Days"];
 const STATUS_FILTERS = ["All", "Completed", "Refunded", "Cancelled"];
 
 export default function HistoryPage() {
+  const [orders, setOrders] = useState<Order[]>([]);
   const [search, setSearch] = useState("");
   const [dateFilter, setDateFilter] = useState("All Time");
   const [statusFilter, setStatusFilter] = useState("All");
   const [showDateMenu, setShowDateMenu] = useState(false);
   const [showStatusMenu, setShowStatusMenu] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+
+  const fetchOrders = async (showRefreshIndicator = true) => {
+    if (showRefreshIndicator) setIsRefreshing(true);
+    try {
+      const res = await fetch("/api/orders");
+      if (res.ok) {
+        const data = await res.json();
+        const formatted = (data.orders || []).map((o: any) => {
+          const createdDate = new Date(o.createdAt);
+          const today = new Date();
+          const yesterday = new Date(today);
+          yesterday.setDate(yesterday.getDate() - 1);
+          
+          let dateLabel = "Today";
+          if (createdDate.toDateString() === yesterday.toDateString()) dateLabel = "Yesterday";
+          else if (createdDate.toDateString() !== today.toDateString()) dateLabel = createdDate.toLocaleDateString();
+          
+          const timeLabel = createdDate.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
+          
+          return {
+            id: `#${o.id.slice(-4).toUpperCase()}`,
+            date: dateLabel,
+            time: timeLabel,
+            table: o.table?.number || o.orderType === "takeaway" ? "Takeaway" : "N/A",
+            status: o.status.charAt(0).toUpperCase() + o.status.slice(1),
+            total: `${(o.total || 0).toLocaleString()} DZD`,
+            payment: "Card",
+          };
+        });
+        setOrders(formatted);
+        if (showRefreshIndicator) showToast("✅ Order history refreshed!");
+      } else {
+        showToast("❌ Failed to load orders");
+      }
+    } catch (err) {
+      showToast("❌ Network error loading orders");
+    } finally {
+      setIsLoading(false);
+      setIsRefreshing(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchOrders(false);
+  }, []);
 
   const showToast = (msg: string) => {
     setToast(msg);
     setTimeout(() => setToast(null), 3000);
   };
 
-  const filtered = allHistory.filter((o) => {
+  const filtered = orders.filter((o) => {
     const matchSearch = o.id.includes(search) || o.table.toLowerCase().includes(search.toLowerCase());
     const matchDate = dateFilter === "All Time" || o.date === dateFilter;
     const matchStatus = statusFilter === "All" || o.status === statusFilter;
     return matchSearch && matchDate && matchStatus;
   });
+
+  if (isLoading) {
+    return (
+      <div className="h-full flex items-center justify-center">
+        <span className="material-symbols-outlined animate-spin text-primary" style={{ fontSize: "36px" }}>progress_activity</span>
+      </div>
+    );
+  }
 
   const handleExport = () => {
     const csv = ["Order ID,Date,Time,Table,Status,Total,Payment",
@@ -59,12 +115,23 @@ export default function HistoryPage() {
           <h1 className="text-display-sm font-bold text-on-background">Order History</h1>
           <p className="text-body-md mt-xs text-on-surface-variant">Full history of past orders, transactions, and refunds.</p>
         </div>
-        <button
-          onClick={handleExport}
-          className="px-lg py-sm rounded-xl font-bold transition-all hover:bg-surface-container-high border border-outline-variant flex items-center gap-sm">
-          <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>download</span>
-          Export CSV
-        </button>
+        <div className="flex gap-sm">
+          <button
+            onClick={() => fetchOrders()}
+            disabled={isRefreshing}
+            className="px-lg py-sm rounded-xl font-bold transition-all hover:bg-surface-container-high border border-outline-variant flex items-center gap-sm disabled:opacity-60">
+            <span className="material-symbols-outlined" style={{ fontSize: "18px", fontVariationSettings: isRefreshing ? "'FILL' 1" : "normal" }}>
+              {isRefreshing ? "progress_activity" : "refresh"}
+            </span>
+            {isRefreshing ? "Refreshing…" : "Refresh"}
+          </button>
+          <button
+            onClick={handleExport}
+            className="px-lg py-sm rounded-xl font-bold transition-all hover:bg-surface-container-high border border-outline-variant flex items-center gap-sm">
+            <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>download</span>
+            Export CSV
+          </button>
+        </div>
       </div>
 
       {/* Toolbar */}

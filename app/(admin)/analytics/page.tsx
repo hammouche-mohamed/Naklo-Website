@@ -1,25 +1,81 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid, BarChart, Bar, Legend } from "recharts";
 
-const revenueData = [
-  { name: "Mon", revenue: 45000, orders: 12 },
-  { name: "Tue", revenue: 52000, orders: 18 },
-  { name: "Wed", revenue: 38000, orders: 9 },
-  { name: "Thu", revenue: 65000, orders: 24 },
-  { name: "Fri", revenue: 110000, orders: 45 },
-  { name: "Sat", revenue: 135000, orders: 55 },
-  { name: "Sun", revenue: 98000, orders: 38 },
-];
-
-const categoryData = [
-  { name: "Mains", value: 65 },
-  { name: "Starters", value: 25 },
-  { name: "Drinks", value: 45 },
-  { name: "Desserts", value: 15 },
-];
+interface AnalyticsData {
+  metrics: {
+    totalRevenue: number;
+    totalOrders: number;
+    avgOrderValue: number;
+    revenueTrend: number;
+    ordersTrend: number;
+    avgValueTrend: number;
+  };
+  revenueOverTime: Array<{ name: string; revenue: number; orders: number }>;
+  salesByCategory: Array<{ name: string; value: number }>;
+}
 
 export default function AnalyticsPage() {
+  const [data, setData] = useState<AnalyticsData | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchAnalytics = async () => {
+      try {
+        const res = await fetch("/api/admin/dashboard/analytics");
+        if (res.ok) {
+          const result = await res.json();
+          setData(result);
+        }
+      } catch (error) {
+        console.error("Failed to fetch analytics:", error);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    fetchAnalytics();
+  }, []);
+
+  const stats = data ? [
+    { 
+      label: "Total Revenue", 
+      value: `${Math.round(data.metrics.totalRevenue).toLocaleString()} DZD`, 
+      trend: `${data.metrics.revenueTrend > 0 ? "+" : ""}${data.metrics.revenueTrend.toFixed(1)}%`, 
+      positive: data.metrics.revenueTrend >= 0 
+    },
+    { 
+      label: "Total Orders", 
+      value: data.metrics.totalOrders.toString(), 
+      trend: `${data.metrics.ordersTrend > 0 ? "+" : ""}${data.metrics.ordersTrend.toFixed(1)}%`, 
+      positive: data.metrics.ordersTrend >= 0 
+    },
+    { 
+      label: "Avg. Order Value", 
+      value: `${Math.round(data.metrics.avgOrderValue).toLocaleString()} DZD`, 
+      trend: `${data.metrics.avgValueTrend > 0 ? "+" : ""}${data.metrics.avgValueTrend.toFixed(1)}%`, 
+      positive: data.metrics.avgValueTrend >= 0 
+    },
+  ] : [];
+
+  if (isLoading) {
+    return (
+      <div className="h-full flex items-center justify-center">
+        <span className="material-symbols-outlined animate-spin text-primary" style={{ fontSize: "36px" }}>
+          progress_activity
+        </span>
+      </div>
+    );
+  }
+
+  if (!data) {
+    return (
+      <div className="h-full flex items-center justify-center">
+        <p className="text-on-surface-variant">Failed to load analytics data</p>
+      </div>
+    );
+  }
   return (
     <div className="h-full flex flex-col overflow-y-auto custom-scrollbar pr-sm">
       <div className="flex justify-between items-center mb-xl">
@@ -41,11 +97,7 @@ export default function AnalyticsPage() {
 
       {/* Top Stats */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-lg mb-lg">
-        {[
-          { label: "Total Revenue", value: "543,000 DZD", trend: "+12.5%", positive: true },
-          { label: "Total Orders", value: "201", trend: "+5.2%", positive: true },
-          { label: "Avg. Order Value", value: "2,701 DZD", trend: "-1.1%", positive: false },
-        ].map((stat, i) => (
+        {stats.map((stat, i) => (
           <div key={i} className="p-lg rounded-3xl bg-surface-container-lowest border border-outline-variant shadow-sm flex flex-col justify-between">
             <span className="font-label-md text-on-surface-variant uppercase tracking-wider">{stat.label}</span>
             <div className="mt-md flex items-end justify-between">
@@ -67,7 +119,7 @@ export default function AnalyticsPage() {
           <h3 className="font-bold text-lg mb-md">Revenue Over Time</h3>
           <div className="flex-1 w-full min-h-0">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={revenueData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+              <AreaChart data={data.revenueOverTime} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
                 <defs>
                   <linearGradient id="colorRevenue" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="5%" stopColor="var(--color-primary)" stopOpacity={0.3}/>
@@ -91,7 +143,7 @@ export default function AnalyticsPage() {
           <h3 className="font-bold text-lg mb-md">Sales by Category</h3>
           <div className="flex-1 w-full min-h-0">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={categoryData} layout="vertical" margin={{ top: 0, right: 0, left: 20, bottom: 0 }}>
+              <BarChart data={data.salesByCategory} layout="vertical" margin={{ top: 0, right: 0, left: 20, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="var(--color-outline-variant)" />
                 <XAxis type="number" hide />
                 <YAxis dataKey="name" type="category" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: "var(--color-on-surface-variant)", fontWeight: 700 }} />

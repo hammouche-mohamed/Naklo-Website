@@ -3,6 +3,8 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import BottomNav from "@/components/shared/BottomNav";
+import { t, isRTL, type Lang } from "@/lib/translations";
+import { parseOpeningHours, isOpenNow } from "@/lib/openingHours";
 
 interface CartItem {
   id: string;
@@ -10,6 +12,7 @@ interface CartItem {
   price: number;
   qty: number;
   image?: string;
+  menuItemId?: string;
 }
 
 // Cart is passed via sessionStorage since it's client-only (no DB for cart)
@@ -23,10 +26,17 @@ export default function CartPage() {
   const [isPlacing, setIsPlacing] = useState(false);
   const [orderId, setOrderId] = useState<string | null>(null);
   const [restaurantId, setRestaurantId] = useState<string | null>(null);
+  const [restaurantSlug, setRestaurantSlug] = useState<string | null>(null);
   const [orderType, setOrderType] = useState<"dine-in" | "takeaway">("dine-in");
   const [takeawayMode, setTakeawayMode] = useState<"in-store" | "delivery">("in-store");
   const [deliveryAddress, setDeliveryAddress] = useState("");
+  const [isOpen, setIsOpen] = useState(true);
+  const [closingMessage, setClosingMessage] = useState<string | null>(null);
   const [toast, setToast] = useState<{ msg: string; type: "error" | "success" } | null>(null);
+  const [lang, setLang] = useState<Lang>("fr");
+
+  const tl = (key: Parameters<typeof t>[1]) => t(lang, key);
+  const rtl = isRTL(lang);
 
   const showToast = (msg: string, type: "error" | "success" = "error") => {
     setToast({ msg, type });
@@ -39,6 +49,11 @@ export default function CartPage() {
     if (stored) setCart(JSON.parse(stored));
     const rId = localStorage.getItem("naklo_restaurant_id");
     if (rId) setRestaurantId(rId);
+    const rSlug = localStorage.getItem("naklo_restaurant_slug");
+    if (rSlug) setRestaurantSlug(rSlug);
+    // Load saved language
+    const savedLang = localStorage.getItem("naklo_lang") as Lang | null;
+    if (savedLang) setLang(savedLang);
 
     // Read order type cookie to default the toggle state
     const typeMatch = document.cookie.match(/(^| )naklo_order_type=([^;]+)/);
@@ -48,6 +63,35 @@ export default function CartPage() {
       setOrderType("dine-in");
     }
   }, []);
+
+  useEffect(() => {
+    const fetchOpenStatus = async () => {
+      if (!restaurantSlug) return;
+      try {
+        const res = await fetch(`/api/restaurants/${encodeURIComponent(restaurantSlug)}/menu`, {
+          cache: "no-store",
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        const openingHours = data.restaurant?.settings?.openingHours;
+        if (!openingHours) {
+          setIsOpen(true);
+          setClosingMessage(null);
+          return;
+        }
+
+        const hours = parseOpeningHours(openingHours);
+        const openNow = isOpenNow(hours);
+        setIsOpen(openNow);
+        setClosingMessage(openNow ? null : "The restaurant is currently closed. Please order during opening hours.");
+      } catch {
+        setIsOpen(true);
+        setClosingMessage(null);
+      }
+    };
+
+    fetchOpenStatus();
+  }, [restaurantSlug]);
 
   const subtotal = cart.reduce((acc, item) => acc + item.price * item.qty, 0);
   const tip = Math.round((subtotal * tipPercent) / 100);
@@ -73,6 +117,11 @@ export default function CartPage() {
 
   const placeOrder = async () => {
     if (!restaurantId || cart.length === 0) return;
+
+    if (!isOpen) {
+      showToast("The restaurant is currently closed. Please try again during opening hours.", "error");
+      return;
+    }
 
     const tableMatch = document.cookie.match(/(^| )naklo_table_id=([^;]+)/);
     const tableId = tableMatch ? tableMatch[2] : null;
@@ -103,7 +152,7 @@ export default function CartPage() {
           tableId: orderType === "dine-in" ? tableId : null,
           orderType,
           specialInstructions: finalSpecialInstructions,
-          items: cart.map((c) => ({ id: c.id, name: c.name, price: c.price, qty: c.qty })),
+          items: cart.map((c) => ({ id: c.menuItemId || c.id, name: c.name, price: c.price, qty: c.qty })),
         }),
       });
 
@@ -155,7 +204,7 @@ export default function CartPage() {
   }
 
   return (
-    <div className="bg-background text-on-background font-body-md min-h-screen pt-16 pb-32 px-lg max-w-[600px] mx-auto">
+    <div className="bg-background text-on-background font-body-md min-h-screen pt-16 pb-32 px-lg max-w-[600px] mx-auto" dir={rtl ? "rtl" : "ltr"}>
       {/* Header */}
       <header className="fixed top-0 left-0 w-full z-50 flex items-center px-lg h-16 bg-background/95 backdrop-blur-md border-b border-outline-variant">
         <Link href="/menu" className="w-10 h-10 rounded-full flex items-center justify-center transition-colors hover:bg-surface-container-high -ml-sm">
@@ -373,16 +422,21 @@ export default function CartPage() {
           <div className="max-w-[600px] mx-auto">
             <button
               onClick={placeOrder}
-              disabled={isPlacing}
+              disabled={isPlacing || !isOpen}
               className="w-full py-md rounded-2xl font-bold text-white flex items-center justify-center gap-sm transition-all active:scale-95 shadow-md disabled:opacity-60"
               style={{ background: "linear-gradient(135deg, var(--color-primary), var(--color-primary-container))", fontSize: "16px" }}
             >
               {isPlacing ? (
                 <><span className="material-symbols-outlined animate-spin" style={{ fontSize: "20px" }}>progress_activity</span> Placing Order…</>
+              ) : !isOpen ? (
+                <><span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>lock</span> Closed</>
               ) : (
                 <><span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>send</span> Place Order — {total.toLocaleString()} DZD</>
               )}
             </button>
+            {!isOpen && closingMessage && (
+              <p className="mt-3 text-center text-sm font-bold text-error">{closingMessage}</p>
+            )}
           </div>
         </div>
       )}
