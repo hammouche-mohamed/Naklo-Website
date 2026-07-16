@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { getSessionFromRequest } from "@/lib/auth";
+import { prisma } from "@/lib/db";
 
 export async function GET(
   request: NextRequest,
@@ -23,37 +24,35 @@ export async function GET(
 
   const response = NextResponse.redirect(url);
 
+  const cookieOpts = {
+    path: "/",
+    httpOnly: false,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax" as const,
+    maxAge: 60 * 60 * 4,
+  };
+
   if (tableId === "takeaway") {
-    response.cookies.set({
-      name: "naklo_order_type",
-      value: "takeaway",
-      path: "/",
-      httpOnly: false,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      maxAge: 60 * 60 * 4,
-    });
-    // Remove table cookie
+    response.cookies.set({ name: "naklo_order_type", value: "takeaway", ...cookieOpts });
     response.cookies.delete("naklo_table_id");
+    response.cookies.delete("naklo_restaurant_slug");
   } else {
-    response.cookies.set({
-      name: "naklo_table_id",
-      value: tableId,
-      path: "/",
-      httpOnly: false,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      maxAge: 60 * 60 * 4,
-    });
-    response.cookies.set({
-      name: "naklo_order_type",
-      value: "dine-in",
-      path: "/",
-      httpOnly: false,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "lax",
-      maxAge: 60 * 60 * 4,
-    });
+    // Look up the table to find the restaurant slug
+    try {
+      const table = await prisma.table.findUnique({
+        where: { id: tableId },
+        include: { restaurant: { select: { slug: true } } },
+      });
+
+      if (table?.restaurant?.slug) {
+        response.cookies.set({ name: "naklo_restaurant_slug", value: table.restaurant.slug, ...cookieOpts });
+      }
+    } catch {
+      // Non-blocking: slug lookup failed, menu will fall back to localStorage
+    }
+
+    response.cookies.set({ name: "naklo_table_id", value: tableId, ...cookieOpts });
+    response.cookies.set({ name: "naklo_order_type", value: "dine-in", ...cookieOpts });
   }
 
   return response;

@@ -122,7 +122,14 @@ export default function MenuPage() {
 
     const fetchMenu = async () => {
       try {
-        const res = await fetch("/api/restaurants/dar-zitoun/menu");
+        // Read restaurant slug dynamically from cookie, localStorage, or fallback
+        const slugCookie = document.cookie.match(/(^| )naklo_restaurant_slug=([^;]+)/);
+        const slug =
+          slugCookie?.[2] ||
+          localStorage.getItem("naklo_restaurant_slug") ||
+          "dar-zitoun";
+
+        const res = await fetch(`/api/restaurants/${encodeURIComponent(slug)}/menu`);
         if (!res.ok) throw new Error("Failed to fetch menu");
         const data = await res.json();
         setRestaurant(data.restaurant);
@@ -133,8 +140,11 @@ export default function MenuPage() {
         if (data.restaurant?.id) {
           localStorage.setItem("naklo_restaurant_id", data.restaurant.id);
         }
+        if (data.restaurant?.slug) {
+          localStorage.setItem("naklo_restaurant_slug", data.restaurant.slug);
+        }
 
-        const hours = data.restaurant?.settings?.openingHours;
+        const hours = data.settings?.openingHours;
         if (hours) {
           const parsed = parseOpeningHours(hours);
           const openNow = isOpenNow(parsed);

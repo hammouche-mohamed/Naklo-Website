@@ -5,21 +5,24 @@ import { createNotification } from "@/lib/notifications";
 
 export async function POST(request: NextRequest) {
   try {
-    const session = await getSessionFromRequest(request);
-    if (!session?.restaurantId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
     const body = await request.json();
-    const { tableNumber, type } = body;
+    const { tableNumber, type, restaurantId: bodyRestaurantId } = body;
 
     if (!tableNumber || type !== "waiter") {
       return NextResponse.json({ error: "Invalid request" }, { status: 400 });
     }
 
+    // Try to get restaurantId from session first (staff login), then from body (customer scan)
+    const session = await getSessionFromRequest(request);
+    const restaurantId = session?.restaurantId ?? bodyRestaurantId;
+
+    if (!restaurantId) {
+      return NextResponse.json({ error: "Restaurant ID required" }, { status: 400 });
+    }
+
     const table = await prisma.table.findFirst({
       where: {
-        restaurantId: session.restaurantId,
+        restaurantId,
         OR: [{ id: tableNumber }, { number: String(tableNumber) }],
       },
     });
@@ -27,7 +30,7 @@ export async function POST(request: NextRequest) {
     const tableLabel = table?.number ?? String(tableNumber);
 
     await createNotification({
-      restaurantId: session.restaurantId,
+      restaurantId,
       type: "waiter_call",
       title: "Waiter Requested",
       description: `Table ${tableLabel} is calling for assistance`,

@@ -2,6 +2,52 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { createNotification } from "@/lib/notifications";
 import { parseOpeningHours, isOpenNow } from "@/lib/openingHours";
+import { getValidatedSession } from "@/lib/auth";
+
+export async function GET(request: NextRequest) {
+  try {
+    const session = await getValidatedSession(request);
+    if (!session || !session.restaurantId) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const { searchParams } = new URL(request.url);
+    const status = searchParams.get("status"); // e.g. completed, cancelled, new, preparing, ready
+    const from = searchParams.get("from");     // ISO date string
+    const to = searchParams.get("to");         // ISO date string
+
+    const where: any = { restaurantId: session.restaurantId };
+
+    if (status) {
+      where.status = status;
+    }
+
+    if (from || to) {
+      where.createdAt = {};
+      if (from) where.createdAt.gte = new Date(from);
+      if (to) {
+        const toDate = new Date(to);
+        toDate.setHours(23, 59, 59, 999);
+        where.createdAt.lte = toDate;
+      }
+    }
+
+    const orders = await prisma.order.findMany({
+      where,
+      include: {
+        items: true,
+        table: { select: { number: true } },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+
+    return NextResponse.json({ success: true, orders });
+  } catch (error) {
+    console.error("[GET_ORDERS]", error);
+    return NextResponse.json({ error: "Server error" }, { status: 500 });
+  }
+}
+
 
 export async function POST(request: NextRequest) {
   try {
