@@ -7,6 +7,7 @@ export async function GET(
 ) {
   try {
     const { slug } = await params;
+    const tableId = request.nextUrl.searchParams.get("tableId");
 
     const restaurant = await prisma.restaurant.findUnique({
       where: { slug },
@@ -28,6 +29,14 @@ export async function GET(
       return NextResponse.json({ error: "Restaurant not found" }, { status: 404 });
     }
 
+    let table = null;
+    if (tableId) {
+      table = await prisma.table.findUnique({
+        where: { id: tableId },
+        select: { id: true, number: true, status: true },
+      });
+    }
+
     return NextResponse.json({
       success: true,
       restaurant: {
@@ -36,9 +45,12 @@ export async function GET(
         logo: restaurant.logo,
         coverPhoto: restaurant.coverPhoto,
         cuisine: restaurant.cuisine,
+        address: restaurant.address,
+        phone: restaurant.phone,
       },
       categories: restaurant.categories,
       settings: restaurant.settings,
+      table,
     });
   } catch (error) {
     console.error("[GET_MENU]", error);

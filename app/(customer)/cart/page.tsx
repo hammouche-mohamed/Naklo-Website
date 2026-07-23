@@ -73,6 +73,12 @@ export default function CartPage() {
         });
         if (!res.ok) return;
         const data = await res.json();
+        if (data.table) {
+          if (data.table.status === "available" || data.table.status === "AVAILABLE" || data.table.status === "FREE") {
+            setCart([]);
+            localStorage.removeItem("naklo_cart");
+          }
+        }
         const openingHours = data.restaurant?.settings?.openingHours;
         if (!openingHours) {
           setIsOpen(true);

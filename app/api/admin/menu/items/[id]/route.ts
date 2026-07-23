@@ -47,6 +47,9 @@ export async function PATCH(
       sizes: body.sizes !== undefined
         ? (Array.isArray(body.sizes) ? JSON.stringify(body.sizes) : body.sizes)
         : undefined,
+      tags: body.tags !== undefined
+        ? (Array.isArray(body.tags) ? JSON.stringify(body.tags) : body.tags)
+        : undefined,
     };
 
     const updated = await prisma.menuItem.update({

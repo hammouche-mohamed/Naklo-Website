@@ -4,8 +4,14 @@ import { useState, useEffect } from "react";
 import { useLanguage } from "@/lib/LanguageContext";
 import { t } from "@/lib/translations";
 
-const tabs = ["General", "Hours", "Notifications"];
+const tabs = ["General", "Hours", "Filters", "Notifications"];
 const DAYS = ["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+
+interface CustomFilter {
+  id: string;
+  label: string;
+  icon: string;
+}
 
 export default function SettingsPage() {
   const [activeTab, setActiveTab] = useState("General");
@@ -13,13 +19,18 @@ export default function SettingsPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
 
-  const [general, setGeneral] = useState({ name: "", phone: "", address: "", cuisine: "", kitchenCode: "", waiterCode: "", qrBaseUrl: "" });
+  const [general, setGeneral] = useState({ name: "", phone: "", address: "", cuisine: "", logo: "", coverPhoto: "", kitchenCode: "", waiterCode: "", qrBaseUrl: "" });
   const [hours, setHours] = useState(
     DAYS.reduce((acc, d) => ({ ...acc, [d]: { open: true, from: "10:00", to: "22:00" } }), {} as Record<string, { open: boolean; from: string; to: string }>)
   );
   const [vat, setVat] = useState("19");
   const [serviceCharge, setServiceCharge] = useState("0");
   const [notifs, setNotifs] = useState({ newOrder: true, lowStock: true, staffLogin: false, soundAlerts: true, dailySummary: true });
+
+  // Custom Filters
+  const [customFilters, setCustomFilters] = useState<CustomFilter[]>([]);
+  const [newFilterLabel, setNewFilterLabel] = useState("");
+  const [newFilterIcon, setNewFilterIcon] = useState("");
  
   const { lang } = useLanguage();
   const showToast = (msg: string) => { setToast(msg); setTimeout(() => setToast(null), 3000); };
@@ -76,6 +87,8 @@ export default function SettingsPage() {
         phone: restaurant.phone ?? "",
         address: restaurant.address ?? "",
         cuisine: restaurant.cuisine ?? "",
+        logo: restaurant.logo ?? "",
+        coverPhoto: restaurant.coverPhoto ?? "",
         kitchenCode: restaurant.kitchenCode ?? "",
         waiterCode: restaurant.waiterCode ?? "",
         qrBaseUrl: restaurant.qrBaseUrl ?? "",
@@ -87,6 +100,14 @@ export default function SettingsPage() {
 
         const parsedHours = safeParseHours(restaurant.settings.openingHours);
         setHours((prev) => ({ ...prev, ...parsedHours }));
+
+        // Load custom filters
+        if (restaurant.settings.customFilters) {
+          try {
+            const parsed = JSON.parse(restaurant.settings.customFilters);
+            if (Array.isArray(parsed)) setCustomFilters(parsed);
+          } catch {}
+        }
 
         setNotifs({
           newOrder: restaurant.settings.notifNewOrder ?? true,
@@ -120,6 +141,8 @@ export default function SettingsPage() {
           phone: general.phone,
           address: general.address,
           cuisine: general.cuisine,
+          logo: general.logo,
+          coverPhoto: general.coverPhoto,
           kitchenCode: general.kitchenCode,
           waiterCode: general.waiterCode,
           qrBaseUrl: general.qrBaseUrl,
@@ -127,6 +150,7 @@ export default function SettingsPage() {
             vatRate: parseFloat(vat) || 19,
             serviceCharge: parseFloat(serviceCharge) || 0,
             openingHours: JSON.stringify(hours),
+            customFilters: JSON.stringify(customFilters),
             notifNewOrder: notifs.newOrder,
             notifLowStock: notifs.lowStock,
             notifStaffLogin: notifs.staffLogin,
@@ -194,18 +218,45 @@ export default function SettingsPage() {
         {/* General */}
         {activeTab === "General" && (
           <div className="space-y-xl">
-            <div className="flex items-center gap-lg">
-              <div className="w-24 h-24 rounded-3xl bg-surface-container border-2 border-dashed border-outline-variant flex items-center justify-center flex-shrink-0 relative overflow-hidden group cursor-pointer hover:border-primary transition-colors"
-                onClick={() => showToast("File upload coming soon")}>
-                <span className="material-symbols-outlined text-on-surface-variant group-hover:scale-110 transition-transform">add_photo_alternate</span>
-              </div>
+            <div className="grid grid-cols-2 gap-lg border-b border-outline-variant pb-md">
               <div>
-                <h3 className="font-bold text-lg">Restaurant Logo</h3>
-                <p className="text-sm text-on-surface-variant mt-1 mb-3">Upload your restaurant logo. Max 2MB, JPG or PNG.</p>
-                <button onClick={() => showToast("File upload coming soon")}
-                  className="px-md py-xs rounded-lg font-bold bg-surface-container-high border border-outline-variant text-sm hover:bg-surface-container transition-colors">
-                  Choose File
-                </button>
+                <label className="block text-sm font-bold text-on-surface-variant mb-1">Restaurant Logo URL</label>
+                <div className="flex items-center gap-md">
+                  <div className="w-16 h-16 rounded-2xl bg-surface-container border border-outline-variant flex items-center justify-center overflow-hidden flex-shrink-0">
+                    {general.logo ? (
+                      <img src={general.logo} alt="Logo" className="w-full h-full object-cover" />
+                    ) : (
+                      <span className="material-symbols-outlined text-on-surface-variant">restaurant</span>
+                    )}
+                  </div>
+                  <input
+                    type="text"
+                    value={general.logo}
+                    placeholder="https://example.com/logo.png"
+                    onChange={(e) => setGeneral((p) => ({ ...p, logo: e.target.value }))}
+                    className="flex-1 p-sm rounded-xl border border-outline-variant bg-surface-container-lowest focus:outline-none focus:border-primary text-sm"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-sm font-bold text-on-surface-variant mb-1">Cover Photo URL (Hero Background)</label>
+                <div className="flex items-center gap-md">
+                  <div className="w-24 h-16 rounded-2xl bg-surface-container border border-outline-variant flex items-center justify-center overflow-hidden flex-shrink-0">
+                    {general.coverPhoto ? (
+                      <img src={general.coverPhoto} alt="Cover" className="w-full h-full object-cover" />
+                    ) : (
+                      <span className="material-symbols-outlined text-on-surface-variant">image</span>
+                    )}
+                  </div>
+                  <input
+                    type="text"
+                    value={general.coverPhoto}
+                    placeholder="https://example.com/cover.jpg"
+                    onChange={(e) => setGeneral((p) => ({ ...p, coverPhoto: e.target.value }))}
+                    className="flex-1 p-sm rounded-xl border border-outline-variant bg-surface-container-lowest focus:outline-none focus:border-primary text-sm"
+                  />
+                </div>
               </div>
             </div>
             <div className="space-y-md">
@@ -276,6 +327,92 @@ export default function SettingsPage() {
         )}
 
 
+
+        {/* Filters */}
+        {activeTab === "Filters" && (
+          <div className="space-y-xl">
+            <div>
+              <h3 className="font-bold text-lg border-b border-outline-variant pb-xs mb-md">Custom Menu Filters</h3>
+              <p className="text-sm text-on-surface-variant mb-lg">Create filters/tags that customers can use to filter your menu (e.g. Vegan, Spicy, Halal). You can then assign these filters to individual menu items in the Menu Manager.</p>
+
+              {/* Add New Filter */}
+              <div className="flex gap-sm items-end mb-lg p-lg rounded-2xl" style={{ backgroundColor: "var(--color-surface-container-lowest)", border: "1px solid var(--color-outline-variant)" }}>
+                <div className="flex-shrink-0">
+                  <label className="block text-xs font-bold text-on-surface-variant mb-1">Icon (emoji)</label>
+                  <input
+                    type="text"
+                    value={newFilterIcon}
+                    onChange={(e) => setNewFilterIcon(e.target.value)}
+                    placeholder="🌱"
+                    maxLength={4}
+                    className="w-16 p-sm rounded-xl border border-outline-variant bg-surface-container-lowest focus:outline-none focus:border-primary text-center text-lg"
+                  />
+                </div>
+                <div className="flex-1">
+                  <label className="block text-xs font-bold text-on-surface-variant mb-1">Filter Label</label>
+                  <input
+                    type="text"
+                    value={newFilterLabel}
+                    onChange={(e) => setNewFilterLabel(e.target.value)}
+                    placeholder="e.g. Vegan, Spicy, Halal…"
+                    className="w-full p-sm rounded-xl border border-outline-variant bg-surface-container-lowest focus:outline-none focus:border-primary"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (newFilterLabel.trim()) {
+                      const id = newFilterLabel.trim().toLowerCase().replace(/\s+/g, "-");
+                      if (customFilters.some(f => f.id === id)) {
+                        showToast("A filter with this name already exists.");
+                        return;
+                      }
+                      setCustomFilters([...customFilters, { id, label: newFilterLabel.trim(), icon: newFilterIcon.trim() || "🏷️" }]);
+                      setNewFilterLabel("");
+                      setNewFilterIcon("");
+                    }
+                  }}
+                  className="px-lg py-sm rounded-xl font-bold text-white transition-all hover:opacity-90 active:scale-95 shadow-md flex items-center gap-xs flex-shrink-0"
+                  style={{ background: "linear-gradient(135deg, var(--color-primary), var(--color-primary-container))" }}
+                >
+                  <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>add</span>
+                  Add Filter
+                </button>
+              </div>
+
+              {/* Filters List */}
+              <div className="space-y-sm">
+                {customFilters.length === 0 && (
+                  <div className="text-center py-xl text-on-surface-variant">
+                    <span className="material-symbols-outlined mb-sm" style={{ fontSize: "40px", opacity: 0.3 }}>filter_list</span>
+                    <p className="text-sm font-bold">No custom filters yet</p>
+                    <p className="text-xs mt-1">Add your first filter above to get started.</p>
+                  </div>
+                )}
+                {customFilters.map((filter) => (
+                  <div key={filter.id} className="flex items-center justify-between p-md rounded-2xl"
+                    style={{ backgroundColor: "var(--color-surface-container-lowest)", border: "1px solid var(--color-outline-variant)" }}>
+                    <div className="flex items-center gap-md">
+                      <span className="text-2xl">{filter.icon}</span>
+                      <div>
+                        <p className="font-bold text-on-surface">{filter.label}</p>
+                        <p className="text-xs text-on-surface-variant">ID: {filter.id}</p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setCustomFilters(customFilters.filter(f => f.id !== filter.id))}
+                      className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-red-100 text-on-surface-variant hover:text-error transition-all"
+                      title="Delete filter"
+                    >
+                      <span className="material-symbols-outlined text-[18px]">delete</span>
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Notifications */}
         {activeTab === "Notifications" && (

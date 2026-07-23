@@ -12,7 +12,7 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { name, price, description, image, categoryId, available, stock, ingredients, extras, sizes } = body;
+    const { name, price, description, image, categoryId, available, stock, ingredients, extras, sizes, tags } = body;
 
     if (!name || price == null || !categoryId) {
       return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
@@ -36,6 +36,7 @@ export async function POST(request: NextRequest) {
         ingredients: Array.isArray(ingredients) ? JSON.stringify(ingredients) : (ingredients || null),
         extras: Array.isArray(extras) ? JSON.stringify(extras) : (extras || null),
         sizes: Array.isArray(sizes) ? JSON.stringify(sizes) : (sizes || null),
+        tags: Array.isArray(tags) ? JSON.stringify(tags) : (tags || null),
       },
     });
 

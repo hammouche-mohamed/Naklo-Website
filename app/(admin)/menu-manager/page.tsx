@@ -14,6 +14,12 @@ interface Size {
   extraPrice: number;
 }
 
+interface CustomFilter {
+  id: string;
+  label: string;
+  icon: string;
+}
+
 interface MenuItem {
   id: string;
   categoryId: string;
@@ -26,6 +32,7 @@ interface MenuItem {
   ingredients?: string | null;
   extras?: string | null;
   sizes?: string | null;
+  tags?: string | null;
 }
 
 interface Category {
@@ -65,6 +72,12 @@ export default function MenuManagerPage() {
   const [newSizeName, setNewSizeName] = useState("");
   const [newSizePrice, setNewSizePrice] = useState("");
 
+  // Tags / Filters for new item
+  const [newItemTags, setNewItemTags] = useState<string[]>([]);
+
+  // Available custom filters from restaurant settings
+  const [availableFilters, setAvailableFilters] = useState<CustomFilter[]>([]);
+
   // New Category input
   const [newCatName, setNewCatName] = useState("");
 
@@ -81,6 +94,7 @@ export default function MenuManagerPage() {
   const [editSizes, setEditSizes] = useState<Size[]>([]);
   const [editNewSizeName, setEditNewSizeName] = useState("");
   const [editNewSizePrice, setEditNewSizePrice] = useState("");
+  const [editItemTags, setEditItemTags] = useState<string[]>([]);
 
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
   const [itemToDelete, setItemToDelete] = useState<string | null>(null);
@@ -128,6 +142,21 @@ export default function MenuManagerPage() {
     }
   };
 
+  const fetchFilters = async () => {
+    try {
+      const res = await fetch("/api/admin/settings", { credentials: "same-origin", cache: "no-store" });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.restaurant?.settings?.customFilters) {
+          try {
+            const parsed = JSON.parse(data.restaurant.settings.customFilters);
+            if (Array.isArray(parsed)) setAvailableFilters(parsed);
+          } catch {}
+        }
+      }
+    } catch {}
+  };
+
   const fetchMenu = async () => {
     try {
       const res = await fetch("/api/admin/menu");
@@ -155,6 +184,7 @@ export default function MenuManagerPage() {
 
   useEffect(() => {
     fetchMenu();
+    fetchFilters();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -172,9 +202,14 @@ export default function MenuManagerPage() {
       let parsedSizes: Size[] = [];
       try { if (editItem.sizes) parsedSizes = JSON.parse(editItem.sizes); } catch {}
       setEditSizes(parsedSizes);
+      // Parse tags
+      let parsedTags: string[] = [];
+      try { if (editItem.tags) parsedTags = JSON.parse(editItem.tags); } catch {}
+      setEditItemTags(parsedTags);
     } else {
       setEditIngredients([]);
       setEditSizes([]);
+      setEditItemTags([]);
     }
   }, [editItem]);
 
@@ -291,6 +326,7 @@ export default function MenuManagerPage() {
           ingredients,
           extras,
           sizes,
+          tags: newItemTags,
         }),
       });
 
@@ -305,6 +341,7 @@ export default function MenuManagerPage() {
         setAvailable(true);
         setIngredients([]);
         setSizes([]);
+        setNewItemTags([]);
         fetchMenu();
       } else {
         const err = await res.json().catch(() => ({}));
@@ -333,6 +370,7 @@ export default function MenuManagerPage() {
           ingredients: editIngredients,
           extras: editExtras,
           sizes: editSizes,
+          tags: editItemTags,
         }),
       });
 
@@ -827,6 +865,36 @@ export default function MenuManagerPage() {
                   )}
                 </div>
               </div>
+
+              {/* Tags / Filters Section */}
+              {availableFilters.length > 0 && (
+                <div className="pt-md" style={{ borderTop: "1px solid var(--color-outline-variant)" }}>
+                  <label className="block text-sm font-bold text-on-surface mb-1">Filters / Tags</label>
+                  <p className="text-xs text-on-surface-variant mb-sm">Select which filters apply to this dish. Customers will use these to filter the menu.</p>
+                  <div className="flex flex-wrap gap-sm">
+                    {availableFilters.map((filter) => {
+                      const isActive = newItemTags.includes(filter.id);
+                      return (
+                        <button
+                          key={filter.id}
+                          type="button"
+                          onClick={() => setNewItemTags(prev => isActive ? prev.filter(t => t !== filter.id) : [...prev, filter.id])}
+                          className="flex items-center gap-xs px-md py-sm rounded-full text-xs font-bold border transition-all"
+                          style={{
+                            backgroundColor: isActive ? "rgba(158,61,0,0.08)" : "var(--color-surface-container-lowest)",
+                            borderColor: isActive ? "var(--color-primary)" : "var(--color-outline-variant)",
+                            color: isActive ? "var(--color-primary)" : "var(--color-on-surface-variant)",
+                          }}
+                        >
+                          <span>{filter.icon}</span>
+                          {filter.label}
+                          {isActive && <span className="material-symbols-outlined text-[12px]">check</span>}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
             <div className="flex gap-sm">
               <button type="button" onClick={() => setShowNewItemModal(false)}
@@ -1039,6 +1107,36 @@ export default function MenuManagerPage() {
                   )}
                 </div>
               </div>
+
+              {/* Edit Tags / Filters Section */}
+              {availableFilters.length > 0 && (
+                <div className="pt-md" style={{ borderTop: "1px solid var(--color-outline-variant)" }}>
+                  <label className="block text-sm font-bold text-on-surface mb-1">Filters / Tags</label>
+                  <p className="text-xs text-on-surface-variant mb-sm">Select which filters apply to this dish.</p>
+                  <div className="flex flex-wrap gap-sm">
+                    {availableFilters.map((filter) => {
+                      const isActive = editItemTags.includes(filter.id);
+                      return (
+                        <button
+                          key={filter.id}
+                          type="button"
+                          onClick={() => setEditItemTags(prev => isActive ? prev.filter(t => t !== filter.id) : [...prev, filter.id])}
+                          className="flex items-center gap-xs px-md py-sm rounded-full text-xs font-bold border transition-all"
+                          style={{
+                            backgroundColor: isActive ? "rgba(158,61,0,0.08)" : "var(--color-surface-container-lowest)",
+                            borderColor: isActive ? "var(--color-primary)" : "var(--color-outline-variant)",
+                            color: isActive ? "var(--color-primary)" : "var(--color-on-surface-variant)",
+                          }}
+                        >
+                          <span>{filter.icon}</span>
+                          {filter.label}
+                          {isActive && <span className="material-symbols-outlined text-[12px]">check</span>}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
             </div>
             <div className="flex gap-sm">

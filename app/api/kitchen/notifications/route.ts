@@ -34,6 +34,7 @@ export async function POST(request: NextRequest) {
       type: "waiter_call",
       title: "Waiter Requested",
       description: `Table ${tableLabel} is calling for assistance`,
+      recipientRole: "WAITER",
     });
 
     return NextResponse.json({ success: true });

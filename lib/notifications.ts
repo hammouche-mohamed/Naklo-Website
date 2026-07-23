@@ -34,7 +34,7 @@ const NOTIF_META: Record<
   order_paid: { icon: "payments", color: "#0891b2", settingKey: "notifNewOrder" },
   low_stock: { icon: "inventory_2", color: "#0891b2", settingKey: "notifLowStock" },
   staff_login: { icon: "badge", color: "#7c3aed", settingKey: "notifStaffLogin" },
-  waiter_call: { icon: "room_service", color: "#dc2626", settingKey: "notifNewOrder" },
+  waiter_call: { icon: "room_service", color: "#dc2626" },
   staff_announcement: { icon: "admin_panel_settings", color: "#f59e0b" },
   announcement_sent: { icon: "admin_panel_settings", color: "#0b69e0" },
   table_reserved: { icon: "event_seat", color: "#7c3aed", settingKey: "notifNewOrder" },

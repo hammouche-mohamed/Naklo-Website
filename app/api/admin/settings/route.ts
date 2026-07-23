@@ -33,13 +33,15 @@ export async function PATCH(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { name, phone, address, cuisine, kitchenCode, waiterCode, qrBaseUrl, settings } = body;
+    const { name, phone, address, cuisine, logo, coverPhoto, kitchenCode, waiterCode, qrBaseUrl, settings } = body;
 
     const dataUpdate: any = {
       name,
       phone,
       address,
       cuisine,
+      logo,
+      coverPhoto,
     };
 
     if (qrBaseUrl !== undefined) {
@@ -60,6 +62,7 @@ export async function PATCH(request: NextRequest) {
             vatRate: settings.vatRate,
             serviceCharge: settings.serviceCharge,
             openingHours: settings.openingHours,
+            customFilters: settings.customFilters,
             notifNewOrder: settings.notifNewOrder,
             notifLowStock: settings.notifLowStock,
             notifStaffLogin: settings.notifStaffLogin,
@@ -70,6 +73,7 @@ export async function PATCH(request: NextRequest) {
             vatRate: settings.vatRate,
             serviceCharge: settings.serviceCharge,
             openingHours: settings.openingHours,
+            customFilters: settings.customFilters,
             notifNewOrder: settings.notifNewOrder,
             notifLowStock: settings.notifLowStock,
             notifStaffLogin: settings.notifStaffLogin,

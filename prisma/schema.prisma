@@ -78,6 +78,7 @@ model RestaurantSettings {
   vatRate           Float      @default(19.0)
   serviceCharge     Float      @default(0.0)
   openingHours      String     @default("{}") @db.LongText // JSON string
+  customFilters     String?    @db.LongText // JSON string of custom filters [{id, label, icon}]
   notifNewOrder     Boolean    @default(true)
   notifLowStock     Boolean    @default(true)
   notifStaffLogin   Boolean    @default(false)

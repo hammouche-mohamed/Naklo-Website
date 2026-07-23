@@ -144,24 +144,24 @@ async function main() {
 
   const owner = existingOwner
     ? await prisma.user.update({
-        where: { id: existingOwner.id },
-        data: {
-          email: "restaurant@darzitoun.dz",
-          passwordHash: ownerHash,
-          name: "Chef Karim",
-          role: "RESTAURANT_OWNER",
-          restaurantId: restaurant.id,
-        },
-      })
+      where: { id: existingOwner.id },
+      data: {
+        email: "restaurant@darzitoun.dz",
+        passwordHash: ownerHash,
+        name: "Chef Karim",
+        role: "RESTAURANT_OWNER",
+        restaurantId: restaurant.id,
+      },
+    })
     : await prisma.user.create({
-        data: {
-          email: "restaurant@darzitoun.dz",
-          passwordHash: ownerHash,
-          name: "Chef Karim",
-          role: "RESTAURANT_OWNER",
-          restaurantId: restaurant.id,
-        },
-      });
+      data: {
+        email: "restaurant@darzitoun.dz",
+        passwordHash: ownerHash,
+        name: "Chef Karim",
+        role: "RESTAURANT_OWNER",
+        restaurantId: restaurant.id,
+      },
+    });
 
   console.log("✅ Owner:", owner.email);
 
