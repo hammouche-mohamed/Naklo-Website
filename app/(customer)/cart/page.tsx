@@ -34,6 +34,9 @@ export default function CartPage() {
   const [closingMessage, setClosingMessage] = useState<string | null>(null);
   const [toast, setToast] = useState<{ msg: string; type: "error" | "success" } | null>(null);
   const [lang, setLang] = useState<Lang>("fr");
+  const [showConfirmModal, setShowConfirmModal] = useState(false);
+  const [customerName, setCustomerName] = useState("");
+  const [customerPhone, setCustomerPhone] = useState("");
 
   const tl = (key: Parameters<typeof t>[1]) => t(lang, key);
   const rtl = isRTL(lang);
@@ -54,6 +57,11 @@ export default function CartPage() {
     // Load saved language
     const savedLang = localStorage.getItem("naklo_lang") as Lang | null;
     if (savedLang) setLang(savedLang);
+    // Load customer contact details
+    const savedName = localStorage.getItem("naklo_customer_name");
+    if (savedName) setCustomerName(savedName);
+    const savedPhone = localStorage.getItem("naklo_customer_phone");
+    if (savedPhone) setCustomerPhone(savedPhone);
 
     // Read order type cookie to default the toggle state
     const typeMatch = document.cookie.match(/(^| )naklo_order_type=([^;]+)/);
@@ -121,6 +129,21 @@ export default function CartPage() {
     });
   };
 
+  const openConfirmModal = () => {
+    if (!restaurantId || cart.length === 0) return;
+    if (!isOpen) {
+      showToast("The restaurant is currently closed. Please try again during opening hours.", "error");
+      return;
+    }
+    const tableMatch = document.cookie.match(/(^| )naklo_table_id=([^;]+)/);
+    const tableId = tableMatch ? tableMatch[2] : null;
+    if (orderType === "dine-in" && !tableId) {
+      showToast("Please scan a table QR code or choose Takeaway.", "error");
+      return;
+    }
+    setShowConfirmModal(true);
+  };
+
   const placeOrder = async () => {
     if (!restaurantId || cart.length === 0) return;
 
@@ -137,17 +160,25 @@ export default function CartPage() {
       return;
     }
 
-    if (orderType === "takeaway" && takeawayMode === "delivery" && !deliveryAddress.trim()) {
-      showToast("Please enter your delivery address.", "error");
-      return;
+    if (orderType === "takeaway") {
+      if (!customerPhone.trim()) {
+        showToast(lang === "ar" ? "الرجاء إدخال رقم الهاتف." : lang === "fr" ? "Veuillez entrer votre numéro de téléphone." : "Please enter your phone number.", "error");
+        return;
+      }
+      if (takeawayMode === "delivery" && !deliveryAddress.trim()) {
+        showToast(lang === "ar" ? "الرجاء إدخال عنوان التوصيل." : lang === "fr" ? "Veuillez entrer votre adresse de livraison." : "Please enter your delivery address.", "error");
+        return;
+      }
     }
 
+    setShowConfirmModal(false);
     setIsPlacing(true);
     try {
       let finalSpecialInstructions = specialInstructions;
       if (orderType === "takeaway") {
         const modeLabel = takeawayMode === "delivery" ? `Delivery - Address: ${deliveryAddress}` : "In Person (In Store)";
-        finalSpecialInstructions = `[Takeaway: ${modeLabel}]${specialInstructions ? ` | ${specialInstructions}` : ""}`;
+        const customerInfo = `[Customer: ${customerName.trim() || "N/A"} | Phone: ${customerPhone.trim()}]`;
+        finalSpecialInstructions = `${customerInfo} [Takeaway: ${modeLabel}]${specialInstructions ? ` | ${specialInstructions}` : ""}`;
       }
 
       const res = await fetch("/api/orders", {
@@ -168,6 +199,10 @@ export default function CartPage() {
         localStorage.removeItem("naklo_cart");
         setCart([]);
         setOrderId(data.order.id);
+        if (orderType === "takeaway") {
+          localStorage.setItem("naklo_customer_name", customerName.trim());
+          localStorage.setItem("naklo_customer_phone", customerPhone.trim());
+        }
       } else {
         showToast("Failed to place order. Please try again.", "error");
       }
@@ -309,8 +344,39 @@ export default function CartPage() {
 
             {orderType === "takeaway" && (
               <div className="space-y-md">
+                {/* Customer Contact Details */}
+                <div className="border-t border-outline-variant/50 pt-md grid grid-cols-1 md:grid-cols-2 gap-md">
+                  <div>
+                    <label className="block text-xs font-bold text-on-surface-variant uppercase tracking-widest mb-xs">
+                      {lang === "ar" ? "الاسم الكامل" : lang === "fr" ? "Nom Complet" : "Full Name"}
+                    </label>
+                    <input
+                      type="text"
+                      value={customerName}
+                      onChange={(e) => setCustomerName(e.target.value)}
+                      placeholder={lang === "ar" ? "أدخل اسمك..." : lang === "fr" ? "Entrez votre nom..." : "Enter your name..."}
+                      className="w-full p-sm rounded-xl border border-outline-variant bg-surface-container-lowest focus:outline-none focus:border-primary text-sm text-on-surface"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-on-surface-variant uppercase tracking-widest mb-xs">
+                      {lang === "ar" ? "رقم الهاتف *" : lang === "fr" ? "Numéro de Téléphone *" : "Phone Number *"}
+                    </label>
+                    <input
+                      required
+                      type="tel"
+                      value={customerPhone}
+                      onChange={(e) => setCustomerPhone(e.target.value)}
+                      placeholder={lang === "ar" ? "أدخل رقم هاتفك..." : lang === "fr" ? "Entrez votre numéro..." : "Enter your phone number..."}
+                      className="w-full p-sm rounded-xl border border-outline-variant bg-surface-container-lowest focus:outline-none focus:border-primary text-sm text-on-surface"
+                    />
+                  </div>
+                </div>
+
                 <div className="border-t border-outline-variant/50 pt-md mb-md">
-                  <label className="block text-xs font-bold text-on-surface-variant uppercase tracking-widest mb-sm">Takeaway Option</label>
+                  <label className="block text-xs font-bold text-on-surface-variant uppercase tracking-widest mb-sm">
+                    {lang === "ar" ? "خيار الاستلام" : lang === "fr" ? "Option de Retrait" : "Takeaway Option"}
+                  </label>
                   <div className="flex gap-sm">
                     <button
                       type="button"
@@ -322,7 +388,7 @@ export default function CartPage() {
                         color: takeawayMode === "in-store" ? "var(--color-primary)" : "var(--color-on-surface)"
                       }}
                     >
-                      In Person (Store)
+                      {lang === "ar" ? "في المطعم" : lang === "fr" ? "Sur Place (Boutique)" : "In Person (Store)"}
                     </button>
                     <button
                       type="button"
@@ -334,20 +400,22 @@ export default function CartPage() {
                         color: takeawayMode === "delivery" ? "var(--color-primary)" : "var(--color-on-surface)"
                       }}
                     >
-                      Delivery
+                      {lang === "ar" ? "توصيل" : lang === "fr" ? "Livraison" : "Delivery"}
                     </button>
                   </div>
                 </div>
 
                 {takeawayMode === "delivery" && (
                   <div>
-                    <label className="block text-xs font-bold text-on-surface-variant uppercase tracking-widest mb-xs">Delivery Address</label>
+                    <label className="block text-xs font-bold text-on-surface-variant uppercase tracking-widest mb-xs">
+                      {lang === "ar" ? "عنوان التوصيل" : lang === "fr" ? "Adresse de Livraison" : "Delivery Address"}
+                    </label>
                     <input
                       required
                       type="text"
                       value={deliveryAddress}
                       onChange={(e) => setDeliveryAddress(e.target.value)}
-                      placeholder="Enter your street address, apartment, city..."
+                      placeholder={lang === "ar" ? "أدخل عنوان الشارع والمدينة..." : lang === "fr" ? "Entrez votre adresse..." : "Enter your street address, apartment, city..."}
                       className="w-full p-sm rounded-xl border border-outline-variant bg-surface-container-lowest focus:outline-none focus:border-primary text-sm text-on-surface"
                     />
                   </div>
@@ -427,7 +495,7 @@ export default function CartPage() {
         <div className="fixed bottom-0 left-0 w-full p-lg bg-background/95 backdrop-blur-md border-t border-outline-variant shadow-[0_-10px_40px_rgba(0,0,0,0.05)]">
           <div className="max-w-[600px] mx-auto">
             <button
-              onClick={placeOrder}
+              onClick={openConfirmModal}
               disabled={isPlacing || !isOpen}
               className="w-full py-md rounded-2xl font-bold text-white flex items-center justify-center gap-sm transition-all active:scale-95 shadow-md disabled:opacity-60"
               style={{ background: "linear-gradient(135deg, var(--color-primary), var(--color-primary-container))", fontSize: "16px" }}
@@ -437,12 +505,113 @@ export default function CartPage() {
               ) : !isOpen ? (
                 <><span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>lock</span> Closed</>
               ) : (
-                <><span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>send</span> Place Order — {total.toLocaleString()} DZD</>
+                <><span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>receipt_long</span> Review & Confirm — {total.toLocaleString()} DZD</>
               )}
             </button>
             {!isOpen && closingMessage && (
               <p className="mt-3 text-center text-sm font-bold text-error">{closingMessage}</p>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* ── CONFIRM ORDER MODAL ── */}
+      {showConfirmModal && (
+        <div
+          style={{ position: "fixed", inset: 0, zIndex: 9999, display: "flex", alignItems: "flex-end", justifyContent: "center", backgroundColor: "rgba(0,0,0,0.5)", backdropFilter: "blur(6px)" }}
+          onClick={() => setShowConfirmModal(false)}
+        >
+          <div
+            style={{ background: "var(--color-background)", borderRadius: "28px 28px 0 0", padding: "28px 24px 40px", width: "100%", maxWidth: 600, boxShadow: "0 -20px 60px rgba(0,0,0,0.2)" }}
+            onClick={e => e.stopPropagation()}
+          >
+            {/* Handle bar */}
+            <div style={{ width: 40, height: 4, borderRadius: 99, background: "var(--color-outline-variant)", margin: "0 auto 24px" }} />
+
+            <h2 style={{ fontWeight: 800, fontSize: 22, marginBottom: 20, color: "var(--color-on-background)" }}>Confirm Your Order</h2>
+
+            {/* Items summary */}
+            <div style={{ display: "flex", flexDirection: "column", gap: 10, marginBottom: 20 }}>
+              {cart.map(item => (
+                <div key={item.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", fontSize: 14 }}>
+                  <span style={{ color: "var(--color-on-surface)" }}>
+                    <span style={{ fontWeight: 700, color: "var(--color-primary)", marginRight: 6 }}>{item.qty}×</span>
+                    {item.name}
+                  </span>
+                  <span style={{ fontWeight: 700, fontFamily: "monospace", color: "var(--color-on-surface-variant)" }}>
+                    {(item.price * item.qty).toLocaleString()} DZD
+                  </span>
+                </div>
+              ))}
+            </div>
+
+            {/* Divider + Total */}
+            <div style={{ borderTop: "1.5px solid var(--color-outline-variant)", paddingTop: 16, marginBottom: 24 }}>
+              {tip > 0 && (
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: "var(--color-on-surface-variant)", marginBottom: 8 }}>
+                  <span>Tip ({tipPercent}%)</span>
+                  <span style={{ fontFamily: "monospace" }}>{tip.toLocaleString()} DZD</span>
+                </div>
+              )}
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <span style={{ fontWeight: 800, fontSize: 18, color: "var(--color-on-background)" }}>Total</span>
+                <span style={{ fontWeight: 900, fontSize: 24, color: "var(--color-primary)", fontFamily: "monospace" }}>
+                  {total.toLocaleString()} DZD
+                </span>
+              </div>
+            </div>
+
+            {/* Phone field — only for takeaway */}
+            {orderType === "takeaway" && (
+              <div style={{ marginBottom: 20 }}>
+                <label style={{ display: "block", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--color-on-surface-variant)", marginBottom: 6 }}>
+                  Phone Number *
+                </label>
+                <input
+                  type="tel"
+                  value={customerPhone}
+                  onChange={e => setCustomerPhone(e.target.value)}
+                  placeholder="Enter your phone number…"
+                  style={{ width: "100%", padding: "12px 14px", borderRadius: 14, border: "1.5px solid var(--color-outline-variant)", background: "var(--color-surface-container-lowest)", fontSize: 15, color: "var(--color-on-surface)", boxSizing: "border-box", outline: "none" }}
+                  autoFocus
+                />
+                {customerName.trim() === "" && (
+                  <div style={{ marginTop: 10 }}>
+                    <label style={{ display: "block", fontSize: 11, fontWeight: 700, textTransform: "uppercase", letterSpacing: "0.08em", color: "var(--color-on-surface-variant)", marginBottom: 6 }}>
+                      Name (optional)
+                    </label>
+                    <input
+                      type="text"
+                      value={customerName}
+                      onChange={e => setCustomerName(e.target.value)}
+                      placeholder="Your name…"
+                      style={{ width: "100%", padding: "12px 14px", borderRadius: 14, border: "1.5px solid var(--color-outline-variant)", background: "var(--color-surface-container-lowest)", fontSize: 15, color: "var(--color-on-surface)", boxSizing: "border-box", outline: "none" }}
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Action buttons */}
+            <div style={{ display: "flex", gap: 12 }}>
+              <button
+                onClick={() => setShowConfirmModal(false)}
+                style={{ flex: 1, padding: "14px 0", borderRadius: 16, border: "1.5px solid var(--color-outline-variant)", fontWeight: 700, fontSize: 15, background: "transparent", color: "var(--color-on-surface)", cursor: "pointer" }}
+              >
+                Cancel
+              </button>
+              <button
+                onClick={placeOrder}
+                disabled={isPlacing}
+                style={{ flex: 2, padding: "14px 0", borderRadius: 16, border: "none", fontWeight: 800, fontSize: 15, background: "linear-gradient(135deg, var(--color-primary), var(--color-primary-container))", color: "white", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, boxShadow: "0 6px 20px rgba(0,0,0,0.2)" }}
+              >
+                {isPlacing ? (
+                  <><span className="material-symbols-outlined animate-spin" style={{ fontSize: 18 }}>progress_activity</span> Placing…</>
+                ) : (
+                  <><span className="material-symbols-outlined" style={{ fontSize: 18, fontVariationSettings: "'FILL' 1" }}>send</span> Confirm Order</>
+                )}
+              </button>
+            </div>
           </div>
         </div>
       )}

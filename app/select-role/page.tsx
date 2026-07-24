@@ -46,6 +46,8 @@ export default function SelectRolePage() {
   const [staffCode, setStaffCode] = useState("");
   const [staffError, setStaffError] = useState("");
   const [toast, setToast] = useState<{ msg: string; type: "error" | "info" } | null>(null);
+  const [showClientModal, setShowClientModal] = useState(false);
+  const [testTableId, setTestTableId] = useState<string | null>("cmr95v6tc001h5ythi5sgzgkk");
 
   const showToast = (msg: string, type: "error" | "info" = "error") => {
     setToast({ msg, type });
@@ -59,6 +61,20 @@ export default function SelectRolePage() {
       setShowAdminModal(true);
       setAdminPassword("");
       setAdminError("");
+      return;
+    }
+
+    if (roleId === "CLIENT") {
+      setShowClientModal(true);
+      try {
+        const res = await fetch("/api/auth/test-table");
+        if (res.ok) {
+          const data = await res.json();
+          setTestTableId(data.tableId);
+        }
+      } catch (err) {
+        console.error(err);
+      }
       return;
     }
 
@@ -357,6 +373,67 @@ export default function SelectRolePage() {
                 )}
               </button>
             </form>
+          </div>
+        </div>
+      )}
+
+      {showClientModal && (
+        <div className="fixed inset-0 w-full h-full z-50 flex items-center justify-center p-md" style={{ backgroundColor: "rgba(0,0,0,0.5)", backdropFilter: "blur(4px)" }}>
+          <div className="w-[480px] max-w-full rounded-3xl p-xl shadow-2xl animate-fade-up bg-background border border-outline-variant">
+            <div className="flex justify-between items-center mb-lg">
+              <h2 className="text-headline-md font-bold text-on-surface">Client Test Mode</h2>
+              <button onClick={() => setShowClientModal(false)} className="w-8 h-8 rounded-full flex items-center justify-center hover:bg-surface-container text-on-surface-variant">
+                <span className="material-symbols-outlined" style={{ fontSize: "20px" }}>close</span>
+              </button>
+            </div>
+
+            <div className="space-y-md">
+              <p className="text-sm text-on-surface-variant">
+                Choose which client flow you want to simulate and test:
+              </p>
+
+              <div className="flex flex-col gap-sm pt-xs">
+                {/* Takeaway Link Button */}
+                <Link
+                  href="/scan/takeaway?r=dar-zitoun"
+                  className="w-full p-md rounded-2xl border border-outline-variant bg-surface-container-low hover:border-primary/50 hover:bg-primary/5 transition-all text-left flex items-start gap-md group"
+                >
+                  <div className="w-10 h-10 rounded-xl bg-orange-500/10 text-orange-600 flex items-center justify-center shrink-0">
+                    <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>shopping_bag</span>
+                  </div>
+                  <div>
+                    <h4 className="font-bold text-on-surface text-base group-hover:text-primary transition-colors">Social Media Link (Takeaway)</h4>
+                    <p className="text-xs text-on-surface-variant mt-xs">Simulates opening the link from social media. Clients must enter Name and Phone number at checkout.</p>
+                  </div>
+                </Link>
+
+                {/* Table Dine-In Link Button */}
+                {testTableId ? (
+                  <Link
+                    href={`/scan/${testTableId}`}
+                    className="w-full p-md rounded-2xl border border-outline-variant bg-surface-container-low hover:border-primary/50 hover:bg-primary/5 transition-all text-left flex items-start gap-md group"
+                  >
+                    <div className="w-10 h-10 rounded-xl bg-green-500/10 text-green-600 flex items-center justify-center shrink-0">
+                      <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>table_restaurant</span>
+                    </div>
+                    <div>
+                      <h4 className="font-bold text-on-surface text-base group-hover:text-primary transition-colors">Table QR Scan (Dine-In)</h4>
+                      <p className="text-xs text-on-surface-variant mt-xs">Simulates scanning Table 1 inside the store. Clients are tracked by Table ID and do not enter personal details.</p>
+                    </div>
+                  </Link>
+                ) : (
+                  <div className="w-full p-md rounded-2xl border border-outline-variant bg-surface-container/50 opacity-60 text-left flex items-start gap-md cursor-not-allowed">
+                    <div className="w-10 h-10 rounded-xl bg-slate-500/10 text-slate-500 flex items-center justify-center shrink-0">
+                      <span className="material-symbols-outlined animate-spin" style={{ fontSize: "18px" }}>progress_activity</span>
+                    </div>
+                    <div>
+                      <h4 className="font-bold text-on-surface text-base">Loading Table Info...</h4>
+                      <p className="text-xs text-on-surface-variant mt-xs">Locating a test table from the database.</p>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
         </div>
       )}

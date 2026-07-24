@@ -89,20 +89,26 @@ export default function PricingSection() {
   const [billingCycle, setBillingCycle] = useState<"monthly" | "semi" | "yearly">("monthly");
 
   useEffect(() => {
+    const controller = new AbortController();
     async function loadPlans() {
       try {
-        const res = await fetch("/api/plans");
+        const res = await fetch("/api/plans", { signal: controller.signal });
         if (res.ok) {
           const data = await res.json();
           if (data.plans && data.plans.length > 0) {
             setPlans(data.plans);
           }
         }
-      } catch (err) {
-        console.error("Error loading plans:", err);
+      } catch (err: any) {
+        // Silently ignore aborted fetches (component unmounted) and network errors
+        // (e.g. database not running). The fallback plans will be used instead.
+        if (err?.name !== "AbortError") {
+          console.warn("Plans API unavailable, using defaults.");
+        }
       }
     }
     loadPlans();
+    return () => controller.abort();
   }, []);
 
   return (

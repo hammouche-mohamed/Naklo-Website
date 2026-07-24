@@ -66,6 +66,7 @@ export default function TableManagerPage() {
   const [maxTables, setMaxTables] = useState<number | null>(null);
   const [filter, setFilter] = useState<"all" | TableStatus>("all");
   const [qrBaseUrl, setQrBaseUrl] = useState<string | null>(null);
+  const [restaurantSlug, setRestaurantSlug] = useState<string | null>(null);
 
   // Modal State
   const [modalOpen, setModalOpen] = useState(false);
@@ -90,6 +91,7 @@ export default function TableManagerPage() {
         setTables(data.tables || []);
         setMaxTables(data.maxTables || null);
         setQrBaseUrl(data.qrBaseUrl || null);
+        setRestaurantSlug(data.restaurantSlug || null);
       }
     } catch {}
     setIsLoading(false);
@@ -276,7 +278,9 @@ export default function TableManagerPage() {
             <div className="flex flex-col items-center justify-center p-lg border-2 border-dashed border-primary rounded-2xl bg-primary/5">
               <img
                 src={`https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(
-                  qrBaseUrl ? `${qrBaseUrl}/takeaway` : `${typeof window !== "undefined" ? window.location.origin : "https://naklo.com"}/scan/takeaway`
+                  qrBaseUrl 
+                    ? `${qrBaseUrl}/takeaway` 
+                    : `${typeof window !== "undefined" ? window.location.origin : "https://naklo.com"}/scan/takeaway${restaurantSlug ? `?r=${restaurantSlug}` : ""}`
                 )}`}
                 alt="Takeaway QR Code"
                 className="w-32 h-32 mb-md"
@@ -284,7 +288,7 @@ export default function TableManagerPage() {
               <span className="font-bold text-lg text-primary">Takeaway / Delivery</span>
               <span className="text-xs text-on-surface-variant mt-xs">Online & Wall Orders</span>
               <span className="text-[10px] text-on-surface-variant/70 mt-1 font-mono">
-                {qrBaseUrl ? `.../${qrBaseUrl.split("/").pop()}/takeaway` : ".../scan/takeaway"}
+                {qrBaseUrl ? `.../${qrBaseUrl.split("/").pop()}/takeaway` : `.../scan/takeaway${restaurantSlug ? `?r=${restaurantSlug}` : ""}`}
               </span>
             </div>
 

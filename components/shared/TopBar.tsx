@@ -184,10 +184,18 @@ export default function TopBar({
     window.addEventListener("touchstart", unlockOnInteraction, { once: true });
 
     fetchSettings();
-    fetchNotifs();
-    const interval = setInterval(fetchNotifs, 3000);
+    if (canSeeNotifs) {
+      fetchNotifs();
+      const interval = setInterval(fetchNotifs, 3000);
+      return () => {
+        clearInterval(interval);
+        window.removeEventListener("pointerdown", unlockOnInteraction);
+        window.removeEventListener("mousedown", unlockOnInteraction);
+        window.removeEventListener("keydown", unlockOnInteraction);
+        window.removeEventListener("touchstart", unlockOnInteraction);
+      };
+    }
     return () => {
-      clearInterval(interval);
       window.removeEventListener("pointerdown", unlockOnInteraction);
       window.removeEventListener("mousedown", unlockOnInteraction);
       window.removeEventListener("keydown", unlockOnInteraction);
@@ -196,6 +204,7 @@ export default function TopBar({
   }, []);
 
   const displayOwnerRole = ownerRole || t(lang, "ownerRole");
+  const canSeeNotifs = !ownerRole || ["RESTAURANT_OWNER", "ADMIN", "SUPER_ADMIN"].includes(ownerRole);
 
   return (
     <header
@@ -210,7 +219,8 @@ export default function TopBar({
       <div className="flex items-center gap-lg">
         <div className="flex items-center gap-xs">
 
-          {/* ── Notifications ── */}
+          {/* ── Notifications (owner/admin only) ── */}
+          {canSeeNotifs && (
           <div className="relative" ref={notifsRef}>
             <button
               onClick={() => { setShowNotifs((p) => !p); setShowLang(false); fetchNotifs(); }}
@@ -306,6 +316,7 @@ export default function TopBar({
               </div>
             )}
           </div>
+          )}
 
           {/* ── Language Switcher ── */}
           <div className="relative" ref={langRef}>

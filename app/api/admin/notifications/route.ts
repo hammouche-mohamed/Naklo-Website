@@ -10,16 +10,29 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const effectiveRole = session.selectedRole || session.role;
+    let effectiveRole = session.selectedRole || session.role;
+    const requestedRole = request.nextUrl.searchParams.get("role");
+    if (requestedRole && ["WAITER", "KITCHEN"].includes(requestedRole)) {
+      effectiveRole = requestedRole;
+    }
+
     const where: any = { restaurantId: session.restaurantId };
 
-    if (effectiveRole === "WAITER" || effectiveRole === "KITCHEN") {
-      where.OR = [
-        { recipientRole: null },
-        { recipientRole: effectiveRole },
-        { recipientRole: "BOTH" },
-      ];
+    const isOwnerOrAdmin = ["RESTAURANT_OWNER", "ADMIN", "SUPER_ADMIN"].includes(effectiveRole || "");
+
+    if (!isOwnerOrAdmin) {
       where.type = { not: "staff_login" };
+      if (effectiveRole === "WAITER" || effectiveRole === "KITCHEN") {
+        where.OR = [
+          { recipientRole: null },
+          { recipientRole: effectiveRole },
+          { recipientRole: "BOTH" },
+        ];
+      } else {
+        where.OR = [
+          { recipientRole: null },
+        ];
+      }
     }
 
     const notifications = await prisma.notification.findMany({

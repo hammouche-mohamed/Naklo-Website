@@ -38,6 +38,7 @@ export async function GET(request: NextRequest) {
       tables,
       maxTables: plan?.maxTables ?? 10,
       qrBaseUrl: restaurant?.qrBaseUrl ?? null,
+      restaurantSlug: restaurant?.slug ?? null,
     });
   } catch (error) {
     console.error("[GET_TABLES]", error);

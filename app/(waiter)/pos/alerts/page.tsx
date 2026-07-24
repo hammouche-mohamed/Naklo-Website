@@ -30,7 +30,7 @@ export default function WaiterAlertsPage() {
 
   const fetchNotifications = async () => {
     try {
-      const res = await fetch("/api/admin/notifications", { credentials: "same-origin" });
+      const res = await fetch("/api/admin/notifications?role=WAITER", { credentials: "same-origin" });
       if (res.ok) {
         const data = await res.json();
         const notifications = data.notifications || [];

@@ -472,6 +472,12 @@ export default function MenuPage() {
         if (!res.ok) throw new Error("Failed to fetch menu");
         const data = await res.json();
         setRestaurant(data.restaurant);
+        if (data.restaurant?.id) {
+          localStorage.setItem("naklo_restaurant_id", data.restaurant.id);
+        }
+        if (slug) {
+          localStorage.setItem("naklo_restaurant_slug", slug);
+        }
         setCategories(data.categories);
         if (data.table) {
           if (data.table.number) setTableNumber(data.table.number);
@@ -681,11 +687,13 @@ export default function MenuPage() {
             ))}
           </div>
 
-          {/* Call Waiter Button */}
-          <button className="lum-waiter-btn" onClick={() => setIsWaiterModalOpen(true)}>
-            <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>notifications_active</span>
-            <span>{tl("callWaiter")}</span>
-          </button>
+          {/* Call Waiter Button — only for dine-in (table scanned) */}
+          {tableId && (
+            <button className="lum-waiter-btn" onClick={() => setIsWaiterModalOpen(true)}>
+              <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>notifications_active</span>
+              <span>{tl("callWaiter")}</span>
+            </button>
+          )}
 
           {/* Table Badge */}
           <div className="lum-table-badge">
@@ -979,18 +987,76 @@ export default function MenuPage() {
 
       {/* ── WAITER MODAL ── */}
       {isWaiterModalOpen && (
-        <div className="lum-scrim flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl p-6 max-w-sm w-full text-center shadow-2xl">
-            <div className="w-16 h-16 rounded-full bg-[#F4ECE6] text-[#7A3E1D] mx-auto mb-4 flex items-center justify-center">
-              <span className="material-symbols-outlined" style={{ fontSize: "32px" }}>notifications_active</span>
+        <div
+          style={{
+            position: "fixed", inset: 0, zIndex: 9999,
+            display: "flex", alignItems: "center", justifyContent: "center",
+            padding: "24px",
+            backgroundColor: "rgba(0,0,0,0.45)",
+            backdropFilter: "blur(6px)",
+          }}
+          onClick={() => setIsWaiterModalOpen(false)}
+        >
+          <div
+            style={{
+              background: "#fff",
+              borderRadius: "24px",
+              padding: "32px 28px 24px",
+              width: "100%",
+              maxWidth: "360px",
+              minWidth: "280px",
+              textAlign: "center",
+              boxShadow: "0 24px 80px rgba(0,0,0,0.2)",
+              animation: "fadeInUp 0.2s ease",
+            }}
+            onClick={e => e.stopPropagation()}
+          >
+            {/* Icon */}
+            <div style={{
+              width: 72, height: 72, borderRadius: "50%",
+              background: "#F4ECE6", color: "#7A3E1D",
+              display: "flex", alignItems: "center", justifyContent: "center",
+              margin: "0 auto 20px",
+            }}>
+              <span className="material-symbols-outlined" style={{ fontSize: 36, fontVariationSettings: "'FILL' 1" }}>
+                notifications_active
+              </span>
             </div>
-            <h3 className="font-serif text-xl font-bold mb-2">{menuLang === "AR" ? "استدعاء النادل" : "Call a Waiter"}</h3>
-            <p className="text-sm text-gray-600 mb-6">{menuLang === "AR" ? "هل ترغب في استدعاء نادل إلى طاولتك؟" : "A waiter will come to your table shortly."}</p>
-            <div className="flex gap-3">
-              <button className="flex-1 py-2.5 rounded-xl border border-gray-200 font-bold text-gray-700 text-sm" onClick={() => setIsWaiterModalOpen(false)}>
+
+            {/* Title */}
+            <h3 style={{ fontFamily: "serif", fontSize: 22, fontWeight: 700, color: "#1F1A17", marginBottom: 8 }}>
+              {menuLang === "AR" ? "استدعاء النادل" : "Call a Waiter"}
+            </h3>
+
+            {/* Description */}
+            <p style={{ fontSize: 14, color: "#6B7280", marginBottom: 28, lineHeight: 1.6 }}>
+              {menuLang === "AR"
+                ? "هل ترغب في استدعاء نادل إلى طاولتك؟"
+                : "A waiter will come to your table shortly."}
+            </p>
+
+            {/* Buttons */}
+            <div style={{ display: "flex", gap: 12 }}>
+              <button
+                style={{
+                  flex: 1, padding: "12px 0", borderRadius: 14,
+                  border: "1.5px solid #E5E7EB", fontWeight: 700,
+                  color: "#374151", fontSize: 14, background: "#fff",
+                  cursor: "pointer",
+                }}
+                onClick={() => setIsWaiterModalOpen(false)}
+              >
                 {menuLang === "AR" ? "إلغاء" : "Cancel"}
               </button>
-              <button className="flex-1 py-2.5 rounded-xl bg-[#7A3E1D] text-white font-bold text-sm shadow-md" onClick={handleCallWaiter}>
+              <button
+                style={{
+                  flex: 1, padding: "12px 0", borderRadius: 14,
+                  background: "#7A3E1D", color: "#fff", fontWeight: 700,
+                  fontSize: 14, border: "none", cursor: "pointer",
+                  boxShadow: "0 4px 14px rgba(122,62,29,0.35)",
+                }}
+                onClick={handleCallWaiter}
+              >
                 {menuLang === "AR" ? "تأكيد" : "Confirm"}
               </button>
             </div>

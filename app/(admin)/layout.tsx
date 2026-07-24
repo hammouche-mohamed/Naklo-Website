@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import SideNav from "@/components/shared/SideNav";
 import TopBar from "@/components/shared/TopBar";
 import { useLanguage } from "@/lib/LanguageContext";
@@ -10,6 +11,24 @@ export default function AdminLayout({
   children: React.ReactNode;
 }) {
   const { rtl } = useLanguage();
+  const [ownerRole, setOwnerRole] = useState<string | undefined>(undefined);
+
+  useEffect(() => {
+    async function loadSession() {
+      try {
+        const res = await fetch("/api/auth/session");
+        if (res.ok) {
+          const data = await res.json();
+          if (data.success && data.session) {
+            setOwnerRole(data.session.selectedRole || data.session.role);
+          }
+        }
+      } catch (err) {
+        console.error("Failed to load session:", err);
+      }
+    }
+    loadSession();
+  }, []);
 
   return (
     <div className="bg-background text-on-surface font-body-md overflow-hidden h-screen flex">
@@ -23,7 +42,7 @@ export default function AdminLayout({
         }}
       >
         {/* TopBar is sticky 72px tall */}
-        <TopBar />
+        <TopBar ownerRole={ownerRole} />
         <div className="flex-1 overflow-y-auto custom-scrollbar" style={{ padding: "40px 48px" }}>
           {children}
         </div>

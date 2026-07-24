@@ -17,7 +17,7 @@ export default function WaiterLayout({
   useEffect(() => {
     const fetchNotifs = async () => {
       try {
-        const res = await fetch("/api/admin/notifications", { credentials: "same-origin", cache: "no-store" });
+        const res = await fetch("/api/admin/notifications?role=WAITER", { credentials: "same-origin", cache: "no-store" });
         if (!res.ok) return;
         const data = await res.json();
         const notifications = data.notifications || [];
@@ -36,16 +36,53 @@ export default function WaiterLayout({
   }, []);
 
   return (
-    <div className="min-h-screen bg-background font-body-md text-on-background pb-[80px]">
-      {/* Top Bar */}
+    <div className="min-h-screen bg-background font-body-md text-on-background">
+      {/* Top Bar / Header */}
       <header className="fixed top-0 left-0 w-full z-40 flex items-center justify-between px-lg h-16 bg-surface-container-lowest border-b border-outline-variant shadow-sm">
         <div className="flex items-center gap-sm">
           <div className="w-8 h-8 rounded-lg flex items-center justify-center text-white"
                style={{ background: "linear-gradient(135deg, var(--color-tertiary), #4b63a6)" }}>
             <span className="material-symbols-outlined" style={{ fontSize: "16px", fontVariationSettings: "'FILL' 1" }}>point_of_sale</span>
           </div>
-          <span className="font-display-md font-bold text-lg">Naklo POS</span>
+          <span className="font-display-md font-bold text-lg hidden sm:inline">Naklo</span>
         </div>
+
+        {/* Header Navigation Tabs */}
+        <nav className="flex items-center gap-xs">
+          {[
+            { href: "/pos", icon: "grid_view", label: "Tables", exact: true },
+            { href: "/pos/orders", icon: "receipt_long", label: "Orders", exact: false },
+            { href: "/pos/alerts", icon: "notifications", label: "Alerts", exact: false },
+          ].map(({ href, icon, label, exact }) => {
+            const isActive = exact ? pathname === href : pathname.startsWith(href);
+            return (
+              <Link
+                key={href}
+                href={href}
+                className={`flex items-center gap-xs px-sm sm:px-md py-xs rounded-xl font-bold text-xs transition-all relative ${
+                  isActive
+                    ? "bg-primary/10 text-primary"
+                    : "text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high"
+                }`}
+              >
+                {label === "Alerts" && unreadCount > 0 && (
+                  <div className="absolute -top-1 -right-1 w-4.5 h-4.5 bg-red-500 text-white rounded-full flex items-center justify-center text-[9px] font-bold border border-surface-container-lowest">
+                    {unreadCount}
+                  </div>
+                )}
+                <span
+                  className="material-symbols-outlined"
+                  style={{ fontSize: "18px", fontVariationSettings: isActive ? "'FILL' 1" : "'FILL' 0" }}
+                >
+                  {icon}
+                </span>
+                <span className="hidden xs:inline">{label}</span>
+              </Link>
+            );
+          })}
+        </nav>
+
+        {/* Right Controls */}
         <div className="flex items-center gap-sm">
           <div className="flex items-center gap-xs rounded-full bg-surface-container py-[4px] px-2 border border-outline-variant">
             {(["FR", "EN", "AR"] as const).map((option) => (
@@ -70,43 +107,6 @@ export default function WaiterLayout({
       <main className="pt-16 min-h-screen">
         {children}
       </main>
-
-      {/* Waiter Bottom Nav */}
-      <nav className="fixed bottom-0 left-0 w-full h-[80px] bg-surface-container-lowest border-t border-outline-variant shadow-[0_-4px_20px_rgba(0,0,0,0.05)] z-50 px-md pb-md flex justify-around items-center">
-        {[
-          { href: "/pos", icon: "grid_view", label: "Tables", exact: true },
-          { href: "/pos/orders", icon: "receipt_long", label: "Orders", exact: false },
-          { href: "/pos/alerts", icon: "notifications", label: "Alerts", exact: false },
-        ].map(({ href, icon, label, exact }) => {
-          const isActive = exact ? pathname === href : pathname.startsWith(href);
-          return (
-            <Link
-              key={href}
-              href={href}
-              className={`flex flex-col items-center gap-1 w-20 pt-sm transition-colors relative ${
-                isActive ? "text-tertiary" : "text-on-surface-variant hover:text-on-surface"
-              }`}
-            >
-              {label === "Alerts" && unreadCount > 0 && (
-                <div className="absolute top-1 right-3 w-5 h-5 bg-red-500 text-white rounded-full flex items-center justify-center text-[10px] font-bold border-2 border-surface-container-lowest z-10 animate-pulse">
-                  {unreadCount}
-                </div>
-              )}
-              <div className={`w-16 h-8 rounded-full flex items-center justify-center ${
-                isActive ? "bg-tertiary/10" : ""
-              }`}>
-                <span
-                  className="material-symbols-outlined"
-                  style={{ fontVariationSettings: isActive ? "'FILL' 1" : "'FILL' 0" }}
-                >
-                  {icon}
-                </span>
-              </div>
-              <span className="text-[11px] font-bold">{label}</span>
-            </Link>
-          );
-        })}
-      </nav>
     </div>
   );
 }

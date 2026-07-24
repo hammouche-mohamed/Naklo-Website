@@ -11,6 +11,7 @@ const PUBLIC_PATHS = [
   "/api/auth/logout",
   "/api/auth/forgot-password",
   "/api/auth/select-role",
+  "/api/auth/test-table",
   "/api/plans",
 ];
 

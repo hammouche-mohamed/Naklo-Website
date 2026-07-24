@@ -16,11 +16,17 @@ export async function GET(
     const url = request.nextUrl.clone();
     url.pathname = "/pos";
     url.searchParams.set("tableId", tableId);
+    if (url.hostname === "0.0.0.0") {
+      url.hostname = "localhost";
+    }
     return NextResponse.redirect(url);
   }
 
   const url = request.nextUrl.clone();
   url.pathname = "/menu";
+  if (url.hostname === "0.0.0.0") {
+    url.hostname = "localhost";
+  }
 
   const response = NextResponse.redirect(url);
 
@@ -35,7 +41,12 @@ export async function GET(
   if (tableId === "takeaway") {
     response.cookies.set({ name: "naklo_order_type", value: "takeaway", ...cookieOpts });
     response.cookies.delete("naklo_table_id");
-    response.cookies.delete("naklo_restaurant_slug");
+    const rSlug = request.nextUrl.searchParams.get("r");
+    if (rSlug) {
+      response.cookies.set({ name: "naklo_restaurant_slug", value: rSlug, ...cookieOpts });
+    } else {
+      response.cookies.delete("naklo_restaurant_slug");
+    }
   } else {
     // Look up the table to find the restaurant slug
     try {

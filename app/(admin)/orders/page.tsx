@@ -126,6 +126,123 @@ export default function LiveOrdersPage() {
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
+  // New Order Modal states
+  const [isNewOrderModalOpen, setIsNewOrderModalOpen] = useState(false);
+  const [tablesList, setTablesList] = useState<any[]>([]);
+  const [menuCategories, setMenuCategories] = useState<any[]>([]);
+  const [activeCategory, setActiveCategory] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedOrderType, setSelectedOrderType] = useState<"dine-in" | "takeaway">("takeaway");
+  const [selectedTableId, setSelectedTableId] = useState("");
+  const [clientName, setClientName] = useState("");
+  const [clientPhone, setClientPhone] = useState("");
+  const [specialInst, setSpecialInst] = useState("");
+  const [draftCart, setDraftCart] = useState<any[]>([]);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [restaurantId, setRestaurantId] = useState<string | null>(null);
+
+  const fetchNewOrderData = async () => {
+    try {
+      const resT = await fetch("/api/admin/tables");
+      if (resT.ok) {
+        const dataT = await resT.json();
+        setTablesList(dataT.tables || []);
+        if (dataT.tables && dataT.tables.length > 0) {
+          setSelectedTableId(dataT.tables[0].id);
+        }
+      }
+      const resM = await fetch("/api/admin/menu");
+      if (resM.ok) {
+        const dataM = await resM.json();
+        setMenuCategories(dataM.categories || []);
+        if (dataM.categories && dataM.categories.length > 0) {
+          setActiveCategory(dataM.categories[0].id);
+        }
+      }
+      const resS = await fetch("/api/admin/settings");
+      if (resS.ok) {
+        const dataS = await resS.json();
+        if (dataS.restaurant?.id) setRestaurantId(dataS.restaurant.id);
+      }
+    } catch (err) {
+      console.error("Failed to load tables or menu for order placement", err);
+    }
+  };
+
+  const addToDraftCart = (item: any) => {
+    setDraftCart((prev) => {
+      const existing = prev.find((i) => i.menuItemId === item.id);
+      if (existing) {
+        return prev.map((i) => (i.menuItemId === item.id ? { ...i, qty: i.qty + 1 } : i));
+      }
+      return [...prev, { menuItemId: item.id, name: item.name, price: item.price, qty: 1 }];
+    });
+  };
+
+  const removeFromDraftCart = (menuItemId: string) => {
+    setDraftCart((prev) =>
+      prev
+        .map((i) => (i.menuItemId === menuItemId ? { ...i, qty: i.qty - 1 } : i))
+        .filter((i) => i.qty > 0)
+    );
+  };
+
+  const handlePlaceNewOrder = async () => {
+    if (draftCart.length === 0) return;
+    if (selectedOrderType === "dine-in" && !selectedTableId) return;
+
+    let targetRestId = restaurantId;
+    if (!targetRestId && tablesList.length > 0) {
+      targetRestId = tablesList[0].restaurantId;
+    }
+
+    if (!targetRestId) {
+      alert("Restaurant ID not loaded yet. Please try again.");
+      return;
+    }
+
+    setIsSubmitting(true);
+
+    try {
+      let finalSpecialInstructions = specialInst;
+      if (selectedOrderType === "takeaway") {
+        const customerInfo = `[Customer: ${clientName.trim() || "N/A"} | Phone: ${clientPhone.trim() || "N/A"}]`;
+        finalSpecialInstructions = `${customerInfo} [Takeaway: In Person (In Store)]${specialInst ? ` | ${specialInst}` : ""}`;
+      }
+
+      const res = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          restaurantId: targetRestId,
+          tableId: selectedOrderType === "dine-in" ? selectedTableId : null,
+          orderType: selectedOrderType,
+          specialInstructions: finalSpecialInstructions,
+          items: draftCart.map((c) => ({ id: c.menuItemId, name: c.name, price: c.price, qty: c.qty })),
+        }),
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        setIsNewOrderModalOpen(false);
+        setDraftCart([]);
+        setClientName("");
+        setClientPhone("");
+        setSpecialInst("");
+        fetchOrders();
+        window.open(`/receipt/${data.order.id}`, "_blank");
+      } else {
+        const data = await res.json();
+        alert(data.error || "Failed to place order.");
+      }
+    } catch (err) {
+      console.error(err);
+      alert("Network error.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   const fetchOrders = useCallback(async () => {
     try {
       const res = await fetch("/api/kitchen/orders");
@@ -194,10 +311,23 @@ export default function LiveOrdersPage() {
             {lang === "ar" ? "تتبع ومراقبة طلبات المطعم النشطة." : lang === "en" ? "Monitor active restaurant orders in real-time." : "Suivre en temps réel les commandes actives du restaurant."}
           </p>
         </div>
-        {/* Live pulse indicator */}
-        <div className="flex items-center gap-xs text-xs font-bold" style={{ color: "var(--color-primary)" }}>
-          <span className="w-2 h-2 rounded-full animate-pulse" style={{ backgroundColor: "var(--color-primary)" }} />
-          {lang === "ar" ? "مباشر" : lang === "en" ? "Live" : "En direct"}
+        <div className="flex items-center gap-md">
+          <button
+            onClick={() => {
+              setIsNewOrderModalOpen(true);
+              fetchNewOrderData();
+            }}
+            className="px-md py-sm rounded-xl font-bold text-sm text-white flex items-center gap-xs cursor-pointer shadow-md hover:opacity-90 active:scale-95 transition-all"
+            style={{ backgroundColor: "var(--color-primary)" }}
+          >
+            <span className="material-symbols-outlined text-sm">add_circle</span>
+            {lang === "ar" ? "طلب جديد" : lang === "fr" ? "Nouvelle Commande" : "New Order"}
+          </button>
+          {/* Live pulse indicator */}
+          <div className="flex items-center gap-xs text-xs font-bold" style={{ color: "var(--color-primary)" }}>
+            <span className="w-2 h-2 rounded-full animate-pulse" style={{ backgroundColor: "var(--color-primary)" }} />
+            {lang === "ar" ? "مباشر" : lang === "en" ? "Live" : "En direct"}
+          </div>
         </div>
       </div>
 
@@ -306,6 +436,18 @@ export default function LiveOrdersPage() {
                 </div>
               </div>
 
+              {/* Special Instructions (Customer Info) in Slide-over */}
+              {selectedOrder.tableId === null && (
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-wider mb-sm" style={{ color: "var(--color-on-surface-variant)" }}>
+                    {lang === "ar" ? "معلومات الزبون" : lang === "en" ? "Customer Details" : "Détails du Client"}
+                  </p>
+                  <div className="bg-surface-container p-md rounded-2xl text-sm whitespace-pre-line font-medium">
+                    {selectedOrder.specialInstructions || "N/A"}
+                  </div>
+                </div>
+              )}
+
               <div className="flex gap-sm pt-md" style={{ borderTop: "1px solid var(--color-outline-variant)" }}>
                 <button onClick={() => { printReceipt(selectedOrder.id); setSelectedOrderId(null); }}
                   className="flex-1 py-md rounded-2xl font-bold text-sm transition-all hover:bg-surface-container border flex items-center justify-center gap-xs"
@@ -317,6 +459,277 @@ export default function LiveOrdersPage() {
             </div>
           </div>
         </>
+      )}
+
+      {/* ── New Order POS Modal ── */}
+      {isNewOrderModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center" style={{ backgroundColor: "rgba(9,29,46,0.5)", backdropFilter: "blur(4px)" }}>
+          <div className="bg-background border border-outline-variant rounded-[2rem] w-full max-w-5xl h-[85vh] flex flex-col overflow-hidden shadow-2xl" dir={rtl ? "rtl" : "ltr"}>
+            {/* Modal Header */}
+            <div className="flex justify-between items-center p-xl border-b border-outline-variant bg-surface-container">
+              <div>
+                <h3 className="font-display-md text-2xl font-bold text-on-surface">
+                  {lang === "ar" ? "إنشاء طلب جديد" : lang === "fr" ? "Nouvelle Commande" : "Create New Order"}
+                </h3>
+                <p className="text-xs text-on-surface-variant mt-xs">
+                  {lang === "ar" ? "أدخل تفاصيل الطلب والأصناف للزبون." : lang === "fr" ? "Saisissez les détails de la commande pour le client." : "Enter order details and menu items for the customer."}
+                </p>
+              </div>
+              <button
+                onClick={() => setIsNewOrderModalOpen(false)}
+                className="w-10 h-10 rounded-full flex items-center justify-center hover:bg-surface-container-high transition-colors text-on-surface-variant"
+              >
+                <span className="material-symbols-outlined">close</span>
+              </button>
+            </div>
+
+            {/* Modal Content */}
+            <div className="flex-1 flex overflow-hidden min-h-0">
+              {/* Left Side: Categories & Menu Items */}
+              <div className="w-3/5 border-r border-outline-variant flex flex-col p-lg bg-surface-container-lowest overflow-hidden">
+                {/* Search Bar */}
+                <div className="relative mb-md">
+                  <span className="material-symbols-outlined absolute left-sm top-1/2 -translate-y-1/2 text-on-surface-variant" style={{ fontSize: "20px" }}>search</span>
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder={lang === "ar" ? "البحث عن صنف..." : lang === "fr" ? "Rechercher un article..." : "Search items..."}
+                    className="w-full pl-xl pr-md py-sm rounded-xl border border-outline-variant bg-surface-container-low focus:outline-none focus:border-primary text-sm"
+                  />
+                </div>
+
+                {/* Categories Tab Selector */}
+                <div className="flex gap-xs overflow-x-auto pb-xs mb-md border-b border-outline-variant shrink-0">
+                  {menuCategories.map((cat) => (
+                    <button
+                      key={cat.id}
+                      onClick={() => setActiveCategory(cat.id)}
+                      className={`px-sm py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
+                        activeCategory === cat.id
+                          ? "bg-primary text-white"
+                          : "bg-surface-container hover:bg-surface-container-high text-on-surface-variant"
+                      }`}
+                    >
+                      {lang === "ar" && cat.nameAr ? cat.nameAr : lang === "en" && cat.nameEn ? cat.nameEn : cat.name}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Filtered Menu Items List */}
+                <div className="flex-1 overflow-y-auto custom-scrollbar pr-xs">
+                  {menuCategories
+                    .filter((cat) => !activeCategory || cat.id === activeCategory)
+                    .map((cat) => {
+                      const filteredItems = cat.items.filter((item: any) =>
+                        item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                        (item.description && item.description.toLowerCase().includes(searchQuery.toLowerCase()))
+                      );
+
+                      if (filteredItems.length === 0) return null;
+
+                      return (
+                        <div key={cat.id} className="mb-lg" key={cat.id}>
+                          <h4 className="font-bold text-xs uppercase tracking-wider text-on-surface-variant mb-sm">
+                            {lang === "ar" && cat.nameAr ? cat.nameAr : lang === "en" && cat.nameEn ? cat.nameEn : cat.name}
+                          </h4>
+                          <div className="grid grid-cols-2 gap-sm">
+                            {filteredItems.map((item: any) => (
+                              <button
+                                key={item.id}
+                                disabled={!item.available}
+                                onClick={() => addToDraftCart(item)}
+                                className={`p-sm rounded-2xl border text-left flex flex-col justify-between h-24 transition-all active:scale-[0.98] ${
+                                  item.available
+                                    ? "border-outline-variant hover:border-primary hover:bg-primary/5 bg-surface-container-low"
+                                    : "border-outline-variant opacity-50 bg-surface-container cursor-not-allowed"
+                                }`}
+                              >
+                                <div className="w-full">
+                                  <p className="font-bold text-sm text-on-surface truncate w-full">{item.name}</p>
+                                  {item.description && (
+                                    <p className="text-[11px] text-on-surface-variant line-clamp-2 mt-xs">{item.description}</p>
+                                  )}
+                                </div>
+                                <div className="flex justify-between items-center w-full mt-xs">
+                                  <span className="text-xs font-bold text-primary font-price-display">
+                                    {item.price.toLocaleString()} DZD
+                                  </span>
+                                  {item.available ? (
+                                    <span className="material-symbols-outlined text-primary" style={{ fontSize: "18px" }}>add_circle</span>
+                                  ) : (
+                                    <span className="text-[10px] font-bold text-error uppercase">Sold Out</span>
+                                  )}
+                                </div>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })}
+                </div>
+              </div>
+
+              {/* Right Side: Order Info & Draft Cart */}
+              <div className="w-2/5 flex flex-col bg-surface-container-low">
+                {/* Order Type & Client details */}
+                <div className="p-lg border-b border-outline-variant space-y-md shrink-0">
+                  {/* Order Type Selector */}
+                  <div className="flex gap-sm">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedOrderType("takeaway")}
+                      className={`flex-1 py-xs rounded-xl font-bold text-xs border flex items-center justify-center gap-xs cursor-pointer transition-all ${
+                        selectedOrderType === "takeaway"
+                          ? "bg-primary text-white border-primary"
+                          : "border-outline-variant text-on-surface"
+                      }`}
+                    >
+                      <span className="material-symbols-outlined text-sm">shopping_bag</span>
+                      {t(lang, "takeaway")}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedOrderType("dine-in")}
+                      className={`flex-1 py-xs rounded-xl font-bold text-xs border flex items-center justify-center gap-xs cursor-pointer transition-all ${
+                        selectedOrderType === "dine-in"
+                          ? "bg-primary text-white border-primary"
+                          : "border-outline-variant text-on-surface"
+                      }`}
+                    >
+                      <span className="material-symbols-outlined text-sm">table_restaurant</span>
+                      {lang === "ar" ? "طاولة" : lang === "fr" ? "Sur Place (Table)" : "Dine-In"}
+                    </button>
+                  </div>
+
+                  {/* Dynamic Options based on Order Type */}
+                  {selectedOrderType === "dine-in" ? (
+                    <div>
+                      <label className="block text-xs font-bold text-on-surface-variant uppercase tracking-widest mb-xs">
+                        {lang === "ar" ? "اختر الطاولة" : lang === "fr" ? "Choisir Table" : "Select Table"}
+                      </label>
+                      <select
+                        value={selectedTableId}
+                        onChange={(e) => setSelectedTableId(e.target.value)}
+                        className="w-full p-sm rounded-xl border border-outline-variant bg-surface-container-lowest focus:outline-none focus:border-primary text-sm"
+                      >
+                        {tablesList.map((t) => (
+                          <option key={t.id} value={t.id}>
+                            Table {t.number} ({t.status})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-sm">
+                      <div>
+                        <label className="block text-xs font-bold text-on-surface-variant uppercase tracking-widest mb-xs">
+                          {lang === "ar" ? "الاسم" : lang === "fr" ? "Nom" : "Name"}
+                        </label>
+                        <input
+                          type="text"
+                          value={clientName}
+                          onChange={(e) => setClientName(e.target.value)}
+                          placeholder="Client..."
+                          className="w-full p-sm rounded-xl border border-outline-variant bg-surface-container-lowest focus:outline-none focus:border-primary text-xs"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-bold text-on-surface-variant uppercase tracking-widest mb-xs">
+                          {lang === "ar" ? "رقم الهاتف" : lang === "fr" ? "Téléphone" : "Phone"}
+                        </label>
+                        <input
+                          type="text"
+                          value={clientPhone}
+                          onChange={(e) => setClientPhone(e.target.value)}
+                          placeholder="Phone..."
+                          className="w-full p-sm rounded-xl border border-outline-variant bg-surface-container-lowest focus:outline-none focus:border-primary text-xs"
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Special Instructions */}
+                  <div>
+                    <label className="block text-xs font-bold text-on-surface-variant uppercase tracking-widest mb-xs">
+                      {lang === "ar" ? "ملاحظات خاصة" : lang === "fr" ? "Instructions Spéciales" : "Special Instructions"}
+                    </label>
+                    <input
+                      type="text"
+                      value={specialInst}
+                      onChange={(e) => setSpecialInst(e.target.value)}
+                      placeholder="Instructions..."
+                      className="w-full p-sm rounded-xl border border-outline-variant bg-surface-container-lowest focus:outline-none focus:border-primary text-xs"
+                    />
+                  </div>
+                </div>
+
+                {/* Cart Items List */}
+                <div className="flex-1 overflow-y-auto custom-scrollbar p-lg space-y-sm min-h-0">
+                  <h4 className="font-bold text-xs uppercase tracking-wider text-on-surface-variant mb-xs">Cart Items</h4>
+                  {draftCart.length === 0 ? (
+                    <div className="flex flex-col items-center justify-center h-32 opacity-40 text-on-surface-variant">
+                      <span className="material-symbols-outlined" style={{ fontSize: "32px" }}>shopping_basket</span>
+                      <p className="text-xs font-bold mt-sm">Cart is empty</p>
+                    </div>
+                  ) : (
+                    draftCart.map((item) => (
+                      <div key={item.menuItemId} className="flex justify-between items-center bg-surface-container p-sm rounded-xl border border-outline-variant/60">
+                        <div className="flex-1 min-w-0 pr-sm">
+                          <p className="font-bold text-xs truncate text-on-surface">{item.name}</p>
+                          <p className="text-[10px] text-primary font-bold font-price-display">
+                            {item.price.toLocaleString()} DZD
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-xs">
+                          <button
+                            onClick={() => removeFromDraftCart(item.menuItemId)}
+                            className="w-6 h-6 rounded bg-surface-container-highest flex items-center justify-center hover:opacity-85 text-on-surface-variant transition-all"
+                          >
+                            <span className="material-symbols-outlined" style={{ fontSize: "14px" }}>remove</span>
+                          </button>
+                          <span className="font-bold text-xs w-6 text-center font-price-display text-primary">{item.qty}</span>
+                          <button
+                            onClick={() => addToDraftCart({ id: item.menuItemId, name: item.name, price: item.price })}
+                            className="w-6 h-6 rounded bg-primary text-white flex items-center justify-center hover:opacity-85 transition-all"
+                          >
+                            <span className="material-symbols-outlined" style={{ fontSize: "14px" }}>add</span>
+                          </button>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
+
+                {/* Total & Submit Button */}
+                <div className="p-lg bg-surface-container border-t border-outline-variant space-y-md shrink-0">
+                  <div className="flex justify-between items-center">
+                    <span className="text-xs font-bold uppercase tracking-wider text-on-surface-variant">Total Bill</span>
+                    <span className="font-bold text-xl text-primary font-price-display">
+                      {draftCart.reduce((sum, item) => sum + item.price * item.qty, 0).toLocaleString()} DZD
+                    </span>
+                  </div>
+
+                  <button
+                    disabled={isSubmitting || draftCart.length === 0}
+                    onClick={handlePlaceNewOrder}
+                    className="w-full py-md rounded-2xl font-bold text-sm text-white flex items-center justify-center gap-sm shadow-lg hover:opacity-90 active:scale-[0.98] transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                    style={{ background: "linear-gradient(135deg, var(--color-primary), var(--color-primary-container))" }}
+                  >
+                    {isSubmitting ? (
+                      <span className="material-symbols-outlined animate-spin" style={{ fontSize: "18px" }}>progress_activity</span>
+                    ) : (
+                      <>
+                        <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>print</span>
+                        {lang === "ar" ? "إنشاء الفاتورة والطباعة" : lang === "fr" ? "Placer & Imprimer" : "Place & Print"}
+                      </>
+                    )}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

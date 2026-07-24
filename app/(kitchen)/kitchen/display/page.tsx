@@ -256,7 +256,7 @@ export default function KitchenDisplayPage() {
 
   const fetchNotifications = async () => {
     try {
-      const res = await fetch("/api/admin/notifications", { credentials: "same-origin", cache: "no-store" });
+      const res = await fetch("/api/admin/notifications?role=KITCHEN", { credentials: "same-origin", cache: "no-store" });
       if (!res.ok) {
         return;
       }
