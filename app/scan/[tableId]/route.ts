@@ -12,7 +12,10 @@ export async function GET(
   const session = await getSessionFromRequest(request);
   const effectiveRole = session?.selectedRole || session?.role;
 
-  if (session && ["RESTAURANT_OWNER", "ADMIN", "WAITER"].includes(effectiveRole || "") && tableId !== "takeaway") {
+  // Allow explicit client override (e.g. from select-role test modal)
+  const isClientOverride = request.nextUrl.searchParams.get("client") === "1";
+
+  if (!isClientOverride && session && ["RESTAURANT_OWNER", "ADMIN", "WAITER"].includes(effectiveRole || "") && tableId !== "takeaway") {
     const url = request.nextUrl.clone();
     url.pathname = "/pos";
     url.searchParams.set("tableId", tableId);

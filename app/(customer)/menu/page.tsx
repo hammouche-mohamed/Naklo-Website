@@ -756,7 +756,12 @@ export default function MenuPage() {
                     e.preventDefault();
                     setActiveSection(sec.id);
                     isScrollingRef.current = true;
-                    document.getElementById(sec.id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+                    const el = document.getElementById(sec.id);
+                    if (el) {
+                      const offset = 160; // fixed header (64px) + sticky nav (~96px)
+                      const top = el.getBoundingClientRect().top + window.scrollY - offset;
+                      window.scrollTo({ top, behavior: "smooth" });
+                    }
                     setTimeout(() => { isScrollingRef.current = false; }, 900);
                   }}
                 >
@@ -870,12 +875,7 @@ export default function MenuPage() {
                               alt={getItemName(item)}
                               className="lum-card-img"
                             />
-                            <div className="lum-card-badges">
-                              {tags.includes("vegan") && <div className="lum-card-badge">🌱</div>}
-                              {tags.includes("gluten-free") && <div className="lum-card-badge">🌾</div>}
-                              {tags.includes("spicy") && <div className="lum-card-badge">🌶️</div>}
-                              {tags.includes("halal") && <div className="lum-card-badge">☪️</div>}
-                            </div>
+                            
                           </div>
 
                           {/* Body Content */}

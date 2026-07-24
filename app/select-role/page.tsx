@@ -410,7 +410,7 @@ export default function SelectRolePage() {
                 {/* Table Dine-In Link Button */}
                 {testTableId ? (
                   <Link
-                    href={`/scan/${testTableId}`}
+                    href={`/scan/${testTableId}?client=1`}
                     className="w-full p-md rounded-2xl border border-outline-variant bg-surface-container-low hover:border-primary/50 hover:bg-primary/5 transition-all text-left flex items-start gap-md group"
                   >
                     <div className="w-10 h-10 rounded-xl bg-green-500/10 text-green-600 flex items-center justify-center shrink-0">
