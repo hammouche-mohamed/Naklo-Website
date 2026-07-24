@@ -332,7 +332,7 @@ async function main() {
   const tables = [
     { number: "01", capacity: 4, status: "occupied", posX: 1, posY: 1, posW: 2, posH: 2 },
     { number: "02", capacity: 2, status: "available", posX: 1, posY: 4, posW: 1, posH: 2 },
-    { number: "03", capacity: 2, status: "available", posX: 2, posY: 4, posW: 1, posH: 2 },
+    { number: "03", capacity: 2, status: "reserved", posX: 2, posY: 4, posW: 1, posH: 2 },
     { number: "04", capacity: 6, status: "cleaning", posX: 4, posY: 1, posW: 3, posH: 2 },
     { number: "05", capacity: 4, status: "occupied", posX: 4, posY: 4, posW: 2, posH: 2 },
     { number: "06", capacity: 4, status: "occupied", posX: 3, posY: 1, posW: 1, posH: 2 },
@@ -351,7 +351,12 @@ async function main() {
     const existing = await prisma.table.findFirst({
       where: { number: t.number, restaurantId: restaurant.id },
     });
-    if (!existing) {
+    if (existing) {
+      await prisma.table.update({
+        where: { id: existing.id },
+        data: { status: t.status },
+      });
+    } else {
       await prisma.table.create({
         data: { ...t, restaurantId: restaurant.id },
       });

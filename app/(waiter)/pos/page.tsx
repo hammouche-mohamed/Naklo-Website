@@ -57,14 +57,14 @@ export default function WaiterPOSPage() {
   const [menuCategories, setMenuCategories] = useState<MenuCategory[]>([]);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [activeTableId, setActiveTableId] = useState<string | null>(null);
-  
+
   // Quick status modal for cleaning/reserved tables
   const [statusModalTableId, setStatusModalTableId] = useState<string | null>(null);
 
   const [specialInstructions, setSpecialInstructions] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState<string>("");
-  
+
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [toast, setToast] = useState<string | null>(null);
@@ -272,7 +272,7 @@ export default function WaiterPOSPage() {
           <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
             <div>
               <h2 className="font-bold text-on-surface text-xl uppercase tracking-[0.18em]">{t(lang, "floorMap")}</h2>
-              <p className="mt-2 text-sm text-on-surface-variant">{t(lang, "tablePlanDescription") ?? "View and manage your dining room layout."}</p>
+              <p className="mt-2 text-sm text-on-surface-variant">{t(lang, "") ?? "View and manage your dining room layout."}</p>
             </div>
             <div className="flex flex-wrap items-center gap-3 text-xs font-semibold text-on-surface-variant">
               <span className="flex items-center gap-xs"><span className="w-3 h-3 rounded-full bg-amber-400" />{t(lang, "legendOccupied")}</span>
@@ -309,14 +309,14 @@ export default function WaiterPOSPage() {
                 className="aspect-square rounded-[2rem] flex flex-col items-center justify-center p-4 relative transition-all duration-200 hover:-translate-y-0.5 hover:shadow-lg shadow-sm border bg-white"
                 style={{
                   borderColor: table.status === "available" ? "rgba(148,163,184,0.25)" :
-                               table.status === "occupied" ? "#f59e0b" :
-                               table.status === "reserved" ? "#8b5cf6" : "#60a5fa",
+                    table.status === "occupied" ? "#f59e0b" :
+                      table.status === "reserved" ? "#8b5cf6" : "#60a5fa",
                   backgroundColor: table.status === "available" ? "#ffffff" :
-                                   table.status === "occupied" ? "rgba(254,209,67,0.16)" :
-                                   table.status === "reserved" ? "rgba(167,139,250,0.14)" : "rgba(96,165,250,0.14)",
+                    table.status === "occupied" ? "rgba(254,209,67,0.16)" :
+                      table.status === "reserved" ? "rgba(167,139,250,0.14)" : "rgba(96,165,250,0.14)",
                   color: table.status === "available" ? "var(--color-on-surface)" :
-                         table.status === "occupied" ? "#92400e" :
-                         table.status === "reserved" ? "#6d28d9" : "#1d4ed8",
+                    table.status === "occupied" ? "#92400e" :
+                      table.status === "reserved" ? "#6d28d9" : "#1d4ed8",
                 }}
               >
                 <span className="font-display-md text-2xl font-bold">{table.number}</span>
@@ -380,11 +380,10 @@ export default function WaiterPOSPage() {
                 <div className="flex gap-xs overflow-x-auto pb-xs mb-md border-b border-outline-variant shrink-0">
                   <button
                     onClick={() => setActiveCategory("")}
-                    className={`px-sm py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
-                      activeCategory === ""
+                    className={`px-sm py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${activeCategory === ""
                         ? "bg-primary text-white"
                         : "bg-surface-container hover:bg-surface-container-high text-on-surface-variant"
-                    }`}
+                      }`}
                   >
                     {lang === "ar" ? "الكل" : lang === "fr" ? "Tous" : "All"}
                   </button>
@@ -392,11 +391,10 @@ export default function WaiterPOSPage() {
                     <button
                       key={cat.id}
                       onClick={() => setActiveCategory(cat.id)}
-                      className={`px-sm py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
-                        activeCategory === cat.id
+                      className={`px-sm py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${activeCategory === cat.id
                           ? "bg-primary text-white"
                           : "bg-surface-container hover:bg-surface-container-high text-on-surface-variant"
-                      }`}
+                        }`}
                     >
                       {lang === "ar" && cat.nameAr ? cat.nameAr : lang === "en" && cat.nameEn ? cat.nameEn : cat.name}
                     </button>
@@ -426,11 +424,10 @@ export default function WaiterPOSPage() {
                                 key={item.id}
                                 disabled={!item.available}
                                 onClick={() => addToCart(item)}
-                                className={`p-sm rounded-2xl border text-left flex flex-col justify-between h-28 transition-all active:scale-[0.98] ${
-                                  item.available
+                                className={`p-sm rounded-2xl border text-left flex flex-col justify-between h-28 transition-all active:scale-[0.98] ${item.available
                                     ? "border-outline-variant hover:border-primary hover:bg-primary/5 bg-surface-container-low"
                                     : "border-outline-variant opacity-50 bg-surface-container cursor-not-allowed"
-                                }`}
+                                  }`}
                               >
                                 <div className="w-full">
                                   <p className="font-bold text-sm text-on-surface truncate w-full">{item.name}</p>

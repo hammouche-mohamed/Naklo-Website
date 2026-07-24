@@ -187,8 +187,7 @@ const LUMIERE_CSS = `
   }
   .lum-cat-tab:hover { background: #E5E0D8; color: var(--lum-text-main); }
   .lum-cat-tab.active {
-    background: var(--lum-primary); border-color: var(--lum-primary); color: #FFFFFF;
-    box-shadow: 0 4px 14px rgba(122, 62, 29, 0.28);
+    background: var(--lum-surface); border-color: var(--lum-text-main); color: var(--lum-text-main);
   }
 
   .lum-search-wrap {
@@ -251,14 +250,12 @@ const LUMIERE_CSS = `
     background: var(--lum-surface);
     border-radius: 16px; overflow: hidden;
     border: 1px solid var(--lum-card-border);
-    box-shadow: 0 4px 20px rgba(0,0,0,0.03);
-    transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+    transition: transform 0.25s ease, border-color 0.25s ease;
     display: flex; flex-direction: column; justify-content: space-between;
     position: relative;
   }
   .lum-card:hover {
-    transform: translateY(-4px);
-    box-shadow: 0 12px 32px rgba(0,0,0,0.08);
+    transform: translateY(-2px);
     border-color: rgba(122, 62, 29, 0.2);
   }
   .lum-card.unavailable { opacity: 0.5; filter: grayscale(1); }
@@ -437,6 +434,7 @@ export default function MenuPage() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const sectionRefs = useRef<Record<string, HTMLElement | null>>({});
   const navRef = useRef<HTMLDivElement>(null);
+  const isScrollingRef = useRef(false);
   const [tableId, setTableId] = useState<string | null>(null);
   const [tableNumber, setTableNumber] = useState<string | null>(null);
   const [isWaiterModalOpen, setIsWaiterModalOpen] = useState(false);
@@ -634,7 +632,9 @@ export default function MenuPage() {
     const observers: IntersectionObserver[] = [];
     categories.forEach(sec => {
       const el = sectionRefs.current[sec.id]; if (!el) return;
-      const obs = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) setActiveSection(sec.id); }, { rootMargin: "-50% 0px -40% 0px", threshold: 0 });
+      const obs = new IntersectionObserver(([entry]) => {
+        if (entry.isIntersecting && !isScrollingRef.current) setActiveSection(sec.id);
+      }, { rootMargin: "-50% 0px -40% 0px", threshold: 0 });
       obs.observe(el); observers.push(obs);
     });
     return () => observers.forEach(o => o.disconnect());
@@ -752,7 +752,13 @@ export default function MenuPage() {
                   href={`#${sec.id}`}
                   data-cat={sec.id}
                   className={`lum-cat-tab${activeSection === sec.id ? " active" : ""}`}
-                  onClick={e => { e.preventDefault(); document.getElementById(sec.id)?.scrollIntoView({ behavior: "smooth", block: "start" }); }}
+                  onClick={e => {
+                    e.preventDefault();
+                    setActiveSection(sec.id);
+                    isScrollingRef.current = true;
+                    document.getElementById(sec.id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+                    setTimeout(() => { isScrollingRef.current = false; }, 900);
+                  }}
                 >
                   {getCatName(sec)}
                 </a>
