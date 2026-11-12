@@ -2,39 +2,44 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getSessionFromRequest } from "@/lib/auth";
 import { createNotification } from "@/lib/notifications";
+import { rateLimit, clientIp } from "@/lib/rateLimit";
 
+/**
+ * "Call a waiter" — used by diners (no session, from the QR menu) and by the
+ * kitchen ("call the floor"). The table must belong to the restaurant.
+ */
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json();
+    const body = await request.json().catch(() => ({}));
     const { tableNumber, type, restaurantId: bodyRestaurantId } = body;
+    const reason = ["bill", "water", "help"].includes(body.reason) ? (body.reason as string) : "help";
+    if (!tableNumber || type !== "waiter") return NextResponse.json({ error: "Invalid request" }, { status: 400 });
 
-    if (!tableNumber || type !== "waiter") {
-      return NextResponse.json({ error: "Invalid request" }, { status: 400 });
-    }
-
-    // Try to get restaurantId from session first (staff login), then from body (customer scan)
     const session = await getSessionFromRequest(request);
-    const restaurantId = session?.restaurantId ?? bodyRestaurantId;
+    const restaurantId = session?.restaurantId ?? (typeof bodyRestaurantId === "string" ? bodyRestaurantId : null);
+    if (!restaurantId) return NextResponse.json({ error: "Restaurant ID required" }, { status: 400 });
 
-    if (!restaurantId) {
-      return NextResponse.json({ error: "Restaurant ID required" }, { status: 400 });
+    // Diners: at most one call per table every 45 s, and a cap per device
+    if (!session) {
+      const ip = clientIp(request.headers);
+      if (!rateLimit(`waiter:${restaurantId}:${tableNumber}`, 1, 45_000) || !rateLimit(`waiter-ip:${ip}`, 10, 10 * 60_000)) {
+        return NextResponse.json({ success: true, throttled: true });
+      }
     }
 
     const table = await prisma.table.findFirst({
-      where: {
-        restaurantId,
-        OR: [{ id: tableNumber }, { number: String(tableNumber) }],
-      },
+      where: { restaurantId, OR: [{ id: String(tableNumber) }, { number: String(tableNumber) }] },
     });
-
-    const tableLabel = table?.number ?? String(tableNumber);
+    if (!table) return NextResponse.json({ error: "Table not found" }, { status: 404 });
 
     await createNotification({
       restaurantId,
       type: "waiter_call",
       title: "Waiter Requested",
-      description: `Table ${tableLabel} is calling for assistance`,
+      description: reason === "bill" ? `Table ${table.number} is asking for the bill` : reason === "water" ? `Table ${table.number} is asking for water` : `Table ${table.number} is calling for assistance`,
       recipientRole: "WAITER",
+      tableId: table.id,
+      targetStaffId: table.waiterId ?? null,
     });
 
     return NextResponse.json({ success: true });

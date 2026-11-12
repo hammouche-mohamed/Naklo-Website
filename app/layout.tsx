@@ -1,35 +1,55 @@
-import type { Metadata } from "next";
-import { Be_Vietnam_Pro, IBM_Plex_Sans, Geist } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Cormorant, Jost, IBM_Plex_Sans_Arabic, Noto_Naskh_Arabic } from "next/font/google";
 import "./globals.css";
 import { LanguageProvider } from "@/lib/LanguageContext";
+import { ConfirmProvider } from "@/lib/confirm";
+import PwaRegister from "@/components/shared/PwaRegister";
+import ErrorReporter from "@/components/shared/ErrorReporter";
 
-const beVietnam = Be_Vietnam_Pro({
+// Typography: editorial serif (dishes, headings) + quiet sans, each with an Arabic partner
+const cormorant = Cormorant({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
-  variable: "--font-be-vietnam",
+  style: ["normal", "italic"],
+  variable: "--font-cormorant",
   display: "swap",
 });
 
-const ibmPlex = IBM_Plex_Sans({
+const jost = Jost({
   subsets: ["latin"],
+  variable: "--font-jost",
+  display: "swap",
+});
+
+const naskh = Noto_Naskh_Arabic({
+  subsets: ["arabic"],
   weight: ["400", "500", "600"],
-  variable: "--font-ibm-plex",
+  variable: "--font-naskh",
   display: "swap",
 });
 
-const geist = Geist({
-  subsets: ["latin"],
-  variable: "--font-geist",
+const plexArabic = IBM_Plex_Sans_Arabic({
+  subsets: ["arabic"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-plex-arabic",
   display: "swap",
 });
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f5f2ec" },
+    { media: "(prefers-color-scheme: dark)", color: "#0f0e0c" },
+  ],
+};
 
 export const metadata: Metadata = {
+  applicationName: "Naklo",
+  appleWebApp: { capable: true, title: "Naklo", statusBarStyle: "default" },
   title: {
     template: "%s | Naklo",
-    default: "Naklo — NFC Dining Ecosystem",
+    default: "Naklo — Menu QR et caisse pour restaurants",
   },
   description:
-    "Naklo is an NFC-powered dining platform connecting restaurants and customers across Algeria.",
+    "Menu QR, écran cuisine et caisse pour restaurants en Algérie. Vos clients scannent la table et commandent depuis leur téléphone.",
 };
 
 export default function RootLayout({
@@ -38,25 +58,24 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    <html lang="fr" suppressHydrationWarning>
       <head>
         {/* Blocking inline script — prevents flash-of-light-theme on dark mode */}
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=localStorage.getItem('theme');if(t==='dark'){document.documentElement.classList.add('dark')}else{document.documentElement.classList.remove('dark')}}catch(e){}})();`,
+            __html: `(function(){try{var t=localStorage.getItem("theme");var d=t==="dark"||(t!=="light"&&window.matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.classList.toggle("dark",d);document.documentElement.style.colorScheme=d?"dark":"light"}catch(e){}})();`,
           }}
         />
-        <link
-          rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap"
-        />
+        <link rel="preload" href="/fonts/material-symbols.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
       </head>
       <body
-        className={`${beVietnam.variable} ${ibmPlex.variable} ${geist.variable} bg-background text-on-surface font-body-md antialiased`}
+        className={`${cormorant.variable} ${jost.variable} ${naskh.variable} ${plexArabic.variable} antialiased`}
       >
         <LanguageProvider>
-          {children}
+          <ConfirmProvider>{children}</ConfirmProvider>
         </LanguageProvider>
+        <PwaRegister />
+        <ErrorReporter />
       </body>
     </html>
   );

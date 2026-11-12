@@ -2,218 +2,166 @@
 
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-
-interface OrderItem {
-  name: string;
-  qty: number;
-  price: number;
-}
+import { Icon } from "@/components/guest/ui";
+import { useGuestLang, formatPrice } from "@/lib/guest/i18n";
 
 interface OrderDetails {
   id: string;
   total: number;
   createdAt: string;
+  orderType?: string;
+  paidAt?: string | null;
+  specialInstructions?: string | null;
   table?: { number: string } | null;
-  restaurant?: { name: string } | null;
-  items: OrderItem[];
+  restaurant?: {
+    name: string;
+    address?: string | null;
+    phone?: string | null;
+    settings?: { vatRate: number } | null;
+  } | null;
+  items: { name: string; qty: number; price: number; notes?: string | null }[];
 }
 
 export default function ReceiptPage() {
-  const { orderId } = useParams();
+  const { orderId } = useParams<{ orderId: string }>();
   const router = useRouter();
+  const { lang, t, dir } = useGuestLang();
   const [order, setOrder] = useState<OrderDetails | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [state, setState] = useState<"loading" | "ready" | "error">("loading");
 
   useEffect(() => {
-    const fetchOrder = async () => {
-      try {
-        const res = await fetch(`/api/orders/${orderId}`);
-        if (!res.ok) throw new Error("Order not found");
-        const data = await res.json();
-        setOrder(data.order);
-        
-        // Trigger printing automatically once loaded
-        setTimeout(() => {
-          window.print();
-        }, 800);
-      } catch (e) {
-        setError("Could not load receipt. Order not found.");
-      } finally {
-        setLoading(false);
-      }
-    };
-    if (orderId) {
-      fetchOrder();
-    }
+    if (!orderId) return;
+    fetch(`/api/orders/${orderId}`)
+      .then((r) => (r.ok ? r.json() : Promise.reject()))
+      .then((d) => {
+        setOrder(d.order);
+        setState("ready");
+        // Staff open receipts in a new tab from POS/Admin — print straight away there
+        if (window.opener) setTimeout(() => window.print(), 500);
+      })
+      .catch(() => setState("error"));
   }, [orderId]);
 
-  if (loading) {
+  if (state === "loading") {
     return (
-      <div className="min-h-screen bg-gray-100 flex items-center justify-center p-md">
-        <div className="flex flex-col items-center gap-2">
-          <span className="material-symbols-outlined animate-spin text-blue-600 text-3xl">progress_activity</span>
-          <p className="text-gray-600 font-bold text-sm">Generating receipt...</p>
-        </div>
+      <div dir={dir} className="guest grid place-items-center" aria-busy="true">
+        <p className="text-[15px] text-g-ink-2">{t("loading")}</p>
       </div>
     );
   }
 
-  if (error || !order) {
+  if (state === "error" || !order) {
     return (
-      <div className="min-h-screen bg-gray-100 flex items-center justify-center p-md">
-        <div className="bg-white p-lg rounded-2xl shadow-xl text-center max-w-sm">
-          <span className="material-symbols-outlined text-red-500 text-4xl mb-2">error</span>
-          <p className="font-bold text-lg text-gray-800">Error Loading Receipt</p>
-          <p className="text-gray-500 text-sm mt-1 mb-md">{error}</p>
-          <button onClick={() => router.back()} className="px-md py-sm bg-gray-800 text-white rounded-xl font-bold text-xs">
-            Go Back
+      <div dir={dir} className="guest grid place-items-center px-6 text-center">
+        <div>
+          <h1 className="font-dish text-[24px] font-semibold">{t("orderNotFound")}</h1>
+          <p className="mt-1.5 text-[15px] text-g-ink-2">{t("orderNotFoundBody")}</p>
+          <button
+            type="button"
+            onClick={() => router.back()}
+            className="mt-6 inline-flex min-h-12 items-center rounded-2xl bg-g-brand px-6 font-semibold text-g-on-brand hover:bg-g-brand-press"
+          >
+            {t("back")}
           </button>
         </div>
       </div>
     );
   }
 
-  const subtotal = order.total;
-  const tax = Math.round(subtotal * 0.19); // 19% VAT
-  const grandTotal = subtotal + tax;
-  const restaurantName = order.restaurant?.name || "Naklo Restaurant";
-  const tableName = order.table?.number ? `Table ${order.table.number}` : "Takeaway";
-  const formattedDate = new Date(order.createdAt).toLocaleString("en-GB", {
-    dateStyle: "short",
+  const vatRate = order.restaurant?.settings?.vatRate ?? 0;
+  // Menu prices are tax-inclusive: show the VAT contained in the total
+  const vat = vatRate > 0 ? Math.round(order.total - order.total / (1 + vatRate / 100)) : 0;
+  const date = new Intl.DateTimeFormat(lang === "ar" ? "ar-DZ" : lang === "en" ? "en-GB" : "fr-DZ", {
+    dateStyle: "medium",
     timeStyle: "short",
-  });
+    hourCycle: lang === "en" ? "h12" : "h23",
+    numberingSystem: "latn",
+  }).format(new Date(order.createdAt));
+  const ref = order.id.slice(-6).toUpperCase();
 
   return (
-    <div className="min-h-screen bg-gray-100 flex items-center justify-center p-md print:bg-white print:p-0">
-      
-      {/* Action buttons (hidden when printing) */}
-      <div className="fixed top-4 left-4 flex gap-sm print:hidden">
-        <button 
-          onClick={() => router.back()}
-          className="px-md py-sm bg-gray-800 text-white rounded-lg font-bold flex items-center gap-xs"
+    <div dir={dir} className="guest receipt-page px-4 py-6 print:bg-white print:p-0">
+      <div className="mx-auto flex max-w-[360px] items-center justify-between pb-4 print:hidden">
+        <button
+          type="button"
+          onClick={() => (window.opener ? window.close() : router.back())}
+          className="flex min-h-11 items-center gap-1.5 rounded-full px-3 text-[15px] font-semibold hover:bg-g-sunken"
         >
-          <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>arrow_back</span>
-          Back
+          <Icon name={dir === "rtl" ? "arrow_forward" : "arrow_back"} size={20} />
+          {t("back")}
         </button>
-        <button 
+        <button
+          type="button"
           onClick={() => window.print()}
-          className="px-md py-sm bg-blue-600 text-white rounded-lg font-bold flex items-center gap-xs"
+          className="flex min-h-11 items-center gap-1.5 rounded-full bg-g-ink px-4 text-[15px] font-semibold text-g-bg hover:opacity-90"
         >
-          <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>print</span>
-          Print
+          <Icon name="print" size={20} />
+          {t("print")}
         </button>
       </div>
 
-      {/* The Receipt (80mm width standard) */}
-      <div className="bg-white text-black w-full max-w-[300px] p-4 font-mono text-xs shadow-2xl print:shadow-none print:max-w-none print:w-[80mm] print:p-0 mx-auto">
-        
-        {/* Header */}
-        <div className="text-center mb-4">
-          <h1 className="text-xl font-bold uppercase tracking-widest mb-1">{restaurantName}</h1>
-          <p className="text-[10px]">Algiers Branch</p>
-        </div>
+      <article className="receipt mx-auto max-w-[360px] rounded-[20px] bg-white px-6 py-7 text-[#1b1410] shadow-g-card print:max-w-none print:rounded-none print:px-0 print:py-2 print:shadow-none">
+        <header className="text-center">
+          <h1 translate="no" className="font-dish text-[24px] font-semibold leading-tight">
+            {order.restaurant?.name ?? "—"}
+          </h1>
+          {order.restaurant?.address && <p className="mt-1 text-[13px] text-[#6b5d50]">{order.restaurant.address}</p>}
+          {order.restaurant?.phone && <p className="tabular text-[13px] text-[#6b5d50]">{order.restaurant.phone}</p>}
+        </header>
 
-        <div className="border-t-2 border-dashed border-gray-300 my-2" />
+        <dl className="tabular mt-5 grid grid-cols-2 gap-y-1 border-y border-dashed border-[#d9cdbf] py-3 text-[13px]">
+          <dt className="text-[#6b5d50]">{t("orderRef")}</dt>
+          <dd className="text-end font-semibold">#{ref}</dd>
+          <dt className="text-[#6b5d50]">{t("date")}</dt>
+          <dd className="text-end">{date}</dd>
+          <dt className="text-[#6b5d50]">{order.table ? t("table") : t("orderType")}</dt>
+          <dd className="text-end">{order.table ? order.table.number : t("takeaway")}</dd>
+        </dl>
 
-        <div className="flex justify-between text-[10px] mb-1">
-          <span>Date: {formattedDate}</span>
-          <span>Order: #{order.id.slice(-6).toUpperCase()}</span>
-        </div>
-        <div className="flex justify-between text-[10px] mb-2">
-          <span>Server: Staff</span>
-          <span>Table: {tableName}</span>
-        </div>
-
-        <div className="border-t-2 border-dashed border-gray-300 my-2" />
-
-        {/* Items Header */}
-        <div className="flex justify-between font-bold mb-2">
-          <span>QTY ITEM</span>
-          <span>PRICE</span>
-        </div>
-
-        {/* Items List */}
-        <div className="space-y-1 mb-4">
-          {order.items.map((item, idx) => (
-            <div key={idx} className="flex justify-between">
-              <div className="flex gap-2">
-                <span className="w-4">{item.qty}x</span>
-                <span className="max-w-[140px] break-words uppercase">{item.name}</span>
+        <ul className="mt-4 flex flex-col gap-2.5 text-[14px]">
+          {order.items.map((it, i) => (
+            <li key={i}>
+              <div className="flex justify-between gap-3">
+                <span className="min-w-0">
+                  <span className="tabular me-2 font-semibold">{it.qty}×</span>
+                  {it.name}
+                </span>
+                <span className="tabular shrink-0">{formatPrice(it.price * it.qty, lang)}</span>
               </div>
-              <span>{(item.price * item.qty).toLocaleString()}</span>
-            </div>
+              {it.notes && <p className="ms-7 text-[12px] text-[#6b5d50]">{it.notes}</p>}
+            </li>
           ))}
-        </div>
+        </ul>
 
-        <div className="border-t-2 border-dashed border-gray-300 my-2" />
-
-        {/* Totals */}
-        <div className="space-y-1 my-2">
-          <div className="flex justify-between text-[10px]">
-            <span>SUBTOTAL</span>
-            <span>{subtotal.toLocaleString()} DZD</span>
+        <div className="mt-5 border-t border-dashed border-[#d9cdbf] pt-3">
+          <div className="flex items-baseline justify-between">
+            <span className="text-[16px] font-semibold">{t("total")}</span>
+            <span className="tabular font-dish text-[24px] font-semibold">{formatPrice(order.total, lang)}</span>
           </div>
-          <div className="flex justify-between text-[10px]">
-            <span>VAT (19%)</span>
-            <span>{tax.toLocaleString()} DZD</span>
-          </div>
+          {vat > 0 && (
+            <p className="tabular mt-1 text-end text-[12px] text-[#6b5d50]">
+              {lang === "ar" ? `منها ضريبة القيمة المضافة (${vatRate}%)` : lang === "en" ? `incl. VAT (${vatRate}%)` : `dont TVA (${vatRate} %)`}{" "}
+              {formatPrice(vat, lang)}
+            </p>
+          )}
         </div>
 
-        <div className="border-t-2 border-solid border-black my-2" />
-        
-        <div className="flex justify-between font-bold text-sm mb-4">
-          <span>TOTAL</span>
-          <span>{grandTotal.toLocaleString()} DZD</span>
-        </div>
+        <footer className="mt-6 text-center">
+          <p className="font-dish text-[16px] italic">{t("thanks")}</p>
+          <p translate="no" className="mt-3 text-[11px] uppercase tracking-[0.12em] text-[#9a8b7c]">
+            {t("poweredBy")}
+          </p>
+        </footer>
+      </article>
 
-        {/* Footer */}
-        <div className="text-center mt-6">
-          <img 
-            src={`https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=https://naklo.com/receipt/${order.id}`} 
-            alt="Receipt QR" 
-            className="w-24 h-24 mx-auto mb-2 opacity-90"
-          />
-          <p className="text-[10px] mb-1">Scan for digital copy</p>
-          <p className="font-bold text-[10px]">THANK YOU FOR YOUR VISIT!</p>
-          <p className="text-[8px] mt-4 opacity-50">Powered by Naklo Food Tech</p>
-        </div>
-
-      </div>
-
-      {/* Global CSS overrides for printing this specific page */}
-      <style dangerouslySetInnerHTML={{__html: `
+      <style>{`
         @media print {
-          body * {
-            visibility: hidden;
-          }
-          .print\\:hidden {
-            display: none !important;
-          }
-          .bg-white {
-            background-color: white !important;
-          }
-          .text-black {
-            color: black !important;
-          }
-          div.max-w-\\[300px\\] {
-            visibility: visible;
-            position: absolute;
-            left: 0;
-            top: 0;
-            width: 80mm !important;
-            margin: 0 !important;
-            padding: 0 !important;
-          }
-          div.max-w-\\[300px\\] * {
-            visibility: visible;
-          }
-          @page {
-            margin: 0;
-            size: 80mm auto;
-          }
+          @page { margin: 0; size: 80mm auto; }
+          html, body { background: #fff !important; }
+          .receipt-page { min-height: 0 !important; }
+          .receipt { width: 72mm; margin: 0 auto; font-size: 12px; }
         }
-      `}} />
+      `}</style>
     </div>
   );
 }

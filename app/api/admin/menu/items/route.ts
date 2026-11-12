@@ -1,48 +1,36 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getSessionFromRequest } from "@/lib/auth";
+import { getValidatedSession } from "@/lib/auth";
+import { menuItemData } from "@/lib/menuItem";
+import { attachLibrary } from "@/lib/ingredientLibrary";
 
-export const runtime = "nodejs";
+const OWNER_ROLES = ["RESTAURANT_OWNER", "ADMIN"];
 
 export async function POST(request: NextRequest) {
   try {
-    const session = await getSessionFromRequest(request);
-    if (!session || !session.restaurantId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const session = await getValidatedSession(request);
+    if (!session?.restaurantId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!OWNER_ROLES.includes(session.selectedRole || session.role)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
 
     const body = await request.json();
-    const { name, price, description, image, categoryId, available, stock, ingredients, extras, sizes, tags } = body;
+    const data = menuItemData(body, false);
+    if (!data.name || !data.categoryId) return NextResponse.json({ error: "Name and category are required" }, { status: 400 });
 
-    if (!name || price == null || !categoryId) {
-      return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
-    }
+    // every ingredient name joins the restaurant's library (typed once), and the dish links to it
+    if (typeof data.ingredients === "string") data.ingredients = await attachLibrary(session.restaurantId, data.ingredients);
 
-    // Verify category belongs to this restaurant
-    const category = await prisma.category.findUnique({ where: { id: categoryId } });
-    if (!category || category.restaurantId !== session.restaurantId) {
-      return NextResponse.json({ error: "Invalid category" }, { status: 403 });
-    }
+    const category = await prisma.category.findFirst({ where: { id: data.categoryId as string, restaurantId: session.restaurantId } });
+    if (!category) return NextResponse.json({ error: "Invalid category" }, { status: 403 });
 
+    if (data.stationId && !(await prisma.station.findFirst({ where: { id: data.stationId as string, restaurantId: session.restaurantId } }))) return NextResponse.json({ error: "Invalid station" }, { status: 403 });
+
+    const last = await prisma.menuItem.findFirst({ where: { categoryId: category.id }, orderBy: { sortOrder: "desc" }, select: { sortOrder: true } });
     const item = await prisma.menuItem.create({
-      data: {
-        name,
-        price,
-        description,
-        image,
-        categoryId,
-        available: available ?? true,
-        stock: stock ?? null,
-        ingredients: Array.isArray(ingredients) ? JSON.stringify(ingredients) : (ingredients || null),
-        extras: Array.isArray(extras) ? JSON.stringify(extras) : (extras || null),
-        sizes: Array.isArray(sizes) ? JSON.stringify(sizes) : (sizes || null),
-        tags: Array.isArray(tags) ? JSON.stringify(tags) : (tags || null),
-      },
+      data: { ...data, available: data.available ?? true, sortOrder: (last?.sortOrder ?? 0) + 1 } as never,
     });
-
     return NextResponse.json({ success: true, item });
-  } catch (error: any) {
-    console.error("[POST_MENU_ITEM]", error?.message ?? error);
-    return NextResponse.json({ error: error?.message ?? "Server error" }, { status: 500 });
+  } catch (error) {
+    console.error("[POST_MENU_ITEM]", error);
+    return NextResponse.json({ error: "Server error" }, { status: 500 });
   }
 }

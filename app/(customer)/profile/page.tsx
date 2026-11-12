@@ -1,286 +1,193 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useState, useEffect } from "react";
-import BottomNav from "@/components/shared/BottomNav";
+import { Icon } from "@/components/guest/ui";
+import { useGuestLang, formatPrice, formatTime, formatDate, GUEST_LANGS, type GuestLang, type GuestKey } from "@/lib/guest/i18n";
+import { myOrders } from "@/lib/guest/cart";
+import { reorder, savedOrder, currentSlug } from "@/lib/guest/reorder";
+import { useToast } from "@/components/guest/ui";
+import { useRouter } from "next/navigation";
+import { useTheme, type ThemePref } from "@/lib/theme";
 
-interface OrderItem { name: string; qty: number; }
-interface RealOrder {
+interface OrderLite {
   id: string;
-  createdAt: string;
-  total: number;
   status: string;
-  items: OrderItem[];
+  total: number;
+  createdAt: string;
   table?: { number: string } | null;
+  restaurant?: { name: string } | null;
+  items: { name: string; qty: number }[];
 }
 
-export default function ProfilePage() {
-  const [toast, setToast] = useState<string | null>(null);
-  const [showAllOrders, setShowAllOrders] = useState(false);
-  const [reorderModal, setReorderModal] = useState<RealOrder | null>(null);
-  const [showRedeemModal, setShowRedeemModal] = useState(false);
-  const [orders, setOrders] = useState<RealOrder[]>([]);
-  const [ordersLoading, setOrdersLoading] = useState(true);
+const LANG_NAME: Record<GuestLang, string> = { fr: "Français", en: "English", ar: "العربية" };
 
-  const showToast = (msg: string) => { setToast(msg); setTimeout(() => setToast(null), 3000); };
+const STATUS: Record<string, { key: GuestKey; live: boolean }> = {
+  new: { key: "stepReceived", live: true },
+  preparing: { key: "stepPreparing", live: true },
+  ready: { key: "stepReady", live: true },
+  completed: { key: "stepServed", live: false },
+  cancelled: { key: "statusCancelled", live: false },
+};
 
-  // Load real orders from the restaurant linked to this session
+export default function MyOrdersPage() {
+  const { lang, setLang, t, dir } = useGuestLang();
+  const [orders, setOrders] = useState<OrderLite[] | null>(null);
+  const toast = useToast();
+  const router = useRouter();
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const slug = typeof window === "undefined" ? null : currentSlug();
+  const again = async (id: string) => {
+    setBusyId(id);
+    const r = await reorder(id).catch(() => null);
+    setBusyId(null);
+    if (!r || r.added === 0) return toast.show(t("reorderNone"), "error");
+    router.push("/cart");
+  };
+  const { pref, setTheme } = useTheme();
+  const themes: { value: ThemePref; label: string }[] = [
+    { value: "light", label: t("lightMode") },
+    { value: "dark", label: t("darkMode") },
+    { value: "system", label: lang === "ar" ? "حسب الجهاز" : lang === "en" ? "Match device" : "Comme l’appareil" },
+  ];
+
   useEffect(() => {
-    const restaurantId = localStorage.getItem("naklo_restaurant_id");
-    if (!restaurantId) { setOrdersLoading(false); return; }
-
-    fetch("/api/orders")
-      .then(r => r.ok ? r.json() : Promise.reject())
-      .then(data => setOrders(data.orders ?? []))
-      .catch(() => {})
-      .finally(() => setOrdersLoading(false));
+    const refs = myOrders();
+    if (!refs.length) return setOrders([]);
+    Promise.all(
+      refs.map((r) =>
+        fetch(`/api/orders/${r.id}`, { cache: "no-store" })
+          .then((res) => (res.ok ? res.json() : null))
+          .then((d) => (d?.order as OrderLite) ?? null)
+          .catch(() => null)
+      )
+    ).then((list) => setOrders(list.filter((o): o is OrderLite => !!o)));
   }, []);
 
-  const displayedOrders = showAllOrders ? orders : orders.slice(0, 3);
-
-  // Derive stats from real orders
-  const completedOrders = orders.filter(o => o.status === "completed");
-  const topDish = (() => {
-    const counts: Record<string, number> = {};
-    orders.forEach(o => o.items?.forEach(i => { counts[i.name] = (counts[i.name] || 0) + i.qty; }));
-    return Object.entries(counts).sort((a, b) => b[1] - a[1])[0]?.[0] ?? "—";
-  })();
-
-  // Points: 1 point per 10 DZD spent on completed orders
-  const points = Math.floor(completedOrders.reduce((s, o) => s + o.total, 0) / 10);
-
-  const handleReorder = () => {
-    if (!reorderModal) return;
-    showToast(`✅ Reordering: ${reorderModal.items.map(i => i.name).join(", ")}`);
-    setReorderModal(null);
-  };
-
-  const formatDate = (iso: string) => {
-    const d = new Date(iso);
-    const today = new Date();
-    const yesterday = new Date(today); yesterday.setDate(today.getDate() - 1);
-    if (d.toDateString() === today.toDateString()) return "Today";
-    if (d.toDateString() === yesterday.toDateString()) return "Yesterday";
-    return d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
-  };
+  const today = new Date().toDateString();
 
   return (
-    <div className="bg-background text-on-background font-body-md min-h-screen pt-16 pb-32 px-lg max-w-[600px] mx-auto">
-      {/* Header */}
-      <header className="flex justify-between items-center py-md mb-lg">
-        <h1 className="font-headline-lg font-bold text-2xl">Profile</h1>
-        <button onClick={() => showToast("Settings coming soon")}
-          className="w-10 h-10 rounded-full flex items-center justify-center transition-colors hover:bg-surface-container-high">
-          <span className="material-symbols-outlined" style={{ fontSize: "24px" }}>settings</span>
-        </button>
+    <div dir={dir} className="guest pb-16">
+      <header className="sticky top-0 z-30 bg-g-bg/95 backdrop-blur-xl">
+        <div className="mx-auto flex h-16 max-w-[36rem] items-center px-3">
+          <Link href="/menu" aria-label={t("menu")} className="grid h-10 w-10 place-items-center rounded-full hover:bg-g-sunken">
+            <Icon name={dir === "rtl" ? "arrow_forward" : "arrow_back"} size={22} />
+          </Link>
+        </div>
       </header>
 
-      {/* Naklo Rewards Card */}
-      <section className="mb-2xl">
-        <div className="rounded-3xl p-xl text-white shadow-xl relative overflow-hidden"
-          style={{ background: "linear-gradient(135deg, #091d2e 0%, #1a2f42 100%)" }}>
-          <div className="absolute right-[-40px] top-[-40px] w-48 h-48 rounded-full border-4 opacity-10" style={{ borderColor: "#fea520" }} />
-          <div className="absolute right-[20px] top-[-10px] w-24 h-24 rounded-full border-2 opacity-10" style={{ borderColor: "#ffc84a" }} />
-          <div className="flex justify-between items-start mb-xl relative z-10">
-            <div>
-              <p className="font-label-md uppercase tracking-widest opacity-70 text-[10px]">Loyalty Tier</p>
-              <h2 className="font-display-md text-2xl font-bold" style={{ color: "#ffc84a" }}>
-                {points >= 5000 ? "Platinum" : points >= 2000 ? "Gold" : points >= 500 ? "Silver" : "Bronze"} Member
-              </h2>
-            </div>
-            <div className="w-10 h-10 rounded-xl flex items-center justify-center"
-              style={{ backgroundColor: "rgba(255,255,255,0.1)", backdropFilter: "blur(10px)" }}>
-              <span className="material-symbols-outlined text-white" style={{ fontVariationSettings: "'FILL' 1" }}>verified</span>
-            </div>
-          </div>
-          <div className="flex items-end justify-between relative z-10">
-            <div>
-              <p className="font-price-display font-bold text-3xl mb-1">{points.toLocaleString()}</p>
-              <p className="font-label-md opacity-70">Naklo Points</p>
-            </div>
-            <button
-              onClick={() => setShowRedeemModal(true)}
-              className="px-md py-xs rounded-full font-bold text-xs bg-white text-black hover:opacity-90 active:scale-95 transition-all">
-              Redeem
-            </button>
-          </div>
-          {/* Progress bar to next tier */}
-          <div className="mt-lg relative z-10">
-            <div className="flex justify-between text-[10px] opacity-60 mb-1">
-              <span>{points >= 2000 ? "Gold" : points >= 500 ? "Silver" : "Bronze"}</span>
-              <span>
-                {points < 500 ? `Silver at 500 pts` : points < 2000 ? `Gold at 2,000 pts` : points < 5000 ? `Platinum at 5,000 pts` : "Max Tier 🏆"}
-              </span>
-            </div>
-            <div className="w-full h-1.5 rounded-full" style={{ backgroundColor: "rgba(255,255,255,0.15)" }}>
-              <div className="h-full rounded-full" style={{
-                width: `${Math.min(100, (points / (points < 500 ? 500 : points < 2000 ? 2000 : 5000)) * 100)}%`,
-                backgroundColor: "#ffc84a", transition: "width 0.5s"
-              }} />
-            </div>
-          </div>
-        </div>
-      </section>
+      <main className="mx-auto max-w-[36rem] px-6">
+        <h1 className="font-dish pt-2 text-[48px] leading-none">{t("myOrders")}</h1>
+        <p className="mt-3 text-[15px] font-light text-g-ink-2">{t("myOrdersBody")}</p>
 
-      {/* Quick Stats */}
-      <section className="grid grid-cols-2 gap-md mb-2xl">
-        <div className="bg-surface-container-lowest rounded-2xl p-md border border-outline-variant flex items-center gap-md">
-          <div className="w-10 h-10 rounded-full flex items-center justify-center" style={{ backgroundColor: "rgba(22,163,74,0.1)", color: "#16a34a" }}>
-            <span className="material-symbols-outlined" style={{ fontSize: "20px" }}>restaurant</span>
-          </div>
-          <div>
-            <p className="font-bold text-lg leading-tight">{completedOrders.length}</p>
-            <p className="text-xs" style={{ color: "var(--color-on-surface-variant)" }}>Orders</p>
-          </div>
-        </div>
-        <div className="bg-surface-container-lowest rounded-2xl p-md border border-outline-variant flex items-center gap-md">
-          <div className="w-10 h-10 rounded-full flex items-center justify-center" style={{ backgroundColor: "rgba(158,61,0,0.1)", color: "var(--color-primary)" }}>
-            <span className="material-symbols-outlined" style={{ fontSize: "20px" }}>favorite</span>
-          </div>
-          <div>
-            <p className="font-bold text-lg leading-tight truncate max-w-[80px]">{topDish}</p>
-            <p className="text-xs" style={{ color: "var(--color-on-surface-variant)" }}>Top Dish</p>
-          </div>
-        </div>
-      </section>
-
-      {/* Recent Orders */}
-      <section>
-        <div className="flex justify-between items-center mb-md">
-          <h2 className="font-headline-md text-lg">Recent Orders</h2>
-          {orders.length > 3 && (
-            <button onClick={() => setShowAllOrders(!showAllOrders)}
-              className="text-sm font-bold hover:underline" style={{ color: "var(--color-primary)" }}>
-              {showAllOrders ? "Show Less" : "View All"}
-            </button>
+        <section className="mt-10" aria-busy={orders === null}>
+          {orders === null ? (
+            <div className="divide-y divide-g-line border-y border-g-line">
+              {[0, 1].map((i) => (
+                <div key={i} className="py-5">
+                  <div className="g-skeleton h-6 w-1/2 rounded" />
+                  <div className="g-skeleton mt-2 h-4 w-3/4 rounded" />
+                </div>
+              ))}
+            </div>
+          ) : orders.length === 0 ? (
+            <div className="border-y border-g-line py-14 text-center">
+              <p className="font-dish text-[28px]">{t("noOrders")}</p>
+              <p className="mt-1 text-[14px] font-light text-g-ink-2">{t("noOrdersBody")}</p>
+              <Link
+                href="/menu"
+                className="mt-7 inline-flex min-h-[52px] items-center rounded-full bg-g-ink px-8 text-[15px] font-medium text-g-on-ink hover:opacity-90"
+              >
+                {t("browseMenu")}
+              </Link>
+            </div>
+          ) : (
+            <ul className="divide-y divide-g-line border-y border-g-line">
+              {orders.map((o) => {
+                const s = STATUS[o.status] ?? STATUS.new;
+                const when = new Date(o.createdAt).toDateString() === today ? t("today") : formatDate(o.createdAt, lang);
+                return (
+                  <li key={o.id}>
+                    <Link href={`/order-status?orderId=${o.id}`} className="group flex items-start gap-4 py-5">
+                      <div className="min-w-0 flex-1">
+                        <p className="g-label flex items-center gap-2 text-g-ink-3">
+                          {s.live && <span className="g-breathe h-1.5 w-1.5 rounded-full bg-g-brand" aria-hidden="true" />}
+                          <span className={s.live ? "text-g-brand" : ""}>{t(s.key)}</span>
+                          <span aria-hidden="true">·</span>
+                          <span className="tabular">
+                            {when} {formatTime(o.createdAt, lang)}
+                          </span>
+                        </p>
+                        <p className="font-dish mt-1.5 truncate text-[24px] leading-tight">{o.restaurant?.name ?? "—"}</p>
+                        <p className="mt-1 line-clamp-1 text-[14px] font-light text-g-ink-2">
+                          {o.items.map((i) => `${i.qty}× ${i.name}`).join(", ")}
+                        </p>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1 pt-6">
+                        <span className="tabular text-[15px]">{formatPrice(o.total, lang)}</span>
+                        <Icon
+                          name={dir === "rtl" ? "chevron_left" : "chevron_right"}
+                          size={20}
+                          className="text-g-ink-3 transition-transform group-hover:translate-x-0.5"
+                        />
+                      </div>
+                    </Link>
+                    {o.status !== "cancelled" && savedOrder(o.id) && savedOrder(o.id)?.slug === slug && (
+                      <button type="button" onClick={() => again(o.id)} disabled={busyId === o.id} className="mb-5 inline-flex min-h-11 items-center gap-2 rounded-full border border-g-ink px-5 text-[14px] font-medium hover:bg-g-ink hover:text-g-on-ink disabled:opacity-50">
+                        <Icon name="replay" size={18} />
+                        {t("reorderBtn")}
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
           )}
-        </div>
-        {ordersLoading ? (
-          <div className="flex justify-center py-xl">
-            <span className="material-symbols-outlined animate-spin text-primary" style={{ fontSize: "32px" }}>progress_activity</span>
-          </div>
-        ) : orders.length === 0 ? (
-          <div className="text-center py-xl text-on-surface-variant">
-            <span className="material-symbols-outlined mb-md" style={{ fontSize: "48px" }}>receipt_long</span>
-            <p className="font-bold">No orders yet</p>
-            <p className="text-sm mt-xs">Your order history will appear here</p>
-          </div>
-        ) : (
-          <div className="space-y-md">
-            {displayedOrders.map((order) => (
-              <div key={order.id} className="bg-surface-container-lowest rounded-2xl p-md border border-outline-variant shadow-sm flex flex-col gap-sm">
-                <div className="flex justify-between items-start">
-                  <div>
-                    <p className="font-bold">{formatDate(order.createdAt)}</p>
-                    <p className="text-xs mt-1" style={{ color: "var(--color-on-surface-variant)" }}>
-                      Order #{order.id.slice(-4).toUpperCase()}
-                      {order.table ? ` · Table ${order.table.number}` : " · Takeaway"}
-                    </p>
-                  </div>
-                  <div className="text-right">
-                    <p className="font-price-display font-bold" style={{ color: "var(--color-primary)" }}>
-                      {order.total.toLocaleString()} DZD
-                    </p>
-                    <span className={`text-xs font-bold px-sm py-[2px] rounded-full ${
-                      order.status === "completed" ? "bg-green-100 text-green-800" :
-                      order.status === "cancelled" ? "bg-red-100 text-red-800" :
-                      "bg-amber-100 text-amber-800"
-                    }`}>{order.status}</span>
-                  </div>
-                </div>
-                <p className="text-sm line-clamp-1" style={{ color: "var(--color-on-surface-variant)" }}>
-                  {order.items?.map(i => `${i.qty}× ${i.name}`).join(", ")}
-                </p>
-                <div className="flex justify-between items-center mt-sm pt-sm" style={{ borderTop: "1px solid var(--color-outline-variant)" }}>
-                  <Link href={`/receipt/${order.id}`} className="flex items-center gap-xs text-sm font-bold hover:opacity-80 transition-all"
-                    style={{ color: "var(--color-on-surface-variant)" }}>
-                    <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>receipt_long</span>
-                    Receipt
-                  </Link>
-                  <button
-                    onClick={() => setReorderModal(order)}
-                    className="flex items-center gap-xs font-bold text-sm hover:opacity-80 transition-all"
-                    style={{ color: "var(--color-primary)" }}>
-                    <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>replay</span>
-                    Reorder
-                  </button>
-                </div>
-              </div>
+        </section>
+
+        <section className="mt-14" aria-labelledby="lang-h">
+          <h2 id="lang-h" className="g-label text-g-ink-3">
+            {t("language")}
+          </h2>
+          <div role="radiogroup" aria-labelledby="lang-h" className="mt-3 divide-y divide-g-line border-y border-g-line">
+            {GUEST_LANGS.map((l) => (
+              <button
+                key={l}
+                type="button"
+                role="radio"
+                aria-checked={lang === l}
+                lang={l}
+                onClick={() => setLang(l)}
+                className="flex min-h-14 w-full items-center justify-between text-start"
+              >
+                <span className="font-dish text-[22px]">{LANG_NAME[l]}</span>
+                {lang === l && <Icon name="check" size={20} className="text-g-brand" />}
+              </button>
             ))}
           </div>
-        )}
-      </section>
-
-      {/* ── Redeem Modal ── */}
-      {showRedeemModal && (
-        <div className="fixed inset-0 w-full h-full z-[60] flex items-end justify-center bg-black/50 backdrop-blur-sm">
-          <div className="bg-background w-full max-w-[600px] rounded-t-3xl p-xl shadow-2xl">
-            <h2 className="font-display-md text-2xl font-bold mb-xs">Redeem Points</h2>
-            <p className="text-on-surface-variant mb-xl">You have <strong>{points.toLocaleString()} pts</strong>. Choose a reward to redeem.</p>
-            <div className="space-y-sm mb-xl">
-              {[
-                { pts: 500, label: "10% off your next order" },
-                { pts: 1000, label: "Free delivery or dessert" },
-                { pts: 2000, label: "Free starter for the table" },
-              ].map((r) => (
-                <div key={r.pts} className="flex justify-between items-center p-md rounded-2xl border border-outline-variant"
-                  style={{ backgroundColor: points >= r.pts ? "var(--color-surface-container-lowest)" : "var(--color-surface-container)", opacity: points >= r.pts ? 1 : 0.4 }}>
-                  <div>
-                    <p className="font-bold">{r.label}</p>
-                    <p className="text-xs text-on-surface-variant">{r.pts} points</p>
-                  </div>
-                  <button disabled={points < r.pts} onClick={() => showToast(`🎉 Redeemed: ${r.label}`) }
-                    className="px-md py-xs rounded-full text-xs font-bold text-white transition-all hover:opacity-90 disabled:opacity-40"
-                    style={{ background: "linear-gradient(135deg, var(--color-primary), var(--color-primary-container))" }}>
-                    Redeem
-                  </button>
-                </div>
-              ))}
-            </div>
-            <button onClick={() => setShowRedeemModal(false)}
-              className="w-full py-md rounded-2xl font-bold border border-outline-variant hover:bg-surface-container transition-colors">
-              Cancel
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* ── Reorder Modal ── */}
-      {reorderModal && (
-        <div className="fixed inset-0 w-full h-full z-[60] flex items-end justify-center bg-black/50 backdrop-blur-sm">
-          <div className="bg-background w-full max-w-[600px] rounded-t-3xl p-xl shadow-2xl">
-            <h2 className="font-display-md text-2xl font-bold mb-xs">Reorder</h2>
-            <p className="text-on-surface-variant mb-lg">Add the following items to your cart?</p>
-            <div className="space-y-xs mb-xl">
-              {reorderModal.items.map((item) => (
-                <div key={item.name} className="flex items-center gap-sm text-sm font-bold">
-                  <span className="material-symbols-outlined text-primary" style={{ fontSize: "16px", fontVariationSettings: "'FILL' 1" }}>restaurant_menu</span>
-                  {item.qty}× {item.name}
-                </div>
-              ))}
-            </div>
-            <div className="flex gap-sm">
-              <button onClick={() => setReorderModal(null)} className="flex-1 py-md rounded-2xl font-bold border border-outline-variant hover:bg-surface-container transition-colors">Cancel</button>
-              <button onClick={handleReorder}
-                className="flex-[2] py-md rounded-2xl font-bold text-white transition-all hover:opacity-90 active:scale-95"
-                style={{ background: "linear-gradient(135deg, var(--color-primary), var(--color-primary-container))" }}>
-                Add to Cart
+        </section>
+        <section className="mt-14" aria-labelledby="theme-h">
+          <h2 id="theme-h" className="g-label text-g-ink-3">
+            {t("appearance")}
+          </h2>
+          <div role="radiogroup" aria-labelledby="theme-h" className="mt-3 divide-y divide-g-line border-y border-g-line">
+            {themes.map((o) => (
+              <button
+                key={o.value}
+                type="button"
+                role="radio"
+                aria-checked={pref === o.value}
+                onClick={() => setTheme(o.value)}
+                className="flex min-h-14 w-full items-center justify-between text-start"
+              >
+                <span className="font-dish text-[22px]">{o.label}</span>
+                {pref === o.value && <Icon name="check" size={20} className="text-g-brand" />}
               </button>
-            </div>
+            ))}
           </div>
-        </div>
-      )}
-
-      {toast && (
-        <div className="fixed bottom-24 left-1/2 -translate-x-1/2 z-[100] animate-fade-up">
-          <div className="px-lg py-md rounded-2xl shadow-2xl font-bold text-sm text-white"
-            style={{ background: "linear-gradient(135deg, var(--color-primary), var(--color-primary-container))" }}>
-            {toast}
-          </div>
-        </div>
-      )}
-
-      <BottomNav cartCount={0} />
+        </section>
+      </main>
+      {toast.node}
     </div>
   );
 }

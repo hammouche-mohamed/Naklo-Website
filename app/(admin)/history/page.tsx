@@ -1,259 +1,241 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Card, PageHeader } from "@/components/admin/AdminShell";
+import { Drawer, Empty, Icon, SButton, StatusDot, Tabs } from "@/components/staff/ui";
+import type { StaffOrder } from "@/components/staff/types";
+import { useAdminT, type AdminKey } from "@/lib/admin/i18n";
 
-interface Order {
-  id: string;
-  date: string;
-  time: string;
-  table: string;
-  status: string;
-  total: string;
-  payment: string;
-}
+type Status = "all" | "completed" | "cancelled";
+const STATUS_KEY: Record<string, AdminKey> = {
+  new: "statusNew",
+  preparing: "statusPreparing",
+  ready: "statusReady",
+  completed: "statusCompleted",
+  cancelled: "statusCancelled",
+};
 
-const DATE_FILTERS = ["All Time", "Today", "Yesterday", "Last 7 Days"];
-const STATUS_FILTERS = ["All", "Completed", "Refunded", "Cancelled"];
+const iso = (d: Date) => d.toISOString().slice(0, 10);
 
 export default function HistoryPage() {
-  const [orders, setOrders] = useState<Order[]>([]);
-  const [search, setSearch] = useState("");
-  const [dateFilter, setDateFilter] = useState("All Time");
-  const [statusFilter, setStatusFilter] = useState("All");
-  const [showDateMenu, setShowDateMenu] = useState(false);
-  const [showStatusMenu, setShowStatusMenu] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isRefreshing, setIsRefreshing] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
+  const { t, price, date, time } = useAdminT();
+  const [from, setFrom] = useState(() => iso(new Date(Date.now() - 6 * 86400000)));
+  const [to, setTo] = useState(() => iso(new Date()));
+  const [status, setStatus] = useState<Status>("all");
+  const [query, setQuery] = useState("");
+  const [orders, setOrders] = useState<StaffOrder[] | null>(null);
+  const [open, setOpen] = useState<StaffOrder | null>(null);
 
-  const fetchOrders = async (showRefreshIndicator = true) => {
-    if (showRefreshIndicator) setIsRefreshing(true);
+  const load = useCallback(async () => {
+    setOrders(null);
+    const p = new URLSearchParams({ from, to });
+    if (status !== "all") p.set("status", status);
     try {
-      const res = await fetch("/api/orders");
-      if (res.ok) {
-        const data = await res.json();
-        const formatted = (data.orders || []).map((o: any) => {
-          const createdDate = new Date(o.createdAt);
-          const today = new Date();
-          const yesterday = new Date(today);
-          yesterday.setDate(yesterday.getDate() - 1);
-          
-          let dateLabel = "Today";
-          if (createdDate.toDateString() === yesterday.toDateString()) dateLabel = "Yesterday";
-          else if (createdDate.toDateString() !== today.toDateString()) dateLabel = createdDate.toLocaleDateString();
-          
-          const timeLabel = createdDate.toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" });
-          
-          return {
-            id: `#${o.id.slice(-4).toUpperCase()}`,
-            date: dateLabel,
-            time: timeLabel,
-            table: o.table?.number || o.orderType === "takeaway" ? "Takeaway" : "N/A",
-            status: o.status.charAt(0).toUpperCase() + o.status.slice(1),
-            total: `${(o.total || 0).toLocaleString()} DZD`,
-            payment: "Card",
-          };
-        });
-        setOrders(formatted);
-        if (showRefreshIndicator) showToast("✅ Order history refreshed!");
-      } else {
-        showToast("❌ Failed to load orders");
-      }
-    } catch (err) {
-      showToast("❌ Network error loading orders");
-    } finally {
-      setIsLoading(false);
-      setIsRefreshing(false);
+      const r = await fetch(`/api/orders?${p}`, { cache: "no-store" });
+      setOrders(r.ok ? (await r.json()).orders ?? [] : []);
+    } catch {
+      setOrders([]);
     }
-  };
+  }, [from, to, status]);
 
   useEffect(() => {
-    fetchOrders(false);
-  }, []);
+    load();
+  }, [load]);
 
-  const showToast = (msg: string) => {
-    setToast(msg);
-    setTimeout(() => setToast(null), 3000);
-  };
+  const q = query.trim().toLowerCase();
+  const rows = useMemo(
+    () =>
+      (orders ?? []).filter(
+        (o) =>
+          !q ||
+          o.id.toLowerCase().includes(q) ||
+          (o.table?.number ?? "").toLowerCase().includes(q) ||
+          o.items.some((i) => i.name.toLowerCase().includes(q))
+      ),
+    [orders, q]
+  );
+  const revenue = rows.filter((o) => o.status !== "cancelled").reduce((s, o) => s + o.total, 0);
 
-  const filtered = orders.filter((o) => {
-    const matchSearch = o.id.includes(search) || o.table.toLowerCase().includes(search.toLowerCase());
-    const matchDate = dateFilter === "All Time" || o.date === dateFilter;
-    const matchStatus = statusFilter === "All" || o.status === statusFilter;
-    return matchSearch && matchDate && matchStatus;
-  });
-
-  if (isLoading) {
-    return (
-      <div className="h-full flex items-center justify-center">
-        <span className="material-symbols-outlined animate-spin text-primary" style={{ fontSize: "36px" }}>progress_activity</span>
-      </div>
-    );
-  }
-
-  const handleExport = () => {
-    const csv = ["Order ID,Date,Time,Table,Status,Total,Payment",
-      ...filtered.map((o) => `${o.id},${o.date},${o.time},${o.table},${o.status},${o.total},${o.payment}`)
-    ].join("\n");
-    const blob = new Blob([csv], { type: "text/csv" });
-    const url = URL.createObjectURL(blob);
+  const exportCsv = () => {
+    const head = ["date", "time", "order", "type", "table", "items", "total_dzd", "status", "paid"];
+    const lines = rows.map((o) => [
+      o.createdAt.slice(0, 10),
+      time(o.createdAt),
+      o.id.slice(-6).toUpperCase(),
+      o.orderType ?? "",
+      o.table?.number ?? "",
+      o.items.map((i) => `${i.qty}x ${i.name}`).join(" | "),
+      o.total,
+      o.status,
+      o.paidAt ? "yes" : "no",
+    ]);
+    const csv = [head, ...lines].map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n");
+    const url = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" }));
     const a = document.createElement("a");
-    a.href = url; a.download = "order_history.csv"; a.click();
-    showToast("✅ CSV exported successfully!");
+    a.href = url;
+    a.download = `naklo-orders-${from}_${to}.csv`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
   };
 
-  const statusStyle: Record<string, string> = {
-    Completed: "bg-green-100 text-green-800 border-green-200",
-    Refunded:  "bg-amber-100 text-amber-800 border-amber-200",
-    Cancelled: "bg-red-100 text-red-800 border-red-200",
-  };
+  const input = "h-11 rounded-[10px] border border-s-line bg-s-surface px-3 text-[14px] text-s-ink focus:border-s-line-strong focus:outline-none";
 
   return (
-    <div className="h-full flex flex-col">
-      <div className="flex justify-between items-center mb-xl">
-        <div>
-          <h1 className="text-display-sm font-bold text-on-background">Order History</h1>
-          <p className="text-body-md mt-xs text-on-surface-variant">Full history of past orders, transactions, and refunds.</p>
-        </div>
-        <div className="flex gap-sm">
-          <button
-            onClick={() => fetchOrders()}
-            disabled={isRefreshing}
-            className="px-lg py-sm rounded-xl font-bold transition-all hover:bg-surface-container-high border border-outline-variant flex items-center gap-sm disabled:opacity-60">
-            <span className="material-symbols-outlined" style={{ fontSize: "18px", fontVariationSettings: isRefreshing ? "'FILL' 1" : "normal" }}>
-              {isRefreshing ? "progress_activity" : "refresh"}
+    <div className="mx-auto max-w-[80rem]">
+      <PageHeader
+        title={t("history")}
+        sub={
+          orders ? (
+            <span className="tabular">
+              {t("orders", { n: rows.length })} · {price(revenue)}
             </span>
-            {isRefreshing ? "Refreshing…" : "Refresh"}
-          </button>
-          <button
-            onClick={handleExport}
-            className="px-lg py-sm rounded-xl font-bold transition-all hover:bg-surface-container-high border border-outline-variant flex items-center gap-sm">
-            <span className="material-symbols-outlined" style={{ fontSize: "18px" }}>download</span>
-            Export CSV
-          </button>
-        </div>
+          ) : (
+            t("loading")
+          )
+        }
+        actions={
+          <SButton onClick={exportCsv} disabled={!rows.length}>
+            <Icon name="download" size={18} />
+            {t("export")}
+          </SButton>
+        }
+      />
+
+      <div className="mb-5 flex flex-wrap items-end gap-3">
+        <label className="flex flex-col gap-1 text-[12px] text-s-ink-3">
+          {t("from")}
+          <input type="date" value={from} max={to} onChange={(e) => setFrom(e.target.value)} className={`${input} tabular`} />
+        </label>
+        <label className="flex flex-col gap-1 text-[12px] text-s-ink-3">
+          {t("to")}
+          <input type="date" value={to} min={from} max={iso(new Date())} onChange={(e) => setTo(e.target.value)} className={`${input} tabular`} />
+        </label>
+        <label className="flex h-11 min-w-[220px] flex-1 items-center gap-2 rounded-[10px] border border-s-line bg-s-surface px-3 focus-within:border-s-line-strong">
+          <Icon name="search" size={20} className="text-s-ink-3" />
+          <span className="sr-only">{t("search")}</span>
+          <input
+            type="search"
+            name="history-search"
+            autoComplete="off"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t("search")}
+            className="h-full w-full bg-transparent text-[14px] placeholder:text-s-ink-3 focus:outline-none"
+          />
+        </label>
+        <Tabs<Status>
+          label={t("status")}
+          value={status}
+          onChange={setStatus}
+          options={[
+            { value: "all", label: t("all") },
+            { value: "completed", label: t("statusCompleted") },
+            { value: "cancelled", label: t("statusCancelled") },
+          ]}
+        />
       </div>
 
-      {/* Toolbar */}
-      <div className="flex items-center justify-between mb-lg">
-        <div className="relative w-[300px]">
-          <span className="material-symbols-outlined absolute left-sm top-1/2 -translate-y-1/2 text-on-surface-variant">search</span>
-          <input type="text" placeholder="Search by Order ID or Table..."
-            value={search} onChange={(e) => setSearch(e.target.value)}
-            className="w-full pl-[40px] pr-md py-sm rounded-xl bg-surface-container-lowest border border-outline-variant focus:outline-none focus:border-primary transition-colors" />
-        </div>
-        <div className="flex gap-sm">
-          {/* Date filter dropdown */}
-          <div className="relative">
-            <button
-              onClick={() => { setShowDateMenu(!showDateMenu); setShowStatusMenu(false); }}
-              className="px-md py-sm rounded-xl bg-surface-container-lowest border border-outline-variant flex items-center gap-xs font-bold text-sm">
-              <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>calendar_month</span>
-              {dateFilter}
-              <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>expand_more</span>
-            </button>
-            {showDateMenu && (
-              <div className="absolute right-0 top-full mt-xs rounded-2xl shadow-xl z-20 overflow-hidden border border-outline-variant"
-                style={{ backgroundColor: "var(--color-surface-container-lowest)", minWidth: "160px" }}>
-                {DATE_FILTERS.map((f) => (
-                  <button key={f} onClick={() => { setDateFilter(f); setShowDateMenu(false); }}
-                    className="w-full text-left px-md py-sm text-sm font-bold hover:bg-surface-container transition-colors"
-                    style={{ color: dateFilter === f ? "var(--color-primary)" : "var(--color-on-surface)" }}>
-                    {f}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-          {/* Status filter dropdown */}
-          <div className="relative">
-            <button
-              onClick={() => { setShowStatusMenu(!showStatusMenu); setShowDateMenu(false); }}
-              className="px-md py-sm rounded-xl bg-surface-container-lowest border border-outline-variant flex items-center gap-xs font-bold text-sm">
-              <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>filter_list</span>
-              {statusFilter}
-              <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>expand_more</span>
-            </button>
-            {showStatusMenu && (
-              <div className="absolute right-0 top-full mt-xs rounded-2xl shadow-xl z-20 overflow-hidden border border-outline-variant"
-                style={{ backgroundColor: "var(--color-surface-container-lowest)", minWidth: "140px" }}>
-                {STATUS_FILTERS.map((f) => (
-                  <button key={f} onClick={() => { setStatusFilter(f); setShowStatusMenu(false); }}
-                    className="w-full text-left px-md py-sm text-sm font-bold hover:bg-surface-container transition-colors"
-                    style={{ color: statusFilter === f ? "var(--color-primary)" : "var(--color-on-surface)" }}>
-                    {f}
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Summary chips */}
-      <div className="flex gap-sm mb-lg">
-        {[
-          { label: "Total Revenue", value: `${filtered.filter(o => o.status === "Completed").reduce((a, o) => a + parseInt(o.total.replace(/[^0-9]/g,"")), 0).toLocaleString()} DZD`, color: "var(--color-primary)" },
-          { label: "Orders", value: filtered.length.toString(), color: "var(--color-on-surface)" },
-          { label: "Refunds", value: filtered.filter(o => o.status === "Refunded").length.toString(), color: "#d97706" },
-        ].map((s) => (
-          <div key={s.label} className="flex items-center gap-sm px-md py-sm rounded-xl text-sm font-bold"
-            style={{ backgroundColor: "var(--color-surface-container)", color: s.color }}>
-            {s.label}: {s.value}
-          </div>
-        ))}
-      </div>
-
-      {/* Table */}
-      <div className="flex-1 bg-surface-container-lowest rounded-3xl border border-outline-variant shadow-sm overflow-hidden flex flex-col">
-        <div className="grid grid-cols-6 gap-md p-md bg-surface-container font-label-md font-bold text-on-surface-variant uppercase tracking-wider"
-          style={{ borderBottom: "1px solid var(--color-outline-variant)" }}>
-          <div className="col-span-1">Order ID</div>
-          <div className="col-span-1">Date & Time</div>
-          <div className="col-span-1">Table</div>
-          <div className="col-span-1">Status</div>
-          <div className="col-span-1">Total</div>
-          <div className="col-span-1 text-right">Payment</div>
-        </div>
-        <div className="flex-1 overflow-y-auto custom-scrollbar">
-          {filtered.map((order, idx) => (
-            <div key={order.id}
-              className="grid grid-cols-6 gap-md p-md items-center transition-colors hover:bg-surface-container-low"
-              style={{ borderBottom: idx < filtered.length - 1 ? "1px solid var(--color-outline-variant)" : "none" }}>
-              <div className="col-span-1 font-bold text-primary">{order.id}</div>
-              <div className="col-span-1 text-sm">{order.date} {order.time}</div>
-              <div className="col-span-1 font-bold">{order.table}</div>
-              <div className="col-span-1">
-                <span className={`px-sm py-[2px] rounded-full text-xs font-bold border ${statusStyle[order.status] ?? ""}`}>
-                  {order.status}
-                </span>
-              </div>
-              <div className="col-span-1 font-price-display font-bold">{order.total}</div>
-              <div className="col-span-1 flex justify-end items-center gap-xs text-sm font-bold">
-                <span className="material-symbols-outlined text-on-surface-variant" style={{ fontSize: "16px" }}>
-                  {order.payment === "Card" ? "credit_card" : order.payment === "Cash" ? "payments" : "cancel"}
-                </span>
-                {order.payment}
-              </div>
-            </div>
+      {orders === null ? (
+        <div className="flex flex-col gap-2" aria-busy="true">
+          {[0, 1, 2, 3, 4].map((i) => (
+            <div key={i} className="h-14 animate-pulse rounded-[12px] bg-s-surface" />
           ))}
-          {filtered.length === 0 && (
-            <div className="flex flex-col items-center justify-center py-2xl text-on-surface-variant">
-              <span className="material-symbols-outlined mb-md" style={{ fontSize: "48px" }}>search_off</span>
-              <p className="font-bold">No orders match your filters</p>
-            </div>
-          )}
         </div>
-      </div>
-
-      {toast && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[100] animate-fade-up">
-          <div className="px-lg py-md rounded-2xl shadow-2xl font-bold text-sm text-white"
-            style={{ background: "linear-gradient(135deg, var(--color-primary), var(--color-primary-container))" }}>
-            {toast}
-          </div>
-        </div>
+      ) : rows.length === 0 ? (
+        <Empty icon="history" title={t("noOrders")} />
+      ) : (
+        <Card>
+          <table className="w-full text-[14px]">
+            <thead className="hidden border-b border-s-line text-start text-[11px] uppercase tracking-[0.12em] text-s-ink-3 md:table-header-group">
+              <tr>
+                <th scope="col" className="px-5 py-3 text-start font-medium">{t("date")}</th>
+                <th scope="col" className="px-3 py-3 text-start font-medium">#</th>
+                <th scope="col" className="px-3 py-3 text-start font-medium">{t("type")}</th>
+                <th scope="col" className="px-3 py-3 text-start font-medium">{t("details")}</th>
+                <th scope="col" className="px-3 py-3 text-start font-medium">{t("status")}</th>
+                <th scope="col" className="px-5 py-3 text-end font-medium">{t("total")}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-s-line">
+              {rows.map((o) => (
+                <tr
+                  key={o.id}
+                  onClick={() => setOpen(o)}
+                  className="grid cursor-pointer grid-cols-[1fr_auto] gap-x-3 px-5 py-3 hover:bg-s-hover md:table-row md:p-0"
+                >
+                  <td className="tabular text-s-ink-2 md:px-5 md:py-3">
+                    {date(o.createdAt, { day: "numeric", month: "short" })} · {time(o.createdAt)}
+                  </td>
+                  <td className="tabular hidden text-s-ink-3 md:table-cell md:px-3">#{o.id.slice(-4).toUpperCase()}</td>
+                  <td className="order-3 md:order-none md:px-3">{o.table ? `${t("table")} ${o.table.number}` : t("takeaway")}</td>
+                  <td className="order-5 col-span-2 truncate text-s-ink-3 md:order-none md:max-w-[320px] md:px-3">
+                    <button type="button" className="text-start hover:underline" onClick={() => setOpen(o)}>
+                      {o.items.map((i) => `${i.qty}× ${i.name}`).join(", ")}
+                    </button>
+                  </td>
+                  <td className="order-4 md:order-none md:px-3">
+                    <span className="inline-flex items-center gap-1.5 text-[13px] text-s-ink-2">
+                      <StatusDot status={o.status} />
+                      {t(STATUS_KEY[o.status] ?? "statusNew")}
+                      {o.paidAt && <Icon name="payments" size={15} className="text-s-free" />}
+                    </span>
+                  </td>
+                  <td className={`tabular order-2 text-end md:order-none md:px-5 ${o.status === "cancelled" ? "text-s-ink-3 line-through" : ""}`}>
+                    {price(o.total)}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Card>
       )}
+
+      <Drawer open={!!open} onClose={() => setOpen(null)} label={t("details")} width={480}>
+        {open && (
+          <>
+            <div className="flex items-start justify-between border-b border-s-line px-6 py-5">
+              <div>
+                <p className="tabular text-[12px] text-s-ink-3">
+                  #{open.id.slice(-6).toUpperCase()} · {date(open.createdAt, { day: "numeric", month: "long", year: "numeric" })} · {time(open.createdAt)}
+                </p>
+                <h2 className="font-dish mt-1 text-[34px] leading-none">{open.table ? `${t("table")} ${open.table.number}` : t("takeaway")}</h2>
+              </div>
+              <button type="button" onClick={() => setOpen(null)} aria-label={t("close")} className="grid h-10 w-10 place-items-center rounded-[10px] hover:bg-s-hover">
+                <Icon name="close" size={22} />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto px-6 py-5">
+              <p className="flex items-center gap-2 text-[13px] text-s-ink-2">
+                <StatusDot status={open.status} />
+                {t(STATUS_KEY[open.status] ?? "statusNew")} · {open.paidAt ? t("paid") : t("unpaid")}
+              </p>
+              <ul className="mt-4 divide-y divide-s-line border-y border-s-line">
+                {open.items.map((it) => (
+                  <li key={it.id} className="flex justify-between gap-3 py-3 text-[14px]">
+                    <span className="min-w-0">
+                      <span className="tabular me-2 text-s-ink-3">{it.qty}×</span>
+                      {it.name}
+                      {it.notes && <span className="block ps-6 text-[12px] text-s-ink-3">{it.notes}</span>}
+                    </span>
+                    <span className="tabular shrink-0">{price(it.price * it.qty)}</span>
+                  </li>
+                ))}
+              </ul>
+              {open.specialInstructions && <p className="mt-4 rounded-[10px] bg-s-raised px-3 py-2 text-[13px] text-s-ink-2">{open.specialInstructions}</p>}
+              <div className="mt-5 flex items-baseline justify-between">
+                <span className="s-label text-s-ink-3">{t("total")}</span>
+                <span className="tabular font-dish text-[30px]">{price(open.total)}</span>
+              </div>
+            </div>
+            <div className="border-t border-s-line px-6 py-4">
+              <SButton className="w-full" onClick={() => window.open(`/receipt/${open.id}`, "_blank")}>
+                <Icon name="receipt_long" size={18} />
+                {t("receipt")}
+              </SButton>
+            </div>
+          </>
+        )}
+      </Drawer>
     </div>
   );
 }

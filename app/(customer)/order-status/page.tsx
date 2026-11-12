@@ -1,446 +1,373 @@
 "use client";
 
-import { useEffect, useState, Suspense } from "react";
+import { useCallback, useEffect, useRef, useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
-import BottomNav from "@/components/shared/BottomNav";
-import { t, isRTL, type Lang } from "@/lib/translations";
+import { Icon, Sheet, PrimaryButton, GhostButton, useToast } from "@/components/guest/ui";
+import { useGuestLang, formatPrice, formatTime, type GuestKey } from "@/lib/guest/i18n";
+import { rememberOrder } from "@/lib/guest/cart";
 import { playAlert, unlockAudio } from "@/lib/sounds";
 
-type OrderStatus = "new" | "preparing" | "ready" | "completed" | "cancelled";
+type Status = "new" | "preparing" | "ready" | "completed" | "cancelled";
 
 interface Order {
   id: string;
-  status: OrderStatus;
+  status: Status;
   total: number;
+  orderType?: string;
   estimatedWaitMins: number;
   createdAt: string;
+  startedAt?: string | null;
+  readyAt?: string | null;
+  servedAt?: string | null;
+  avgPrepMins?: number | null;
+  review?: { rating: number } | null;
   table?: { number: string } | null;
-  items: { name: string; qty: number; price: number }[];
+  restaurant?: { name: string } | null;
+  items: { name: string; qty: number; price: number; notes?: string | null }[];
 }
 
-const STATUS_STEP: Record<OrderStatus, number> = {
-  new: 0,
-  preparing: 1,
-  ready: 2,
-  completed: 3,
-  cancelled: -1,
-};
+const STEPS: { status: Status; key: GuestKey }[] = [
+  { status: "new", key: "stepReceived" },
+  { status: "preparing", key: "stepPreparing" },
+  { status: "ready", key: "stepReady" },
+  { status: "completed", key: "stepServed" },
+];
+const STEP_INDEX: Record<Status, number> = { new: 0, preparing: 1, ready: 2, completed: 3, cancelled: -1 };
 
-/** Live elapsed time hook — updates every second */
-function useElapsed(createdAt?: string): string {
-  const [elapsed, setElapsed] = useState("");
+function useElapsedMinutes(iso?: string) {
+  const [mins, setMins] = useState<number | null>(null);
   useEffect(() => {
-    if (!createdAt) return;
-    const update = () => {
-      const diffMs = Date.now() - new Date(createdAt).getTime();
-      const totalSecs = Math.floor(diffMs / 1000);
-      const mins = Math.floor(totalSecs / 60);
-      const secs = totalSecs % 60;
-      if (mins === 0) setElapsed(`${secs}s`);
-      else setElapsed(`${mins}m ${secs}s`);
-    };
-    update();
-    const id = setInterval(update, 1000);
+    if (!iso) return;
+    const tick = () => setMins(Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60000)));
+    tick();
+    const id = setInterval(tick, 15000);
     return () => clearInterval(id);
-  }, [createdAt]);
-  return elapsed;
+  }, [iso]);
+  return mins;
 }
 
-function OrderStatusContent() {
-  const searchParams = useSearchParams();
-  const orderId = searchParams.get("orderId");
+function StatusContent() {
+  const orderId = useSearchParams().get("orderId");
+  const { lang, t, dir } = useGuestLang();
+  const toast = useToast();
 
   const [order, setOrder] = useState<Order | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [lang, setLang] = useState<Lang>("fr");
-  const tl = (key: Parameters<typeof t>[1]) => t(lang, key);
-  const rtl = isRTL(lang);
-  const elapsed = useElapsed(order?.createdAt);
-  const [prevStatus, setPrevStatus] = useState<OrderStatus | null>(null);
-  const [soundEnabled, setSoundEnabled] = useState(true);
-  const [isCancelling, setIsCancelling] = useState(false);
+  const [state, setState] = useState<"loading" | "ready" | "missing">("loading");
+  const [cancelOpen, setCancelOpen] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const [stars, setStars] = useState(0);
+  const [comment, setComment] = useState("");
+  const [rated, setRated] = useState<number | null>(null);
+  const [rating, setRating] = useState(false);
+  const prevStatus = useRef<Status | null>(null);
+  const elapsed = useElapsedMinutes(order?.createdAt);
 
-  useEffect(() => {
-    const savedLang = localStorage.getItem("naklo_lang") as Lang | null;
-    if (savedLang) setLang(savedLang);
-  }, []);
-
-  useEffect(() => {
-    const loadSettings = async () => {
-      try {
-        const res = await fetch("/api/admin/settings", { credentials: "same-origin" });
-        if (!res.ok) return;
-        const data = await res.json();
-        setSoundEnabled(data.restaurant?.settings?.notifSoundAlerts ?? true);
-      } catch {
-        // ignore
-      }
-    };
-    const unlockOnInteraction = () => {
-      unlockAudio();
-    };
-    window.addEventListener("pointerdown", unlockOnInteraction, { once: true });
-    window.addEventListener("keydown", unlockOnInteraction, { once: true });
-    loadSettings();
-    return () => {
-      window.removeEventListener("pointerdown", unlockOnInteraction);
-      window.removeEventListener("keydown", unlockOnInteraction);
-    };
-  }, []);
-
-  const fetchOrder = async () => {
-    if (!orderId) return;
+  const load = useCallback(async () => {
+    if (!orderId) return setState("missing");
     try {
-      const res = await fetch(`/api/orders/${orderId}`);
-      if (!res.ok) throw new Error("Order not found");
-      const data = await res.json();
-      const fetchedOrder = data.order;
-      setOrder(fetchedOrder);
-
-      if (prevStatus && prevStatus !== fetchedOrder.status && fetchedOrder.status === "ready" && soundEnabled) {
-        await unlockAudio();
-        await playAlert("ready");
+      const res = await fetch(`/api/orders/${orderId}`, { cache: "no-store" });
+      if (!res.ok) throw new Error();
+      const { order: o } = await res.json();
+      if (prevStatus.current && prevStatus.current !== o.status && o.status === "ready") {
+        unlockAudio().then(() => playAlert("ready")).catch(() => {});
+        if ("vibrate" in navigator) navigator.vibrate?.([120, 60, 120]);
       }
-      setPrevStatus(fetchedOrder.status);
+      prevStatus.current = o.status;
+      setOrder(o);
+      setState("ready");
     } catch {
-      setError("Could not load order. Please check your order ID.");
+      setState((s) => (s === "ready" ? s : "missing"));
+    }
+  }, [orderId]);
+
+  useEffect(() => {
+    if (orderId) rememberOrder(orderId);
+    load();
+    const id = setInterval(() => {
+      if (document.visibilityState === "visible") load();
+    }, 5000);
+    const unlock = () => unlockAudio();
+    window.addEventListener("pointerdown", unlock, { once: true });
+    return () => {
+      clearInterval(id);
+      window.removeEventListener("pointerdown", unlock);
+    };
+  }, [load, orderId]);
+
+  const sendReview = async () => {
+    if (!stars) return;
+    setRating(true);
+    try {
+      const res = await fetch(`/api/orders/${orderId}/review`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ rating: stars, comment }) });
+      if (!res.ok && res.status !== 409) throw new Error();
+      setRated(stars);
+    } catch {
+      toast.show(t("orderFailed"), "error");
     } finally {
-      setLoading(false);
+      setRating(false);
     }
   };
 
-  const handleCancelOrder = async () => {
-    const msg = lang === "ar" 
-      ? "هل أنت متأكد من إلغاء الطلب؟" 
-      : lang === "en" 
-      ? "Are you sure you want to cancel this order?" 
-      : "Êtes-vous sûr de vouloir annuler cette commande ?";
-    if (!confirm(msg)) return;
-
-    setIsCancelling(true);
+  const cancel = async () => {
+    setCancelling(true);
     try {
       const res = await fetch(`/api/orders/${orderId}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "cancel" }),
       });
-      if (res.ok) {
-        fetchOrder();
-      } else {
-        const data = await res.json();
-        alert(data.error || "Failed to cancel order");
-      }
+      if (!res.ok) throw new Error();
+      await load();
     } catch {
-      alert("Network error");
+      toast.show(t("cancelFailed"), "error");
     } finally {
-      setIsCancelling(false);
+      setCancelling(false);
+      setCancelOpen(false);
     }
   };
 
-  useEffect(() => {
-    fetchOrder();
-    // Poll every 5 seconds for continuous live updates
-    const interval = setInterval(fetchOrder, 5000);
-    return () => clearInterval(interval);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [orderId]);
-
-  // Step definitions with translated labels
-  const steps = [
-    {
-      id: "new",
-      label: lang === "ar" ? "تم استلام الطلب" : lang === "en" ? "Order Placed" : "Commande reçue",
-      icon: "receipt_long",
-    },
-    {
-      id: "preparing",
-      label: lang === "ar" ? "جارٍ التحضير" : lang === "en" ? "Kitchen Preparing" : "En préparation",
-      icon: "skillet",
-    },
-    {
-      id: "ready",
-      label: lang === "ar" ? "جاهز للتقديم" : lang === "en" ? "Ready to Serve" : "Prêt à servir",
-      icon: "room_service",
-    },
-    {
-      id: "completed",
-      label: lang === "ar" ? "مكتمل" : lang === "en" ? "Completed" : "Terminé",
-      icon: "check_circle",
-    },
-  ];
-
-  const activeStep = order ? (STATUS_STEP[order.status] ?? 0) : 0;
-
-  if (loading) {
+  if (state === "loading") {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
-        <div className="flex flex-col items-center gap-md">
-          <span className="material-symbols-outlined animate-spin text-primary" style={{ fontSize: "40px" }}>progress_activity</span>
-          <p className="text-on-surface-variant font-bold">{tl("loading")}</p>
-        </div>
+      <div dir={dir} className="guest grid place-items-center" aria-busy="true">
+        <p className="g-label g-breathe text-g-ink-3">{t("loading")}</p>
       </div>
     );
   }
 
-  if (error || !order) {
+  if (state === "missing" || !order) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background px-lg text-center">
+      <div dir={dir} className="guest grid place-items-center px-8 text-center">
         <div>
-          <span className="material-symbols-outlined text-error mb-md block" style={{ fontSize: "48px" }}>error_outline</span>
-          <p className="font-bold text-lg mb-sm">
-            {lang === "ar" ? "الطلب غير موجود" : lang === "en" ? "Order Not Found" : "Commande introuvable"}
-          </p>
-          <p className="text-on-surface-variant mb-xl">{error || tl("error")}</p>
-          <Link href="/menu" className="px-lg py-sm rounded-2xl font-bold text-white"
-            style={{ background: "linear-gradient(135deg, var(--color-primary), var(--color-primary-container))" }}>
-            {lang === "ar" ? "العودة للقائمة" : lang === "en" ? "Back to Menu" : "Retour au menu"}
+          <h1 className="font-dish text-[40px] leading-tight">{t("orderNotFound")}</h1>
+          <p className="mt-2 text-[15px] font-light text-g-ink-2">{t("orderNotFoundBody")}</p>
+          <Link href="/menu" className="mt-8 inline-flex min-h-[52px] items-center rounded-full bg-g-ink px-8 text-[15px] font-medium text-g-on-ink hover:opacity-90">
+            {t("browseMenu")}
           </Link>
         </div>
       </div>
     );
   }
 
-  const currentStep = steps[activeStep] ?? steps[0];
+  const idx = STEP_INDEX[order.status];
+  const cancelled = order.status === "cancelled";
+  const takeaway = order.orderType === "takeaway" || !order.table;
+  const ref = order.id.slice(-4).toUpperCase();
+  const live = !cancelled && order.status !== "completed";
 
-  const statusSubtitle =
-    order.status === "new"
-      ? (lang === "ar" ? "تم استلام طلبك!" : lang === "en" ? "Your order has been received!" : "Votre commande a été reçue !")
-      : order.status === "preparing"
-      ? (lang === "ar" ? "الشيف يجهّز وجبتك بعناية." : lang === "en" ? "The chef is preparing your meal with care." : "Le chef prépare votre repas avec soin.")
-      : order.status === "ready"
-      ? (lang === "ar" ? "طلبك جاهز للتقديم! 🎉" : lang === "en" ? "Your order is ready to be served! 🎉" : "Votre commande est prête à servir ! 🎉")
-      : order.status === "completed"
-      ? (lang === "ar" ? "بالهناء والشفاء! نراك قريباً." : lang === "en" ? "Enjoy your meal! Come back soon." : "Bon appétit ! À bientôt.")
-      : order.status === "cancelled"
-      ? (lang === "ar" ? "تم إلغاء الطلب بنجاح." : lang === "en" ? "Your order has been cancelled." : "Votre commande a été annulée.")
-      : "";
+  const headline: Record<Status, [GuestKey, GuestKey]> = {
+    new: ["statusNew", "statusNewBody"],
+    preparing: ["statusPreparing", "statusPreparingBody"],
+    ready: ["statusReady", takeaway ? "statusReadyTakeaway" : "statusReadyBody"],
+    completed: ["statusCompleted", "statusCompletedBody"],
+    cancelled: ["statusCancelled", "statusCancelledBody"],
+  };
+  const [titleKey, bodyKey] = headline[order.status];
+
+  // A real estimate: this restaurant's average time over the last two weeks, minus what has already passed
+  const usual = order.avgPrepMins ?? order.estimatedWaitMins;
+  const left = usual - (elapsed ?? 0);
+  const eta = order.status === "new" || order.status === "preparing" ? (left >= 2 ? t("eta", { n: Math.round(left) }) : (elapsed ?? 0) <= usual + 3 ? t("etaSoon") : t("etaLate")) : null;
+  const stepTimes = [order.createdAt, order.startedAt, order.readyAt, order.servedAt];
+  const doneReview = rated ?? order.review?.rating ?? null;
 
   return (
-    <div
-      className="bg-background text-on-background font-body-md min-h-screen pt-16 pb-24 px-lg flex flex-col items-center max-w-[600px] mx-auto"
-      dir={rtl ? "rtl" : "ltr"}
-    >
-      {/* Header */}
-      <header
-        className="w-full flex items-center justify-between py-md mb-xl fixed top-0 left-0 right-0 max-w-[600px] mx-auto px-lg"
-        style={{ backgroundColor: "var(--color-background)", zIndex: 10 }}
-      >
-        <Link href="/menu" className="w-10 h-10 rounded-full flex items-center justify-center transition-colors hover:bg-surface-container-high -ml-sm">
-          <span className="material-symbols-outlined" style={{ fontSize: "24px" }}>close</span>
-        </Link>
-        <span className="font-label-md font-bold text-center flex-1">
-          {lang === "ar" ? "طلب" : lang === "en" ? "Order" : "Commande"} #{order.id.slice(-6).toUpperCase()}
-        </span>
-        <div className="w-10" />
+    <div dir={dir} className="guest pb-16">
+      <header className="sticky top-0 z-30 bg-g-bg/95 backdrop-blur-xl">
+        <div className="mx-auto flex h-16 max-w-[36rem] items-center gap-2 px-3">
+          <Link href="/menu" aria-label={t("menu")} className="grid h-10 w-10 place-items-center rounded-full hover:bg-g-sunken">
+            <Icon name="close" size={22} />
+          </Link>
+          <p className="g-label tabular flex-1 text-center text-g-ink-2">{t("orderNo", { id: ref })}</p>
+          <Link href={`/receipt/${order.id}`} aria-label={t("receipt")} className="grid h-10 w-10 place-items-center rounded-full hover:bg-g-sunken">
+            <Icon name="receipt_long" size={22} />
+          </Link>
+        </div>
       </header>
 
-      <div className="w-full pt-12">
-        {/* Hero */}
-        <div className="text-center mb-xl w-full">
-          <div className="relative inline-flex items-center justify-center mb-md">
-            {order.status !== "completed" && (
-              <div
-                className="absolute inset-0 rounded-full animate-ping opacity-20"
-                style={{ backgroundColor: "var(--color-primary)", animationDuration: "2s" }}
-              />
+      <main className="mx-auto max-w-[36rem] px-6">
+        <section aria-live="polite" className="pt-12 text-center">
+          <p className="g-label text-g-brand">
+            {live ? (
+              <span className="inline-flex items-center gap-2">
+                <span className="g-breathe h-1.5 w-1.5 rounded-full bg-g-brand" aria-hidden="true" />
+                {order.restaurant?.name ?? ""}
+              </span>
+            ) : (
+              order.restaurant?.name ?? ""
             )}
-            <div
-              className="relative w-24 h-24 rounded-full flex items-center justify-center shadow-lg"
-              style={{ 
-                background: order.status === "cancelled" 
-                  ? "linear-gradient(135deg, var(--color-error), #f87171)" 
-                  : "linear-gradient(135deg, var(--color-primary), var(--color-primary-container))" 
-              }}
-            >
-              <span
-                className="material-symbols-outlined text-white"
-                style={{ fontSize: "40px", fontVariationSettings: "'FILL' 1" }}
-              >
-                {order.status === "cancelled" ? "cancel" : currentStep.icon}
-              </span>
-            </div>
-          </div>
- 
-          <h1 
-            className="font-display-md text-2xl font-bold mt-sm" 
-            style={{ color: order.status === "cancelled" ? "var(--color-error)" : "var(--color-primary)" }}
-          >
-            {order.status === "cancelled" 
-              ? (lang === "ar" ? "تم إلغاء الطلب" : lang === "en" ? "Order Cancelled" : "Commande annulée") 
-              : currentStep.label}
-          </h1>
-          <p className="text-body-md mt-xs" style={{ color: "var(--color-on-surface-variant)" }}>
-            {statusSubtitle}
           </p>
+          <h1 key={order.status} className="font-dish g-rise mx-auto mt-4 max-w-[16ch] text-[50px] leading-[0.98] text-balance">
+            {t(titleKey)}
+          </h1>
+          <p className="mx-auto mt-4 max-w-[26ch] text-[16px] font-light leading-relaxed text-g-ink-2 text-pretty">{t(bodyKey)}</p>
+          {eta && <p className="g-label tabular mt-5 text-g-brand">{eta}</p>}
+        </section>
 
-          {/* Live elapsed counter */}
-          {order.status !== "completed" && elapsed && (
-            <div className="inline-flex items-center gap-xs mt-sm px-md py-xs rounded-full"
-              style={{ backgroundColor: "rgba(158,61,0,0.08)", color: "var(--color-primary)" }}>
-              <span className="material-symbols-outlined" style={{ fontSize: "14px" }}>timer</span>
-              <span className="font-mono font-bold text-sm">{elapsed}</span>
-            </div>
-          )}
-
-          {order.table && (
-            <div
-              className="inline-flex items-center gap-xs mt-sm px-md py-xs rounded-full"
-              style={{
-                backgroundColor: "var(--color-secondary-container)",
-                color: "var(--color-on-secondary-container)",
-              }}
-            >
-              <span className="material-symbols-outlined" style={{ fontSize: "16px", fontVariationSettings: "'FILL' 1" }}>
-                table_restaurant
-              </span>
-              <span className="font-bold text-sm">
-                {lang === "ar" ? "طاولة" : lang === "en" ? "Table" : "Table"} {order.table.number}
-              </span>
-            </div>
-          )}
-        </div>
-
-        {/* Timeline */}
-        {order.status !== "cancelled" ? (
-          <div className="w-full bg-surface-container-lowest rounded-3xl p-xl shadow-sm border border-outline-variant mb-lg">
-            <div className="relative">
-              <div className="absolute left-[15px] top-4 bottom-4 w-1 bg-surface-container-high rounded-full" />
-              <div
-                className="absolute left-[15px] top-4 w-1 rounded-full transition-all duration-1000"
-                style={{
-                  height: `${(activeStep / (steps.length - 1)) * 100}%`,
-                  background: "linear-gradient(to bottom, var(--color-primary), var(--color-secondary))",
-                }}
-              />
-              <div className="space-y-xl relative">
-                {steps.map((step, idx) => {
-                  const isCompleted = idx <= activeStep;
-                  const isActive = idx === activeStep;
-                  return (
-                    <div key={step.id} className="flex items-center gap-md relative">
-                      <div
-                        className="w-8 h-8 rounded-full flex items-center justify-center z-10 transition-colors duration-500"
-                        style={{
-                          backgroundColor: isCompleted
-                            ? isActive ? "var(--color-primary)" : "var(--color-primary-container)"
-                            : "var(--color-surface-container-high)",
-                          boxShadow: isActive ? "0 0 0 4px rgba(158,61,0,0.15)" : "none",
-                        }}
-                      >
-                        <span
-                          className="material-symbols-outlined"
-                          style={{
-                            fontSize: "16px",
-                            color: isCompleted
-                              ? isActive ? "white" : "var(--color-on-primary-container)"
-                              : "var(--color-on-surface-variant)",
-                            fontVariationSettings: "'FILL' 1",
-                          }}
-                        >
-                          {isCompleted ? "check" : "radio_button_unchecked"}
-                        </span>
-                      </div>
-                      <div className="flex-1">
-                        <p
-                          className="font-bold text-base transition-colors"
-                          style={{ color: isCompleted ? "var(--color-on-background)" : "var(--color-on-surface-variant)" }}
-                        >
-                          {step.label}
-                        </p>
-                      </div>
-                      {isActive && (
-                        <span
-                          className="text-xs font-bold uppercase tracking-wider px-sm py-[2px] rounded-full animate-pulse"
-                          style={{ backgroundColor: "rgba(158,61,0,0.1)", color: "var(--color-primary)" }}
-                        >
-                          {lang === "ar" ? "الآن" : lang === "en" ? "Now" : "En cours"}
-                        </span>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-        ) : (
-          <div className="w-full bg-red-50 border border-red-200 rounded-3xl p-xl text-center mb-lg text-red-800">
-            <p className="font-bold text-sm">
-              {lang === "ar" ? "تم إلغاء هذا الطلب." : lang === "en" ? "This order has been cancelled." : "Cette commande a été annulée."}
-            </p>
-          </div>
+        {/* Progress */}
+        {!cancelled && (
+          <ol className="mt-12 grid grid-cols-4" aria-label={t(titleKey)}>
+            {STEPS.map((s, i) => {
+              const done = i <= idx;
+              return (
+                <li key={s.status} aria-current={i === idx ? "step" : undefined} className="flex flex-col gap-3">
+                  <span className="relative h-px bg-g-line">
+                    <span
+                      className="absolute inset-y-0 start-0 bg-g-ink transition-[width] duration-700"
+                      style={{ width: done ? "100%" : "0%", height: 1 }}
+                    />
+                    <span
+                      className={`absolute -top-[3px] start-0 h-[7px] w-[7px] rounded-full border transition-colors ${
+                        done ? "border-g-ink bg-g-ink" : "border-g-ink-3 bg-g-bg"
+                      }`}
+                    />
+                  </span>
+                  <span className={`g-label !text-[10px] ${done ? "text-g-ink" : "text-g-ink-3"}`}>{t(s.key)}</span>
+                  {done && stepTimes[i] && <span className="tabular -mt-2 text-[11px] font-light text-g-ink-3">{formatTime(stepTimes[i]!, lang)}</span>}
+                </li>
+              );
+            })}
+          </ol>
         )}
 
-        {/* Order Summary */}
-        <div className="w-full bg-surface-container-lowest rounded-3xl p-xl border border-outline-variant">
-          <h2 className="font-headline-md text-lg mb-md">
-            {lang === "ar" ? "ملخص الطلب" : lang === "en" ? "Order Summary" : "Résumé de commande"}
+        {/* Facts */}
+        <dl className="mt-12 grid grid-cols-3 divide-x divide-g-line border-y border-g-line text-center rtl:divide-x-reverse">
+          <div className="py-4">
+            <dt className="g-label !text-[10px] text-g-ink-3">{order.table ? t("table") : t("orderType")}</dt>
+            <dd className="font-dish tabular mt-1 text-[24px]">{order.table ? order.table.number : t("takeaway")}</dd>
+          </div>
+          <div className="py-4">
+            <dt className="g-label !text-[10px] text-g-ink-3">{t("time")}</dt>
+            <dd className="font-dish tabular mt-1 text-[24px]">{formatTime(order.createdAt, lang)}</dd>
+          </div>
+          <div className="py-4">
+            <dt className="g-label !text-[10px] text-g-ink-3">{live ? t("waiting") : t("total")}</dt>
+            <dd className="font-dish tabular mt-1 text-[24px]">
+              {live ? `${elapsed ?? 0}′` : formatPrice(order.total, lang)}
+            </dd>
+          </div>
+        </dl>
+
+        {/* Summary */}
+        <section aria-labelledby="sum-h" className="mt-12">
+          <h2 id="sum-h" className="g-label text-g-ink-3">
+            {t("summary")}
           </h2>
-          <div className="space-y-sm mb-md">
-            {order.items.map((item, i) => (
-              <div key={i} className="flex justify-between items-center text-sm">
-                <span className="font-bold">{item.qty}× {item.name}</span>
-                <span className="font-price-display" style={{ color: "var(--color-primary)" }}>
-                  {(item.price * item.qty).toLocaleString()} DZD
-                </span>
-              </div>
+          <ul className="mt-4 divide-y divide-g-line border-y border-g-line">
+            {order.items.map((it, i) => (
+              <li key={i} className="flex items-baseline justify-between gap-4 py-3.5 text-[15px]">
+                <div className="min-w-0">
+                  <p>
+                    <span className="tabular me-3 text-g-ink-3">{it.qty}×</span>
+                    {it.name}
+                  </p>
+                  {it.notes && <p className="mt-0.5 ps-8 text-[13px] font-light text-g-ink-2">{it.notes}</p>}
+                </div>
+                <span className="tabular shrink-0">{formatPrice(it.price * it.qty, lang)}</span>
+              </li>
             ))}
+          </ul>
+          <div className="mt-5 flex items-baseline justify-between">
+            <span className="g-label">{t("total")}</span>
+            <span className="tabular font-dish text-[30px] leading-none">{formatPrice(order.total, lang)}</span>
           </div>
-          <div
-            className="flex justify-between items-center pt-md font-bold"
-            style={{ borderTop: "1px solid var(--color-outline-variant)" }}
-          >
-            <span>{lang === "ar" ? "المجموع" : lang === "en" ? "Total" : "Total"}</span>
-            <span style={{ color: "var(--color-primary)", fontFamily: "var(--font-geist), monospace", fontSize: "18px" }}>
-              {order.total.toLocaleString()} DZD
-            </span>
-          </div>
-          {order.estimatedWaitMins && order.status !== "completed" && order.status !== "cancelled" && (
-            <div
-              className="mt-md pt-md flex items-center gap-sm"
-              style={{ borderTop: "1px solid var(--color-outline-variant)" }}
+        </section>
+
+        {order.status === "completed" && (
+          <section aria-labelledby="rate-h" className="mt-12 rounded-[20px] border border-g-line px-6 py-7 text-center">
+            {doneReview ? (
+              <>
+                <div className="flex justify-center gap-1 text-g-brand" aria-hidden="true">
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <Icon key={n} name="star" size={26} fill={n <= doneReview} />
+                  ))}
+                </div>
+                <p className="font-dish mt-3 text-[26px] leading-tight">{doneReview >= 4 ? t("rateThanks") : t("rateThanksLow")}</p>
+              </>
+            ) : (
+              <>
+                <h2 id="rate-h" className="font-dish text-[28px] leading-tight">
+                  {t("rateTitle")}
+                </h2>
+                <p className="mt-1 text-[14px] font-light text-g-ink-2">{t("rateSub")}</p>
+                <div role="radiogroup" aria-label={t("rateTitle")} className="mt-5 flex justify-center gap-1.5">
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      role="radio"
+                      aria-checked={stars === n}
+                      aria-label={t("rateStar", { n })}
+                      onClick={() => setStars(n)}
+                      className="grid h-12 w-12 place-items-center rounded-full text-g-brand transition-transform hover:scale-110"
+                    >
+                      <Icon name="star" size={34} fill={n <= stars} />
+                    </button>
+                  ))}
+                </div>
+                {stars > 0 && (
+                  <div className="g-rise mt-4">
+                    <textarea
+                      name="review-comment"
+                      rows={3}
+                      maxLength={500}
+                      value={comment}
+                      onChange={(e) => setComment(e.target.value)}
+                      placeholder={stars <= 3 ? t("rateLowPh") : t("rateCommentPh")}
+                      className="w-full resize-none rounded-[14px] border border-g-line bg-g-surface px-4 py-3 text-[15px] focus:border-g-ink focus:outline-none"
+                    />
+                    <PrimaryButton onClick={sendReview} disabled={rating} className="mt-3 w-full">
+                      {rating ? t("placing") : t("rateSend")}
+                    </PrimaryButton>
+                  </div>
+                )}
+              </>
+            )}
+          </section>
+        )}
+
+        <div className="mt-12 flex flex-col items-center gap-4">
+          {(order.status === "completed" || cancelled || order.status === "ready") && (
+            <Link href="/menu" className="flex min-h-[52px] w-full items-center justify-center rounded-full bg-g-ink text-[15px] font-medium text-g-on-ink hover:opacity-90">
+              {t("browseMenu")}
+            </Link>
+          )}
+          {order.status === "new" && (
+            <button
+              type="button"
+              onClick={() => setCancelOpen(true)}
+              className="g-label min-h-11 text-g-ink-3 underline decoration-g-line underline-offset-8 hover:text-g-danger"
             >
-              <span className="material-symbols-outlined" style={{ color: "var(--color-on-surface-variant)", fontSize: "18px" }}>schedule</span>
-              <span className="text-sm" style={{ color: "var(--color-on-surface-variant)" }}>
-                {lang === "ar" ? "وقت الانتظار المتوقع:" : lang === "en" ? "Estimated wait:" : "Attente estimée :"}{" "}
-                <b>{order.estimatedWaitMins} min</b>
-              </span>
-            </div>
+              {t("cancelOrder")}
+            </button>
           )}
         </div>
+      </main>
 
-        {/* Cancel Order Action */}
-        {order.status === "new" && (
-          <button
-            onClick={handleCancelOrder}
-            disabled={isCancelling}
-            className="w-full py-md mt-lg rounded-2xl font-bold text-red-600 bg-red-50 border border-red-200 transition-all hover:bg-red-100 disabled:opacity-50 active:scale-[0.98] flex items-center justify-center gap-xs"
-          >
-            <span className="material-symbols-outlined text-sm">cancel</span>
-            {lang === "ar" ? "إلغاء الطلب" : lang === "en" ? "Cancel Order" : "Annuler la commande"}
-          </button>
-        )}
-      </div>
+      <Sheet open={cancelOpen} onClose={() => !cancelling && setCancelOpen(false)} label={t("cancelOrderTitle")} maxWidth={420}>
+        <div className="px-6 pb-6 pt-9 text-center">
+          <h2 className="font-dish text-[32px] leading-tight">{t("cancelOrderTitle")}</h2>
+          <p className="mt-2 text-[15px] font-light text-g-ink-2">{t("cancelOrderBody")}</p>
+          <div className="pb-safe mt-8 grid grid-cols-2 gap-3">
+            <GhostButton onClick={() => setCancelOpen(false)} disabled={cancelling}>
+              {t("keepOrder")}
+            </GhostButton>
+            <PrimaryButton onClick={cancel} disabled={cancelling} className="!bg-g-danger !text-white">
+              {cancelling ? t("placing") : t("confirmCancel")}
+            </PrimaryButton>
+          </div>
+        </div>
+      </Sheet>
 
-      <BottomNav cartCount={0} />
+      {toast.node}
     </div>
   );
 }
 
 export default function OrderStatusPage() {
   return (
-    <Suspense
-      fallback={
-        <div className="min-h-screen flex items-center justify-center bg-background">
-          <div className="flex flex-col items-center gap-md">
-            <span className="material-symbols-outlined animate-spin text-primary" style={{ fontSize: "40px" }}>progress_activity</span>
-            <p className="text-on-surface-variant font-bold">Loading your order status...</p>
-          </div>
-        </div>
-      }
-    >
-      <OrderStatusContent />
+    <Suspense fallback={<div className="guest" />}>
+      <StatusContent />
     </Suspense>
   );
 }

@@ -1,0 +1,229 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { Card } from "@/components/admin/AdminShell";
+import { Drawer, Empty, Icon, SButton, useStaffToast } from "@/components/staff/ui";
+import { useAdminT } from "@/lib/admin/i18n";
+import { useConfirm, useGuardedClose } from "@/lib/confirm";
+import { useStaffT } from "@/lib/staff/i18n";
+
+interface Row {
+  id: string;
+  name: string;
+  code: string;
+  active: boolean;
+  stats?: { taken: number; revenue: number; served: number; paid: number; avgServeMins: number | null };
+}
+
+const field =
+  "h-11 w-full rounded-[10px] border border-s-line bg-s-bg px-3 text-[15px] text-s-ink placeholder:text-s-ink-3 focus:border-s-accent focus:outline-none";
+const randomPin = () => String(Math.floor(1000 + Math.random() * 9000));
+
+/** Personal waiter accounts: name + personal code, with 30-day performance. */
+export default function WaitersCard() {
+  const { t, price, num } = useAdminT();
+  const { t: ts } = useStaffT();
+  const confirm = useConfirm();
+  const toast = useStaffToast();
+  const [rows, setRows] = useState<Row[] | null>(null);
+  const [edit, setEdit] = useState<Row | "new" | null>(null);
+  const [form, setForm] = useState({ name: "", code: "" });
+  const [initial, setInitial] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [limit, setLimit] = useState(0); // 0 = unlimited
+
+  const load = useCallback(async () => {
+    try {
+      const r = await fetch("/api/admin/waiters", { cache: "no-store" });
+      if (r.ok) {
+        const d = await r.json();
+        setRows(d.staff ?? []);
+        setLimit(d.limit ?? 0);
+      }
+      else setRows([]);
+    } catch {
+      setRows([]);
+    }
+  }, []);
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const open = (x: Row | "new") => {
+    const f = x === "new" ? { name: "", code: "" } : { name: x.name, code: x.code };
+    setForm(f);
+    setInitial(JSON.stringify(f));
+    setEdit(x);
+  };
+  const dirty = edit !== null && JSON.stringify(form) !== initial;
+  const close = useGuardedClose(dirty, () => setEdit(null));
+
+  const save = async () => {
+    if (!form.name.trim()) return;
+    const isNew = edit === "new";
+    if (!(await confirm({ title: ts(isNew ? "cfAdd" : "cfSave"), body: ts(isNew ? "cfAddBody" : "cfSaveBody"), confirmLabel: ts(isNew ? "cfBtnAdd" : "cfBtnSave") }))) return;
+    setBusy(true);
+    try {
+      const res = await fetch("/api/admin/waiters", {
+        method: isNew ? "POST" : "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(isNew ? { name: form.name, code: form.code || undefined } : { id: (edit as Row).id, name: form.name, code: form.code }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.upgrade ? t("limitReachedWaiters", { n: data.limit ?? limit }) : data.error);
+      toast.show(t("saved"));
+      setEdit(null);
+      load();
+    } catch (e) {
+      toast.show(e instanceof Error && e.message ? e.message : t("failed"), "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const toggle = async (r: Row) => {
+    if (!(await confirm({ title: ts("cfSave"), body: ts("cfSaveBody"), confirmLabel: ts("cfBtnSave") }))) return;
+    await fetch("/api/admin/waiters", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: r.id, active: !r.active }) });
+    load();
+  };
+
+  const remove = async (r: Row) => {
+    if (!(await confirm({ title: t("deleteWaiterQ", { name: r.name }), body: t("deleteWaiterBody"), confirmLabel: t("delete"), danger: true }))) return;
+    const res = await fetch(`/api/admin/waiters?id=${r.id}`, { method: "DELETE" });
+    toast.show(res.ok ? t("saved") : t("failed"), res.ok ? "ok" : "error");
+    load();
+  };
+
+  return (
+    <>
+      <Card
+        title={t("waitersTitle")}
+        action={
+          <SButton size="sm" variant="primary" onClick={() => open("new")}>
+            <Icon name="person_add" size={16} />
+            {t("addWaiter")}
+          </SButton>
+        }
+      >
+        <p className="px-5 pt-4 text-[13px] leading-relaxed text-s-ink-3">{t("waitersHint")}</p>
+        {rows && (
+          <p className="tabular px-5 pt-2 text-[13px] text-s-ink-2">
+            {limit > 0 ? t("waitersUsed", { n: rows.filter((r) => r.active).length, max: limit }) : t("waitersUsedUnlimited", { n: rows.filter((r) => r.active).length })}
+            {limit > 0 && rows.filter((r) => r.active).length >= limit && (
+              <>
+                {" · "}
+                <a href="/subscription" className="text-s-accent underline underline-offset-2">
+                  {t("upgradeToPro")}
+                </a>
+              </>
+            )}
+          </p>
+        )}
+        {rows === null ? (
+          <div className="m-5 h-16 animate-pulse rounded-[12px] bg-s-raised" aria-busy="true" />
+        ) : rows.length === 0 ? (
+          <div className="p-5">
+            <Empty icon="badge" title={t("noWaiters")} body={t("noWaitersBody")} />
+          </div>
+        ) : (
+          <ul className="divide-y divide-s-line">
+            {rows.map((r) => (
+              <li key={r.id} className={`flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4 ${r.active ? "" : "opacity-60"}`}>
+                <span className="font-dish grid h-11 w-11 shrink-0 place-items-center rounded-full bg-s-accent-soft text-[22px] text-s-accent">{r.name.charAt(0).toUpperCase()}</span>
+                <div className="min-w-0 flex-1">
+                  <p className="flex items-center gap-2 text-[16px] font-medium">
+                    {r.name}
+                    {!r.active && <span className="rounded-full border border-s-line-strong px-2 py-0.5 text-[11px] text-s-ink-3">{t("waiterInactive")}</span>}
+                  </p>
+                  {r.stats && (
+                    <p className="tabular mt-0.5 text-[12px] text-s-ink-3">
+                      {num(r.stats.taken)} {t("statTaken")} · {price(r.stats.revenue)} · {num(r.stats.served)} {t("statServed")}
+                      {r.stats.avgServeMins !== null && ` · ${r.stats.avgServeMins} min ${t("statAvg")}`}
+                    </p>
+                  )}
+                </div>
+                <span className="tabular rounded-[8px] border border-s-line bg-s-bg px-2.5 py-1 text-[14px] tracking-[0.18em]" title={t("personalCodeLbl")}>
+                  {r.code}
+                </span>
+                <div className="flex items-center gap-1">
+                  <button type="button" onClick={() => open(r)} aria-label={`${t("edit")} ${r.name}`} className="grid h-10 w-10 place-items-center rounded-[10px] text-s-ink-3 hover:bg-s-hover hover:text-s-ink">
+                    <Icon name="edit" size={18} />
+                  </button>
+                  <button type="button" onClick={() => toggle(r)} aria-label={r.active ? t("disable") : t("enable")} title={r.active ? t("disable") : t("enable")} className="grid h-10 w-10 place-items-center rounded-[10px] text-s-ink-3 hover:bg-s-hover hover:text-s-ink">
+                    <Icon name={r.active ? "toggle_on" : "toggle_off"} size={22} />
+                  </button>
+                  <button type="button" onClick={() => remove(r)} aria-label={`${t("delete")} ${r.name}`} className="grid h-10 w-10 place-items-center rounded-[10px] text-s-ink-3 hover:bg-s-danger-soft hover:text-s-danger">
+                    <Icon name="delete" size={18} />
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+
+      <Drawer open={edit !== null} onClose={close} label={t("addWaiter")} width={440}>
+        <form
+          className="flex h-full flex-col"
+          onSubmit={(e) => {
+            e.preventDefault();
+            save();
+          }}
+        >
+          <div className="flex items-center justify-between border-b border-s-line px-6 py-5">
+            <h2 className="font-dish text-[32px] leading-none">{edit === "new" ? t("addWaiter") : form.name || t("edit")}</h2>
+            <button type="button" onClick={close} aria-label={t("close")} className="grid h-10 w-10 place-items-center rounded-[10px] hover:bg-s-hover">
+              <Icon name="close" size={22} />
+            </button>
+          </div>
+          <div className="flex flex-1 flex-col gap-5 px-6 py-6">
+            <label className="flex flex-col gap-1.5 text-[13px] text-s-ink-2">
+              {t("waiterName")}
+              <input name="waiter-name" autoComplete="off" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={field} />
+            </label>
+            <div>
+              <label htmlFor="waiter-code" className="text-[13px] text-s-ink-2">
+                {t("personalCodeLbl")}
+              </label>
+              <div className="mt-1.5 flex gap-2">
+                <input
+                  id="waiter-code"
+                  name="waiter-code"
+                  autoComplete="off"
+                  spellCheck={false}
+                  maxLength={12}
+                  value={form.code}
+                  onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })}
+                  placeholder={edit === "new" ? t("autoCode") : ""}
+                  className={`${field} tabular tracking-[0.18em]`}
+                />
+                {edit !== "new" && edit && form.code !== edit.code && (
+                  <SButton onClick={() => setForm({ ...form, code: edit.code })} aria-label={t("cancel")} title={`${t("cancel")} (${edit.code})`}>
+                    <Icon name="undo" size={18} />
+                  </SButton>
+                )}
+                <SButton
+                  onClick={async () => {
+                    if (await confirm({ title: ts("cfGen"), body: ts("cfGenBody"), confirmLabel: ts("cfBtnGen") })) setForm({ ...form, code: randomPin() });
+                  }}
+                  aria-label={t("generate")}
+                  title={t("generate")}
+                >
+                  <Icon name="casino" size={18} />
+                </SButton>
+              </div>
+              <p className="mt-1.5 text-[12px] text-s-ink-3">{t("personalCodeHint")}</p>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-2.5 border-t border-s-line px-6 py-4">
+            <SButton onClick={close}>{t("cancel")}</SButton>
+            <SButton type="submit" variant="primary" disabled={busy || !form.name.trim()}>
+              {busy ? t("saving") : t("save")}
+            </SButton>
+          </div>
+        </form>
+      </Drawer>
+      {toast.node}
+    </>
+  );
+}

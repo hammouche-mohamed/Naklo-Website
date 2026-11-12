@@ -1,0 +1,76 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { PageHeader } from "@/components/admin/AdminShell";
+import { Empty, Icon, Tabs } from "@/components/staff/ui";
+import { useAdminT } from "@/lib/admin/i18n";
+
+interface Entry {
+  id: string;
+  actorName: string;
+  actorRole: string;
+  action: string;
+  detail: string | null;
+  createdAt: string;
+}
+type Kind = "all" | "order" | "cash" | "settings" | "access";
+
+const ICON: Record<string, string> = { order: "receipt_long", cash: "point_of_sale", settings: "tune", access: "key", promo: "sell", subscription: "workspace_premium", invoice: "request_quote", table: "table_restaurant", customer: "person_remove" };
+const ROLE: Record<string, string> = { OWNER: "Owner", WAITER: "Waiter", KITCHEN: "Kitchen", GUEST: "Guest", PLATFORM: "Naklo" };
+
+/** Who cancelled what, who took which payment, who changed prices and codes. Read-only by design. */
+export default function AuditPage() {
+  const { t, date, time } = useAdminT();
+  const [kind, setKind] = useState<Kind>("all");
+  const [rows, setRows] = useState<Entry[] | null>(null);
+
+  useEffect(() => {
+    setRows(null);
+    fetch(`/api/admin/audit${kind === "all" ? "" : `?kind=${kind}`}`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : { entries: [] }))
+      .then((d) => setRows(d.entries))
+      .catch(() => setRows([]));
+  }, [kind]);
+
+  return (
+    <div className="mx-auto max-w-[64rem]">
+      <PageHeader title={t("auditNav")} sub={t("auditSub")} />
+      <Tabs<Kind>
+        label={t("auditNav")}
+        value={kind}
+        onChange={setKind}
+        options={[
+          { value: "all", label: t("auditAll") },
+          { value: "order", label: t("auditOrders") },
+          { value: "cash", label: t("auditCash") },
+          { value: "settings", label: t("auditSettings") },
+          { value: "access", label: t("auditAccess") },
+        ]}
+      />
+      <div className="mt-5">
+        {rows === null ? (
+          <div className="h-48 animate-pulse rounded-[16px] bg-s-surface" aria-busy="true" />
+        ) : rows.length === 0 ? (
+          <Empty icon="fact_check" title={t("auditEmpty")} body={t("auditEmptyBody")} />
+        ) : (
+          <ul className="divide-y divide-s-line rounded-[16px] border border-s-line bg-s-surface">
+            {rows.map((e) => (
+              <li key={e.id} className="flex items-start gap-4 px-5 py-3.5">
+                <Icon name={ICON[e.action.split(".")[0]] ?? "history"} size={20} className="mt-0.5 shrink-0 text-s-ink-3" />
+                <div className="min-w-0 flex-1">
+                  <p className="text-[14px]">
+                    <span className="font-medium">{e.actorName}</span> <span className="text-s-ink-3">({ROLE[e.actorRole] ?? e.actorRole})</span> · <span translate="no" className="tabular text-s-accent">{e.action}</span>
+                  </p>
+                  {e.detail && <p className="mt-0.5 break-words text-[13px] text-s-ink-2">{e.detail}</p>}
+                </div>
+                <span className="tabular shrink-0 text-[12px] text-s-ink-3">
+                  {date(e.createdAt, { day: "numeric", month: "short" })} {time(e.createdAt)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}

@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { runReminders } from "@/lib/reminders";
+import { runSummaries } from "@/lib/summaries";
+import { pruneErrors } from "@/lib/errorLog";
+import { GRACE_DAYS } from "@/lib/subscription";
 
 // This endpoint should be called by a cron job (e.g., EasyCron, AWS Lambda, etc.)
 // It checks for expired subscriptions and moves them to GRACE_PERIOD or EXPIRED status
@@ -10,7 +14,7 @@ export async function POST(request: NextRequest) {
     const authHeader = request.headers.get("authorization");
     const expectedToken = process.env.CRON_SECRET_TOKEN;
 
-    if (!authHeader?.startsWith("Bearer ") || authHeader.slice(7) !== expectedToken) {
+    if (!expectedToken || expectedToken.length < 16 || !authHeader?.startsWith("Bearer ") || authHeader.slice(7) !== expectedToken) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
@@ -24,6 +28,7 @@ export async function POST(request: NextRequest) {
         },
         subscriptionStatus: { not: "EXPIRED" },
         isAccessDisabled: false,
+        pausedAt: null,
       },
     });
 
@@ -32,7 +37,7 @@ export async function POST(request: NextRequest) {
 
     for (const restaurant of expiredSubscriptions) {
       const gracePeriodEnd = restaurant.subscriptionGracePeriodEnd || 
-        new Date(restaurant.subscriptionEndDate!.getTime() + 3 * 24 * 60 * 60 * 1000); // 3 days grace
+        new Date(restaurant.subscriptionEndDate!.getTime() + GRACE_DAYS * 24 * 60 * 60 * 1000);
 
       if (now < gracePeriodEnd) {
         // Still in grace period
@@ -57,8 +62,14 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // E-mail reminders (7 / 1 day before the end, and when it expires)
+    await pruneErrors().catch(() => null);
+    const reminders = await runReminders(process.env.NEXT_PUBLIC_APP_URL?.replace(/\/+$/, "") || request.nextUrl.origin);
+    const summaries = await runSummaries(process.env.NEXT_PUBLIC_APP_URL?.replace(/\/+$/, "") || request.nextUrl.origin).catch(() => null);
+
     return NextResponse.json({
       success: true,
+      reminders,
       message: "Subscription check completed",
       graceCount,
       suspendCount,

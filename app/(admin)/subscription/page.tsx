@@ -1,283 +1,399 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useLanguage } from "@/lib/LanguageContext";
-import { t } from "@/lib/translations";
+import { useCallback, useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Card, PageHeader, useAdmin } from "@/components/admin/AdminShell";
+import { Drawer, Icon, SButton, Tabs, useStaffToast } from "@/components/staff/ui";
+import { useAdminT, type AdminKey } from "@/lib/admin/i18n";
+import { useConfirm, useGuardedClose } from "@/lib/confirm";
+import { useStaffT } from "@/lib/staff/i18n";
+import AddonsCard from "@/components/admin/AddonsCard";
 
-interface Subscription {
-  subscriptionTier: string;
-  subscriptionStatus: string;
-  subscriptionStartDate: string | null;
-  subscriptionEndDate: string | null;
-  subscriptionGracePeriodEnd: string | null;
-  isAccessDisabled: boolean;
-  lastPaymentDate: string | null;
+type Cycle = "quarter" | "semi" | "yearly";
+const MONTHS: Record<Cycle, number> = { quarter: 3, semi: 6, yearly: 12 };
+interface Plan {
+  id: string;
+  name: string;
+  description?: string | null;
+  features: string[];
+  tags: string[];
+  popular: boolean;
+  maxTables: number; // 0 = unlimited
+  maxWaiters: number; // 0 = unlimited
+  priceDzd: number;
+  listPriceDzd: number | null;
+  prices: Record<Cycle, number>;
+  listPrices: Record<Cycle, number | null>;
+}
+interface Invoice {
+  id: string;
+  amount: number;
+  planId: string;
+  billingCycle: string;
+  status: string;
+  createdAt: string;
+  paymentMethod?: string | null;
+  reference?: string | null;
+}
+interface Sub {
+  planId: string;
+  plan: Plan | null;
+  state: "ACTIVE" | "GRACE_PERIOD" | "EXPIRED" | "SUSPENDED" | "PAUSED";
+  isTrial?: boolean;
+  endDate: string | null;
+  daysLeft: number | null;
+  graceDaysLeft: number | null;
+  tables: number;
+  waiters: number;
+  plans: Plan[];
+  invoices: Invoice[];
 }
 
-const TIER_INFO = {
-  BASIC: { nameKey: "tierBasic", price: "500 DZD/month", features: ["basic_feat_1", "basic_feat_2", "basic_feat_3"] },
-  MID: { nameKey: "tierMid", price: "1000 DZD/month", features: ["mid_feat_1", "mid_feat_2", "mid_feat_3"] },
-  ADVANCED: { nameKey: "tierAdvanced", price: "1500 DZD/month", features: ["advanced_feat_1", "advanced_feat_2", "advanced_feat_3", "advanced_feat_4"] },
+const STATE: Record<Sub["state"], { key: AdminKey; cls: string }> = {
+  ACTIVE: { key: "statusActive", cls: "text-s-free" },
+  GRACE_PERIOD: { key: "statusGrace", cls: "text-s-busy" },
+  EXPIRED: { key: "statusExpired", cls: "text-s-danger" },
+  SUSPENDED: { key: "statusSuspended", cls: "text-s-danger" },
+  PAUSED: { key: "statusPaused", cls: "text-s-ink-3" },
 };
-
-const STATUS_INFO: Record<string, { key: string; color: string }> = {
-  ACTIVE: { key: "subscriptionStatusActive", color: "text-green-600" },
-  GRACE_PERIOD: { key: "subscriptionStatusGracePeriod", color: "text-orange-600" },
-  EXPIRED: { key: "subscriptionStatusExpired", color: "text-red-600" },
-  SUSPENDED: { key: "subscriptionStatusSuspended", color: "text-red-800" },
+const INV: Record<string, { key: AdminKey; cls: string }> = {
+  pending: { key: "invoicePending", cls: "text-s-busy" },
+  paid: { key: "invoicePaid", cls: "text-s-free" },
+  rejected: { key: "invoiceRejected", cls: "text-s-ink-3" },
 };
+const CYCLE_KEY: Record<Cycle | "monthly", AdminKey> = { monthly: "monthly", quarter: "cycle3", semi: "cycle6", yearly: "cycle12" };
+const METHODS = [
+  { v: "cib", l: "CIB" },
+  { v: "edahabia", l: "Edahabia" },
+  { v: "transfer", l: "Virement / Transfer" },
+  { v: "cash", l: "Espèces / Cash" },
+];
 
 export default function SubscriptionPage() {
-  const [subscription, setSubscription] = useState<Subscription | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [selectedTier, setSelectedTier] = useState<string | null>(null);
-  const [isUpgrading, setIsUpgrading] = useState(false);
-  const [processingTier, setProcessingTier] = useState<string | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const { lang } = useLanguage();
+  const { t, price, date } = useAdminT();
+  const { reload } = useAdmin();
+  const toast = useStaffToast();
+  const { t: ts } = useStaffT();
+  const confirm = useConfirm();
+  const router = useRouter();
+  const [sub, setSub] = useState<Sub | null>(null);
+  const [cycle, setCycle] = useState<Cycle>("yearly");
+  const [chosen, setChosen] = useState<Plan | null>(null);
+  const [method, setMethod] = useState("cib");
+  const [ref, setRef] = useState("");
+  const [busy, setBusy] = useState(false);
 
-  useEffect(() => {
-    const fetchSubscription = async () => {
-      try {
-        const res = await fetch("/api/restaurants/subscription/status");
-        if (res.ok) {
-          const data = await res.json();
-          setSubscription(data.subscription);
-          setSelectedTier(data.subscription.subscriptionTier);
-        }
-      } catch (error) {
-        console.error("Failed to fetch subscription:", error);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    fetchSubscription();
+  const load = useCallback(async () => {
+    try {
+      const r = await fetch("/api/admin/subscription", { cache: "no-store" });
+      if (r.ok) setSub(await r.json());
+    } catch {}
   }, []);
+  useEffect(() => {
+    load();
+  }, [load]);
 
-  const handleUpgrade = async (toTier: string) => {
-    if (toTier === subscription?.subscriptionTier) return;
-
-    setIsUpgrading(true);
-    setProcessingTier(toTier);
+  /** pause / resume: confirm first; resuming sends the owner back to pick their role again */
+  const pauseOrResume = async (action: "pause" | "resume") => {
+    if (!sub) return;
+    const pausing = action === "pause";
+    if (!(await confirm({ title: t(pausing ? "pauseConfirmTitle" : "resumeConfirmTitle"), body: t(pausing ? "pauseConfirmBody" : "resumeConfirmBody", { n: sub.daysLeft ?? 0 }), confirmLabel: t(pausing ? "pauseBtn" : "resumeBtn"), danger: pausing }))) return;
+    setBusy(true);
     try {
-      const res = await fetch("/api/restaurants/subscription/upgrade", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ toTier, paymentMethod: "STRIPE" }),
-      });
-
-      if (res.ok) {
-        const data = await res.json();
-        setSuccessMessage(`${t(lang, "upgrade_successful")}\n${t(lang, "chargeLabel")} ${data.chargeAmount} DZD${data.proratedAmount ? `\n${t(lang, "proratedLabel")} ${data.proratedAmount} DZD` : ""}`);
-        setSelectedTier(toTier);
-        const refreshRes = await fetch("/api/restaurants/subscription/status");
-        if (refreshRes.ok) {
-          const refreshData = await refreshRes.json();
-          setSubscription(refreshData.subscription);
-        }
-      } else {
-        const error = await res.json();
-        setErrorMessage(error.error || t(lang, "upgrade_successful"));
-      }
-    } catch (error) {
-      setErrorMessage("Network error");
-      console.error(error);
+      const res = await fetch("/api/admin/subscription", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action }) });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(d.error);
+      if (!pausing) return router.push("/select-role");
+      await load();
+      reload();
+    } catch (e) {
+      toast.show(e instanceof Error && e.message ? e.message : t("failed"), "error");
     } finally {
-      setIsUpgrading(false);
-      setProcessingTier(null);
+      setBusy(false);
     }
   };
 
-  const handleDowngrade = async (toTier: string) => {
-    if (!confirm(t(lang, "confirmDowngrade"))) {
-      return;
-    }
-    setProcessingTier(toTier);
+  const closeRequest = useGuardedClose(!!chosen && ref.trim() !== "", () => setChosen(null));
+
+  const request = async () => {
+    if (!chosen) return;
+    if (!(await confirm({ title: ts("cfRequest"), body: ts("cfRequestBody"), confirmLabel: ts("cfBtnSend") }))) return;
+    setBusy(true);
     try {
-      const res = await fetch("/api/restaurants/subscription/downgrade", {
+      const res = await fetch("/api/admin/subscription", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ toTier }),
+        body: JSON.stringify({ planId: chosen.id, billingCycle: cycle, paymentMethod: method, reference: ref.trim() }),
       });
-
-      if (res.ok) {
-        setSuccessMessage(t(lang, "downgradeScheduled"));
-      } else {
-        const error = await res.json();
-        setErrorMessage(error.error || t(lang, "downgradeScheduled"));
-      }
-    } catch (error) {
-      setErrorMessage("Network error");
-      console.error(error);
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error);
+      toast.show(t("requestSent"));
+      setChosen(null);
+      setRef("");
+      load();
+      reload();
+    } catch (e) {
+      toast.show(e instanceof Error && e.message ? e.message : t("failed"), "error");
     } finally {
-      setProcessingTier(null);
+      setBusy(false);
     }
   };
 
-  if (isLoading) {
-    return (
-      <div className="h-full flex items-center justify-center">
-        <span className="material-symbols-outlined animate-spin text-primary" style={{ fontSize: "36px" }}>
-          progress_activity
-        </span>
-      </div>
-    );
-  }
+  if (!sub) return <div className="mx-auto h-96 max-w-[72rem] animate-pulse rounded-[16px] bg-s-surface" aria-busy="true" />;
 
-  if (!subscription) {
-    return (
-      <div className="h-full flex items-center justify-center">
-        <p className="text-on-surface-variant">{t(lang, "failedLoadSubscription")}</p>
-      </div>
-    );
-  }
-
-  const statusInfo = STATUS_INFO[subscription.subscriptionStatus] || { key: "unknown", color: "text-gray-600" };
-  const tierInfo = TIER_INFO[subscription.subscriptionTier as keyof typeof TIER_INFO] || TIER_INFO.BASIC;
-  const statusLabel = statusInfo.key === "unknown" ? "Unknown" : t(lang, statusInfo.key as any);
-  const endDate = subscription.subscriptionEndDate ? new Date(subscription.subscriptionEndDate).toLocaleDateString() : "N/A";
-  const graceEnd = subscription.subscriptionGracePeriodEnd ? new Date(subscription.subscriptionGracePeriodEnd).toLocaleDateString() : null;
+  const pending = sub.invoices.find((i) => i.status === "pending");
+  const st = STATE[sub.state];
 
   return (
-    <div className="h-full flex flex-col overflow-y-auto custom-scrollbar pr-sm">
-      <div className="mb-xl">
-        <h1 className="text-display-sm font-bold text-on-background">{t(lang, "subscription")}</h1>
-        <p className="text-body-md mt-xs text-on-surface-variant">{t(lang, "subscription_manage_desc")}</p>
-      </div>
+    <div className="mx-auto max-w-[72rem]">
+      <PageHeader title={t("subscription")} />
 
-      {/* Current Status */}
-      <div className="p-lg rounded-3xl bg-surface-container-lowest border border-outline-variant shadow-sm mb-lg">
-        <div className="flex justify-between items-start mb-md">
+      {sub.state === "EXPIRED" && (
+        <div role="alert" className="mb-6 flex items-start gap-4 rounded-[16px] border border-s-danger/40 bg-s-danger-soft p-5">
+          <Icon name="lock" size={26} className="mt-0.5 text-s-danger" />
           <div>
-            <h2 className="font-bold text-lg text-on-background">{t(lang, tierInfo.nameKey as any)}</h2>
-            <p className="text-body-sm text-on-surface-variant mt-xs">{tierInfo.price}</p>
-          </div>
-          <span className={`font-bold text-sm px-md py-sm rounded-lg ${statusInfo.color} bg-surface-container`}>
-            {statusLabel}
-          </span>
-        </div>
-
-        <div className="grid grid-cols-2 gap-md mt-lg">
-          <div>
-            <p className="text-label-sm text-on-surface-variant uppercase">{t(lang, "expires")}</p>
-            <p className="font-bold text-on-background mt-xs">{endDate}</p>
-          </div>
-          {graceEnd && (
-            <div>
-              <p className="text-label-sm text-on-surface-variant uppercase">{t(lang, "gracePeriodEnds")}</p>
-              <p className="font-bold text-red-600 mt-xs">{graceEnd}</p>
-            </div>
-          )}
-          <div>
-            <p className="text-label-sm text-on-surface-variant uppercase">{t(lang, "lastPayment")}</p>
-            <p className="font-bold text-on-background mt-xs">
-              {subscription.lastPaymentDate ? new Date(subscription.lastPaymentDate).toLocaleDateString() : "N/A"}
-            </p>
-          </div>
-        </div>
-
-        {subscription.isAccessDisabled && (
-          <div className="mt-lg p-md rounded-lg bg-red-50 border border-red-200">
-            <p className="text-red-800 font-bold">{t(lang, "accountSuspendedTitle")}</p>
-            <p className="text-red-700 text-sm mt-xs">{t(lang, "accountSuspendedBody")}</p>
-          </div>
-        )}
-      </div>
-
-      {/* Tier Selection */}
-      <div className="mb-lg">
-        <h3 className="font-bold text-lg mb-md">{t(lang, "choosePlan")}</h3>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-lg">
-          {["BASIC", "MID", "ADVANCED"].map((tier) => {
-            const tierData = TIER_INFO[tier as keyof typeof TIER_INFO];
-            const isCurrent = tier === subscription.subscriptionTier;
-            const lowerIndex = ["BASIC", "MID"].indexOf(tier);
-            const currentIndex = ["BASIC", "MID"].indexOf(subscription.subscriptionTier as string);
-            const isLowerTier = currentIndex >= 0 && lowerIndex >= 0 && lowerIndex < currentIndex;
-            const disabled = isCurrent || isUpgrading || subscription.isAccessDisabled || (subscription.subscriptionTier === "MID" && tier === "BASIC");
-
-            return (
-            <div
-              key={tier}
-              className={`p-lg rounded-3xl border-2 transition-all ${
-                selectedTier === tier
-                  ? "border-primary bg-primary-container bg-opacity-10"
-                  : "border-outline-variant bg-surface-container-lowest"
-              }`}
-            >
-              <h4 className="font-bold text-lg text-on-background">{t(lang, tierData.nameKey as any)}</h4>
-              <p className="text-primary font-bold text-lg mt-sm">{tierData.price}</p>
-
-              <ul className="mt-md space-y-sm">
-                {tierData.features.map((feature, i) => (
-                  <li key={i} className="flex items-center gap-sm text-sm text-on-surface">
-                    <span className="material-symbols-outlined text-green-600" style={{ fontSize: "18px" }}>
-                      check_circle
-                    </span>
-                    {t(lang, feature as any)}
-                  </li>
-                ))}
-              </ul>
-
-              <button
-                onClick={() => {
-                  if (disabled) return;
-                  if (isLowerTier) handleDowngrade(tier);
-                  else handleUpgrade(tier);
-                }}
-                disabled={disabled}
-                className={`w-full mt-lg py-md rounded-xl font-bold transition-all ${
-                  isCurrent ? "bg-surface-container text-on-surface cursor-default" : "bg-primary text-on-primary hover:bg-primary-hover"
-                }`}
-              >
-                {processingTier === tier ? (
-                  t(lang, "processing")
-                ) : isCurrent ? (
-                  t(lang, "currentPlan")
-                ) : isLowerTier ? (
-                  t(lang, "downgradeMonthEnd")
-                ) : (
-                  t(lang, "upgrade")
-                )}
-              </button>
-            </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Pricing Info */}
-      <div className="p-lg rounded-3xl bg-surface-container-lowest border border-outline-variant">
-        <h4 className="font-bold text-on-background mb-md">{t(lang, "pricingDetails")}</h4>
-        <ul className="space-y-sm text-sm text-on-surface-variant">
-          <li>• {t(lang, "pricing_upgrading")}</li>
-          <li>• {t(lang, "pricing_downgrading")}</li>
-          <li>• {t(lang, "pricing_gracePeriod")}</li>
-          <li>• {t(lang, "pricing_nonpayment")}</li>
-        </ul>
-      </div>
-
-      {/* Error / Success popup */}
-      {(errorMessage || successMessage) && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-md" style={{ backgroundColor: "rgba(0,0,0,0.4)" }}>
-          <div className="w-[420px] max-w-full rounded-2xl p-lg" style={{ backgroundColor: "var(--color-surface-container-lowest)", boxShadow: "0 10px 30px rgba(0,0,0,0.2)" }}>
-            <div className="mb-md">
-              <h3 className="font-bold text-lg">{errorMessage ? t(lang, "dialogError") : t(lang, "dialogNotice")}</h3>
-            </div>
-            <div className="text-sm mb-lg" style={{ whiteSpace: "pre-wrap" }}>{errorMessage || successMessage}</div>
-            <div className="flex justify-end">
-              <button
-                onClick={() => { setErrorMessage(null); setSuccessMessage(null); }}
-                className="px-md py-sm rounded-lg bg-primary text-on-primary font-bold"
-              >
-                OK
-              </button>
-            </div>
+            <p className="font-dish text-[26px] leading-tight">{t("lockedTitle")}</p>
+            <p className="mt-1 text-[14px] text-s-ink-2">{t("lockedBody")}</p>
           </div>
         </div>
       )}
+      {sub.state === "PAUSED" && (
+        <div className="mb-6 flex flex-wrap items-center gap-4 rounded-[16px] border border-s-line bg-s-surface p-5">
+          <Icon name="pause_circle" size={30} className="text-s-ink-3" />
+          <div className="min-w-0 flex-1">
+            <p className="font-dish text-[26px] leading-tight">{t("pausedTitle")}</p>
+            <p className="mt-1 text-[14px] text-s-ink-2">{t("pausedBody", { n: sub.daysLeft ?? 0 })}</p>
+          </div>
+          <SButton variant="primary" disabled={busy} onClick={() => pauseOrResume("resume")}>
+            <Icon name="play_arrow" size={18} />
+            {t("resumeBtn")}
+          </SButton>
+        </div>
+      )}
+
+      {sub.isTrial && sub.state === "ACTIVE" && (
+        <div className="mb-6 flex items-start gap-4 rounded-[16px] border border-s-accent/40 bg-s-accent-soft p-5">
+          <Icon name="workspace_premium" size={26} className="mt-0.5 text-s-accent" />
+          <div>
+            <p className="font-dish text-[26px] leading-tight">{t("trialBannerTitle", { n: sub.daysLeft ?? 0 })}</p>
+            <p className="mt-1 text-[14px] text-s-ink-2">{t("trialBannerBody")}</p>
+          </div>
+        </div>
+      )}
+
+      {/* Current plan */}
+      <Card>
+        <div className="flex flex-wrap items-center gap-6 p-6">
+          <div className="min-w-0 flex-1">
+            <p className="s-label !text-[10px] text-s-ink-3">{t("currentPlan")}</p>
+            <p className="font-dish mt-2 text-[40px] leading-none">{sub.plan?.name ?? sub.planId}</p>
+            <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px]">
+              <span className={`font-medium ${st.cls}`}>● {t(st.key)}</span>
+              {sub.endDate && <span className="text-s-ink-2">{t("renewsOn", { d: date(sub.endDate, { day: "numeric", month: "long", year: "numeric" }) })}</span>}
+              {sub.daysLeft !== null && sub.daysLeft > 0 && <span className="tabular text-s-ink-3">· {t("daysLeft", { n: sub.daysLeft })}</span>}
+            </p>
+          </div>
+          {sub.plan && (
+            <div className="grid min-w-[220px] gap-3">
+              {(
+                [
+                  [sub.tables, sub.plan.maxTables, "planLimit", "tablesUsedUnlimited"],
+                  [sub.waiters, sub.plan.maxWaiters, "waitersUsed", "waitersUsedUnlimited"],
+                ] as const
+              ).map(([used, max, limitedKey, unlimitedKey]) => (
+                <div key={limitedKey}>
+                  <p className="tabular text-[13px] text-s-ink-2">{max > 0 ? t(limitedKey, { n: used, max }) : t(unlimitedKey, { n: used })}</p>
+                  {max > 0 && (
+                    <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-s-grid">
+                      <div className={`h-full rounded-full ${used >= max ? "bg-s-danger" : "bg-s-data-1"}`} style={{ width: `${Math.min(100, (used / max) * 100)}%` }} />
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+        {pending && (
+          <p className="flex items-center gap-2 border-t border-s-line bg-s-accent-soft px-6 py-3 text-[14px]">
+            <Icon name="hourglass_top" size={18} className="text-s-accent" />
+            {t("invoicePending")} — {sub.plans.find((p) => p.id === pending.planId)?.name ?? pending.planId} · {price(pending.amount)}
+          </p>
+        )}
+      </Card>
+
+      {sub.state === "ACTIVE" && !sub.isTrial && (sub.daysLeft ?? 0) > 0 && (
+        <Card className="mt-6">
+          <div className="flex flex-wrap items-center gap-4 p-5">
+            <Icon name="pause_circle" size={26} className="text-s-ink-3" />
+            <div className="min-w-0 flex-1">
+              <p className="text-[15px] font-medium">{t("pauseTitle")}</p>
+              <p className="mt-0.5 max-w-[62ch] text-[13px] text-s-ink-3">{t("pauseBody")}</p>
+            </div>
+            <SButton disabled={busy} onClick={() => pauseOrResume("pause")}>
+              {t("pauseBtn")}
+            </SButton>
+          </div>
+        </Card>
+      )}
+
+      {sub.state !== "EXPIRED" && sub.state !== "PAUSED" && <AddonsCard />}
+
+      {/* Plans */}
+      <div className="mt-10 flex flex-wrap items-end justify-between gap-4">
+        <h2 className="font-dish text-[32px] leading-none">{t("plansTitle")}</h2>
+        <Tabs<Cycle>
+          label={t("subscription")}
+          value={cycle}
+          onChange={setCycle}
+          options={(["quarter", "semi", "yearly"] as Cycle[]).map((c) => ({ value: c, label: t(CYCLE_KEY[c]) }))}
+        />
+      </div>
+      <div className="mt-6 grid items-stretch gap-4 md:grid-cols-3">
+        {sub.plans.map((p) => {
+          const current = p.id === sub.planId;
+          const tooSmall = (p.maxTables > 0 && sub.tables > p.maxTables) || (p.maxWaiters > 0 && sub.waiters > p.maxWaiters);
+          const list = p.listPrices[cycle];
+          const pct = list ? Math.round((1 - p.prices[cycle] / list) * 100) : 0;
+          return (
+            <article
+              key={p.id}
+              className={`relative flex flex-col rounded-[18px] border p-6 ${p.popular ? "border-2 border-s-accent bg-s-surface md:-my-3 md:py-9" : "border-s-line bg-s-surface"}`}
+            >
+              {p.popular && (
+                <span className="absolute -top-3 start-6 rounded-full bg-s-accent px-3 py-1 text-[12px] font-medium text-s-on-accent">{t("recommended")}</span>
+              )}
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="font-dish text-[30px] leading-none">{p.name}</h3>
+                {current && <span className="rounded-full border border-s-line-strong px-2.5 py-1 text-[11px] text-s-ink-2">{t("currentBadge")}</span>}
+              </div>
+              {p.description && <p className="mt-2 text-[14px] text-s-ink-3">{p.description}</p>}
+              <div className="mt-5">
+                {p.listPriceDzd && (
+                  <p className="flex items-center gap-2">
+                    <span className="tabular text-[16px] text-s-ink-3 line-through">{price(p.listPriceDzd)}</span>
+                    <span className="tabular rounded-full bg-s-accent-soft px-2 py-0.5 text-[12px] font-medium text-s-accent">{t("savePct", { n: pct })}</span>
+                  </p>
+                )}
+                <p>
+                  <span className="tabular font-dish text-[40px] leading-none">{price(p.priceDzd)}</span>
+                  <span className="ms-1 text-[13px] text-s-ink-3">{t("perMonth")}</span>
+                </p>
+                <p className="tabular mt-1 text-[12px] text-s-ink-3">{t("billedFor", { p: price(p.prices[cycle]), m: MONTHS[cycle] })}</p>
+              </div>
+              <ul className="mt-5 flex flex-1 flex-col gap-2.5 border-t border-s-line pt-5 text-[14px]">
+                <li className="flex gap-2.5">
+                  <Icon name="check" size={18} className="shrink-0 text-s-accent" />
+                  {p.maxTables > 0 ? t("upToTables", { n: p.maxTables }) : t("unlimitedTables")}
+                </li>
+                <li className="flex gap-2.5">
+                  <Icon name="check" size={18} className="shrink-0 text-s-accent" />
+                  {p.maxWaiters > 0 ? t("upToWaiters", { n: p.maxWaiters }) : t("unlimitedWaiters")}
+                </li>
+                {p.features.map((f) => (
+                  <li key={f} className="flex gap-2.5 text-s-ink-2">
+                    <Icon name="check" size={18} className="shrink-0 text-s-accent" />
+                    {f}
+                  </li>
+                ))}
+              </ul>
+              {tooSmall && <p className="mt-4 text-[12px] text-s-danger">{t("tooSmallPlan", { tables: sub.tables, waiters: sub.waiters })}</p>}
+              <SButton variant={p.popular ? "primary" : "ghost"} className="mt-6 w-full" onClick={() => setChosen(p)} disabled={!!pending || tooSmall}>
+                {current ? t("renew") : t("choosePlan")}
+              </SButton>
+            </article>
+          );
+        })}
+      </div>
+
+      {/* Invoices */}
+      <Card title={t("invoices")} className="mt-10">
+        {sub.invoices.length === 0 ? (
+          <p className="px-5 py-6 text-[14px] text-s-ink-3">{t("noInvoices")}</p>
+        ) : (
+          <ul className="divide-y divide-s-line">
+            {sub.invoices.map((i) => (
+              <li key={i.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3 text-[14px]">
+                <span className="tabular w-28 text-s-ink-2">{date(i.createdAt)}</span>
+                <span className="min-w-0 flex-1">
+                  {sub.plans.find((p) => p.id === i.planId)?.name ?? i.planId}
+                  <span className="text-s-ink-3"> · {t(CYCLE_KEY[(i.billingCycle as Cycle | "monthly")] ?? "monthly")}</span>
+                </span>
+                <span className={`text-[13px] ${INV[i.status]?.cls ?? ""}`}>{t(INV[i.status]?.key ?? "invoicePending")}</span>
+                <span className="tabular w-28 text-end">{price(i.amount)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+
+      {/* Request */}
+      <Drawer open={!!chosen} onClose={closeRequest} label={t("paymentTitle")} width={460}>
+        {chosen && (
+          <form
+            className="flex h-full flex-col"
+            onSubmit={(e) => {
+              e.preventDefault();
+              request();
+            }}
+          >
+            <div className="flex items-center justify-between border-b border-s-line px-6 py-5">
+              <div>
+                <p className="s-label !text-[10px] text-s-ink-3">{t("paymentTitle")}</p>
+                <h2 className="font-dish mt-1 text-[32px] leading-none">{chosen.name}</h2>
+              </div>
+              <button type="button" onClick={closeRequest} aria-label={t("close")} className="grid h-10 w-10 place-items-center rounded-[10px] hover:bg-s-hover">
+                <Icon name="close" size={22} />
+              </button>
+            </div>
+            <div className="flex flex-1 flex-col gap-5 overflow-y-auto px-6 py-6">
+              <div className="rounded-[12px] border border-s-line bg-s-bg p-4">
+                <p className="flex items-baseline justify-between">
+                  <span className="text-[14px] text-s-ink-2">{t(CYCLE_KEY[cycle])}</span>
+                  <span className="text-end">
+                    {chosen.listPrices[cycle] && <span className="tabular me-2 text-[15px] text-s-ink-3 line-through">{price(chosen.listPrices[cycle] as number)}</span>}
+                    <span className="tabular font-dish text-[30px]">{price(chosen.prices[cycle])}</span>
+                  </span>
+                </p>
+              </div>
+              <p className="text-[14px] leading-relaxed text-s-ink-2">{t("paymentBody")}</p>
+              <fieldset>
+                <legend className="mb-2 text-[13px] text-s-ink-2">{t("paymentMethod")}</legend>
+                <div className="grid grid-cols-2 gap-2">
+                  {METHODS.map((m) => (
+                    <label
+                      key={m.v}
+                      className={`flex min-h-11 cursor-pointer items-center justify-center rounded-[10px] border px-2 text-center text-[13px] has-[input:focus-visible]:outline has-[input:focus-visible]:outline-1 ${
+                        method === m.v ? "border-s-accent bg-s-accent-soft" : "border-s-line hover:border-s-line-strong"
+                      }`}
+                    >
+                      <input type="radio" name="method" value={m.v} checked={method === m.v} onChange={() => setMethod(m.v)} className="sr-only" />
+                      {m.l}
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              <label className="flex flex-col gap-1.5 text-[13px] text-s-ink-2">
+                {t("paymentRef")} <span className="text-s-ink-3">· {t("optional")}</span>
+                <input
+                  name="payment-ref"
+                  autoComplete="off"
+                  spellCheck={false}
+                  value={ref}
+                  onChange={(e) => setRef(e.target.value)}
+                  placeholder="TX-2026-…"
+                  className="h-11 rounded-[10px] border border-s-line bg-s-bg px-3 text-[15px] focus:border-s-accent focus:outline-none"
+                />
+              </label>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5 border-t border-s-line px-6 py-4">
+              <SButton onClick={() => setChosen(null)}>{t("cancel")}</SButton>
+              <SButton type="submit" variant="primary" disabled={busy}>
+                {busy ? t("saving") : t("sendRequest")}
+              </SButton>
+            </div>
+          </form>
+        )}
+      </Drawer>
+      {toast.node}
     </div>
   );
 }

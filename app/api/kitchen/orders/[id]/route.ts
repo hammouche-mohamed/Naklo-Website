@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getSessionFromRequest } from "@/lib/auth";
 import { createNotification } from "@/lib/notifications";
+import { audit, actorOf } from "@/lib/audit";
 
 const VALID_TRANSITIONS: Record<string, string[]> = {
   new: ["preparing", "cancelled"],
@@ -22,7 +23,15 @@ export async function PATCH(
     }
 
     const { id } = await params;
-    const { status, paidAt } = await request.json();
+    const reqBody = await request.json();
+    let status: string | undefined = reqBody.status;
+    // Payments are never recorded here (only PATCH /api/orders/[id] { action: "pay" } does, with its role and state checks).
+    const role = session.selectedRole || session.role;
+    const isOwner = role === "RESTAURANT_OWNER" || role === "ADMIN";
+    if (status !== undefined && !(typeof status === "string" && ["new", "preparing", "ready", "completed", "cancelled", "delayed"].includes(status))) {
+      return NextResponse.json({ error: "Invalid status" }, { status: 400 });
+    }
+    const stationDone: string | undefined = reqBody.stationDone;
 
     const order = await prisma.order.findUnique({
       where: { id },
@@ -35,7 +44,28 @@ export async function PATCH(
 
     const orderRef = order.id.slice(-4).toUpperCase();
 
+    // Stations: one station finished its dishes. The order is "ready" only when every station is done.
+    if (stationDone) {
+      if (order.status === "new") {
+        await prisma.order.update({ where: { id }, data: { status: "preparing", startedAt: order.startedAt ?? new Date() } });
+        order.status = "preparing";
+      }
+      if (order.status !== "preparing") return NextResponse.json({ error: "This order is not being prepared." }, { status: 400 });
+      await prisma.orderItem.updateMany({
+        where: { orderId: id, readyAt: null, ...(stationDone === "none" ? { stationId: null } : { stationId: String(stationDone) }) },
+        data: { readyAt: new Date() },
+      });
+      const left = await prisma.orderItem.count({ where: { orderId: id, readyAt: null } });
+      if (left > 0) return NextResponse.json({ success: true, partial: true, left });
+      status = "ready";
+    }
+
     if (status && status !== order.status) {
+      // money integrity: once an order is paid or prepared, only management can undo it (cancelling a sale after the cash is taken is the classic skim)
+      if (!isOwner && (order.paidAt || (status === "cancelled" && ["ready", "completed"].includes(order.status)))) {
+        await audit(session.restaurantId, actorOf(session), "order.change.refused", `#${orderRef} ${order.status} -> ${status}${order.paidAt ? " (paid)" : ""}`, order.id);
+        return NextResponse.json({ error: "Only management can change a paid or prepared order." }, { status: 403 });
+      }
       const allowed = VALID_TRANSITIONS[order.status] ?? [];
       if (!allowed.includes(status)) {
         return NextResponse.json(
@@ -45,15 +75,23 @@ export async function PATCH(
       }
     }
 
-    const updateData: { status?: string; paidAt?: Date } = {};
+    const updateData: { status?: string; paidAt?: Date; startedAt?: Date; readyAt?: Date; servedAt?: Date; servedById?: string } = {};
     if (status) updateData.status = status;
-    if (paidAt) updateData.paidAt = new Date(paidAt);
+    const now = new Date();
+    if (status === "preparing" && !order.startedAt) updateData.startedAt = now;
+    if (status === "ready" && status !== order.status) updateData.readyAt = now;
+    if (status === "completed" && status !== order.status) {
+      updateData.servedAt = now;
+      if (session.staffId) updateData.servedById = session.staffId;
+    }
 
     const updated = await prisma.order.update({
       where: { id },
       data: updateData,
       include: { items: true, table: true },
     });
+    if (status === "cancelled" && order.status !== "cancelled") await audit(session.restaurantId, actorOf(session), "order.cancel", `#${orderRef} was \"${order.status}\", ${order.total} DZD${order.paidAt ? " (already paid)" : ""}`, order.id);
+    if (order.paidAt && status && status !== order.status) await audit(session.restaurantId, actorOf(session), "order.paid.changed", `#${orderRef} ${order.status} -> ${status}`, order.id);
 
     if (status === "ready" && order.status !== "ready") {
       const tableDesc = order.table
@@ -66,6 +104,9 @@ export async function PATCH(
         title: `Order Ready #${orderRef}`,
         description: tableDesc,
         recipientRole: "WAITER",
+        tableId: order.tableId,
+        orderId: order.id,
+        targetStaffId: order.waiterId ?? order.table?.waiterId ?? null,
       });
     }
 
@@ -92,7 +133,7 @@ export async function PATCH(
         restaurantId: session.restaurantId,
         type: "order_cancelled",
         title: `Order Cancelled #${orderRef}`,
-        description: tableDesc,
+        description: `${tableDesc} — by ${actorOf(session).name}`,
       });
     }
 
@@ -102,27 +143,6 @@ export async function PATCH(
         await prisma.table.update({
           where: { id: order.tableId },
           data: { reservedUntil, status: "occupied" },
-        });
-      }
-
-      if (paidAt) {
-        const table = await prisma.table.update({
-          where: { id: order.tableId },
-          data: { reservedUntil: null, status: "available" },
-        });
-
-        await createNotification({
-          restaurantId: session.restaurantId,
-          type: "order_paid",
-          title: `Payment Received #${orderRef}`,
-          description: `Table ${table.number} — ${order.total} DZD`,
-        });
-
-        await createNotification({
-          restaurantId: session.restaurantId,
-          type: "table_freed",
-          title: `Table ${table.number} Available`,
-          description: "Payment received — table is free",
         });
       }
 
@@ -138,7 +158,7 @@ export async function PATCH(
         if (activeOrders === 0) {
           const table = await prisma.table.update({
             where: { id: order.tableId },
-            data: { reservedUntil: null, status: "available" },
+            data: { reservedUntil: null, status: "available", waiterId: null },
           });
 
           await createNotification({

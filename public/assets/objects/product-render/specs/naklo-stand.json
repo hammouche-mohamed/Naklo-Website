@@ -1,0 +1,917 @@
+{
+  "id": "naklo-stand",
+  "name": "Naklo QR table stand",
+  "label": "A Naklo table stand: an oak base holding a white plate with the table's QR code",
+  "units": "mm",
+  "angle": -28,
+  "camera": {
+    "elev": 14
+  },
+  "turn": {
+    "mode": "sway",
+    "amp": 24,
+    "period": 20
+  },
+  "materials": {
+    "oak": {
+      "kind": "wood",
+      "color": "#b8875a",
+      "finish": "satin",
+      "grain": "x",
+      "scale": 1
+    },
+    "card": {
+      "kind": "plastic",
+      "color": "#f7f3ec",
+      "finish": "satin"
+    },
+    "ink": {
+      "kind": "paint",
+      "color": "#17130f",
+      "finish": "matte"
+    },
+    "graphite": {
+      "kind": "paint",
+      "color": "#2a2520",
+      "finish": "matte"
+    },
+    "accent": {
+      "kind": "paint",
+      "color": "accent",
+      "finish": "satin"
+    }
+  },
+  "colors": [
+    {
+      "id": "bronze",
+      "name": "Bronze",
+      "accent": "#9a7443"
+    }
+  ],
+  "supports": [
+    "three-quarter",
+    "side"
+  ],
+  "make": {
+    "variants": [
+      "three-quarter",
+      "side"
+    ],
+    "grounds": [
+      "light",
+      "dark"
+    ],
+    "px": 1100
+  },
+  "parts": [
+    {
+      "name": "base",
+      "type": "box",
+      "at": [
+        0,
+        9,
+        0
+      ],
+      "size": [
+        118,
+        18,
+        62
+      ],
+      "round": 4,
+      "mat": "oak"
+    },
+    {
+      "name": "base slot",
+      "type": "box",
+      "at": [
+        0,
+        18.4,
+        0
+      ],
+      "size": [
+        100,
+        1.2,
+        7
+      ],
+      "mat": "graphite"
+    },
+    {
+      "name": "plate",
+      "type": "box",
+      "at": [
+        0,
+        84,
+        0
+      ],
+      "size": [
+        98,
+        132,
+        4
+      ],
+      "round": 2.2,
+      "mat": "card"
+    },
+    {
+      "name": "accent bar",
+      "type": "box",
+      "at": [
+        0,
+        36,
+        2.4
+      ],
+      "size": [
+        58,
+        7,
+        1
+      ],
+      "round": 0.6,
+      "mat": "accent"
+    },
+    {
+      "name": "finder 0-0",
+      "type": "box",
+      "at": [
+        -23.8,
+        121.1,
+        2.45
+      ],
+      "size": [
+        23.8,
+        23.8,
+        0.9
+      ],
+      "round": 0.4,
+      "mat": "ink"
+    },
+    {
+      "name": "finder 0-0 ring",
+      "type": "box",
+      "at": [
+        -23.8,
+        121.1,
+        2.95
+      ],
+      "size": [
+        17,
+        17,
+        0.4
+      ],
+      "mat": "card"
+    },
+    {
+      "name": "finder 0-0 eye",
+      "type": "box",
+      "at": [
+        -23.8,
+        121.1,
+        3.25
+      ],
+      "size": [
+        10.2,
+        10.2,
+        0.6
+      ],
+      "round": 0.3,
+      "mat": "ink"
+    },
+    {
+      "name": "finder 14-0",
+      "type": "box",
+      "at": [
+        23.8,
+        121.1,
+        2.45
+      ],
+      "size": [
+        23.8,
+        23.8,
+        0.9
+      ],
+      "round": 0.4,
+      "mat": "ink"
+    },
+    {
+      "name": "finder 14-0 ring",
+      "type": "box",
+      "at": [
+        23.8,
+        121.1,
+        2.95
+      ],
+      "size": [
+        17,
+        17,
+        0.4
+      ],
+      "mat": "card"
+    },
+    {
+      "name": "finder 14-0 eye",
+      "type": "box",
+      "at": [
+        23.8,
+        121.1,
+        3.25
+      ],
+      "size": [
+        10.2,
+        10.2,
+        0.6
+      ],
+      "round": 0.3,
+      "mat": "ink"
+    },
+    {
+      "name": "finder 0-14",
+      "type": "box",
+      "at": [
+        -23.8,
+        73.5,
+        2.45
+      ],
+      "size": [
+        23.8,
+        23.8,
+        0.9
+      ],
+      "round": 0.4,
+      "mat": "ink"
+    },
+    {
+      "name": "finder 0-14 ring",
+      "type": "box",
+      "at": [
+        -23.8,
+        73.5,
+        2.95
+      ],
+      "size": [
+        17,
+        17,
+        0.4
+      ],
+      "mat": "card"
+    },
+    {
+      "name": "finder 0-14 eye",
+      "type": "box",
+      "at": [
+        -23.8,
+        73.5,
+        3.25
+      ],
+      "size": [
+        10.2,
+        10.2,
+        0.6
+      ],
+      "round": 0.3,
+      "mat": "ink"
+    },
+    {
+      "name": "module 12-0",
+      "type": "box",
+      "at": [
+        6.8,
+        131.3,
+        2.45
+      ],
+      "size": [
+        3.4,
+        3.4,
+        0.9
+      ],
+      "mat": "ink"
+    },
+    {
+      "name": "module 8-1",
+      "type": "box",
+      "at": [
+        -6.8,
+        127.9,
+        2.45
+      ],
+      "size": [
+        3.4,
+        3.4,
+        0.9
+      ],
+      "mat": "ink"
+    },
+    {
+      "name": "module 8-3",
+      "type": "box",
+      "at": [
+        -6.8,
+        121.1,
+        2.45
+      ],
+      "size": [
+        3.4,
+        3.4,
+        0.9
+      ],
+      "mat": "ink"
+    },
+    {
+      "name": "module 8-4",
+      "type": "box",
+      "at": [
+        -6.8,
+        117.7,
+        2.45
+      ],
+      "size": [
+        3.4,
+        3.4,
+        0.9
+      ],
+      "mat": "ink"
+    },
+    {
+      "name": "module 10-4",
+      "type": "box",
+      "at": [
+        1.7,
+        117.7,
+        2.45
+      ],
+      "size": [
+        6.8,
+        3.4,
+        0.9
+      ],
+      "mat": "ink"
+    },
+    {
+      "name": "module 9-5",
+      "type": "box",
+      "at": [
+        -3.4,
+        114.3,
+        2.45
+      ],
+      "size": [
+        3.4,
+        3.4,
+        0.9
+      ],
+      "mat": "ink"
+    },
+    {
+      "name": "module 11-5",
+      "type": "box",
+      "at": [
+        3.4,
+        114.3,
+        2.45
+      ],
+      "size": [
+        3.4,
+        3.4,
+        0.9
+      ],
+      "mat": "ink"
+    },
+    {
+      "name": "module 8-6",
+      "type": "box",
+      "at": [
+        -6.8,
+        110.9,
+        2.45
+      ],
+      "size": [
+        3.4,
+        3.4,
+        0.9
+      ],
+      "mat": "ink"
+    },
+    {
+      "name": "module 10-6",
+      "type": "box",
+      "at": [
+        0,
+        110.9,
+        2.45
+      ],
+      "size": [
+        3.4,
+        3.4,
+        0.9
+      ],
+      "mat": "ink"
+    },
+    {
+      "name": "module 12-6",
+      "type": "box",
+      "at": [
+        6.8,
+        110.9,
+        2.45
+      ],
+      "size": [
+        3.4,
+        3.4,
+        0.9
+      ],
+      "mat": "ink"
+    },
+    {
+      "name": "module 11-7",
+      "type": "box",
+      "at": [
+        3.4,
+        107.5,
+        2.45
+      ],
+      "size": [
+        3.4,
+        3.4,
+        0.9
+      ],
+      "mat": "ink"
+    },
+    {
+      "name": "module 0-8",
+      "type": "box",
+      "at": [
+        -34,
+        104.1,
+        2.45
+      ],
+      "size": [
+        3.4,
+        3.4,
+        0.9
+      ],
+      "mat": "ink"
+    },
+    {
+      "name": "module 6-8",
+      "type": "box",
+      "at": [
+        -13.6,
+        104.1,
+        2.45
+      ],
+      "size": [
+        3.4,
+        3.4,
+        0.9
+      ],
+      "mat": "ink"
+    },
+    {
+      "name": "module 18-8",
+      "type": "box",
+      "at": [
+        27.2,
+        104.1,
+        2.45
+      ],
+      "size": [
+        3.4,
+        3.4,
+        0.9
+      ],
+      "mat": "ink"
+    },
+    {
+      "name": "module 0-9",
+      "type": "box",
+      "at": [
+        -34,
+        100.7,
+        2.45
+      ],
+      "size": [
+        3.4,
+        3.4,
+        0.9
+      ],
+      "mat": "ink"
+    },
+    {
+      "name": "module 7-9",
+      "type": "box",
+      "at": [
+        -10.2,
+        100.7,
+        2.45
+      ],
+      "size": [
+        3.4,
+        3.4,
+        0.9
+      ],
+      "mat": "ink"
+    },
+    {
+      "name": "module 10-9",
+      "type": "box",
+      "at": [
+        0,
+        100.7,
+        2.45
+      ],
+      "size": [
+        3.4,
+        3.4,
+        0.9
+      ],
+      "mat": "ink"
+    },
+    {
+      "name": "module 17-9",
+      "type": "box",
+      "at": [
+        25.5,
+        100.7,
+        2.45
+      ],
+      "size": [
+        6.8,
+        3.4,
+        0.9
+      ],
+      "mat": "ink"
+    },
+    {
+      "name": "module 6-10",
+      "type": "box",
+      "at": [
+        -13.6,
+        97.3,
+        2.45
+      ],
+      "size": [
+        3.4,
+        3.4,
+        0.9
+      ],
+      "mat": "ink"
+    },
+    {
+      "name": "module 8-10",
+      "type": "box",
+      "at": [
+        -6.8,
+        97.3,
+        2.45
+      ],
+      "size": [
+        3.4,
+        3.4,
+        0.9
+      ],
+      "mat": "ink"
+    },
+    {
+      "name": "module 10-10",
+      "type": "box",
+      "at": [
+        0,
+        97.3,
+        2.45
+      ],
+      "size": [
+        3.4,
+        3.4,
+        0.9
+      ],
+      "mat": "ink"
+    },
+    {
+      "name": "module 13-10",
+      "type": "box",
+      "at": [
+        11.9,
+        97.3,
+        2.45
+      ],
+      "size": [
+        6.8,
+        3.4,
+        0.9
+      ],
+      "mat": "ink"
+    },
+    {
+      "name": "module 17-10",
+      "type": "box",
+      "at": [
+        25.5,
+        97.3,
+        2.45
+      ],
+      "size": [
+        6.8,
+        3.4,
+        0.9
+      ],
+      "mat": "ink"
+    },
+    {
+      "name": "module 20-10",
+      "type": "box",
+      "at": [
+        34,
+        97.3,
+        2.45
+      ],
+      "size": [
+        3.4,
+        3.4,
+        0.9
+      ],
+      "mat": "ink"
+    },
+    {
+      "name": "module 0-11",
+      "type": "box",
+      "at": [
+        -34,
+        93.9,
+        2.45
+      ],
+      "size": [
+        3.4,
+        3.4,
+        0.9
+      ],
+      "mat": "ink"
+    },
+    {
+      "name": "module 7-11",
+      "type": "box",
+      "at": [
+        -10.2,
+        93.9,
+        2.45
+      ],
+      "size": [
+        3.4,
+        3.4,
+        0.9
+      ],
+      "mat": "ink"
+    },
+    {
+      "name": "module 12-11",
+      "type": "box",
+      "at": [
+        6.8,
+        93.9,
+        2.45
+      ],
+      "size": [
+        3.4,
+        3.4,
+        0.9
+      ],
+      "mat": "ink"
+    },
+    {
+      "name": "module 14-11",
+      "type": "box",
+      "at": [
+        13.6,
+        93.9,
+        2.45
+      ],
+      "size": [
+        3.4,
+        3.4,
+        0.9
+      ],
+      "mat": "ink"
+    },
+    {
+      "name": "module 19-11",
+      "type": "box",
+      "at": [
+        32.3,
+        93.9,
+        2.45
+      ],
+      "size": [
+        6.8,
+        3.4,
+        0.9
+      ],
+      "mat": "ink"
+    },
+    {
+      "name": "module 2-12",
+      "type": "box",
+      "at": [
+        -25.5,
+        90.5,
+        2.45
+      ],
+      "size": [
+        6.8,
+        3.4,
+        0.9
+      ],
+      "mat": "ink"
+    },
+    {
+      "name": "module 6-12",
+      "type": "box",
+      "at": [
+        -13.6,
+        90.5,
+        2.45
+      ],
+      "size": [
+        3.4,
+        3.4,
+        0.9
+      ],
+      "mat": "ink"
+    },
+    {
+      "name": "module 10-13",
+      "type": "box",
+      "at": [
+        0,
+        87.1,
+        2.45
+      ],
+      "size": [
+        3.4,
+        3.4,
+        0.9
+      ],
+      "mat": "ink"
+    },
+    {
+      "name": "module 18-13",
+      "type": "box",
+      "at": [
+        27.2,
+        87.1,
+        2.45
+      ],
+      "size": [
+        3.4,
+        3.4,
+        0.9
+      ],
+      "mat": "ink"
+    },
+    {
+      "name": "module 12-14",
+      "type": "box",
+      "at": [
+        6.8,
+        83.7,
+        2.45
+      ],
+      "size": [
+        3.4,
+        3.4,
+        0.9
+      ],
+      "mat": "ink"
+    },
+    {
+      "name": "module 19-15",
+      "type": "box",
+      "at": [
+        30.6,
+        80.3,
+        2.45
+      ],
+      "size": [
+        3.4,
+        3.4,
+        0.9
+      ],
+      "mat": "ink"
+    },
+    {
+      "name": "module 15-16",
+      "type": "box",
+      "at": [
+        17,
+        76.9,
+        2.45
+      ],
+      "size": [
+        3.4,
+        3.4,
+        0.9
+      ],
+      "mat": "ink"
+    },
+    {
+      "name": "module 20-16",
+      "type": "box",
+      "at": [
+        34,
+        76.9,
+        2.45
+      ],
+      "size": [
+        3.4,
+        3.4,
+        0.9
+      ],
+      "mat": "ink"
+    },
+    {
+      "name": "module 8-17",
+      "type": "box",
+      "at": [
+        -6.8,
+        73.5,
+        2.45
+      ],
+      "size": [
+        3.4,
+        3.4,
+        0.9
+      ],
+      "mat": "ink"
+    },
+    {
+      "name": "module 12-17",
+      "type": "box",
+      "at": [
+        6.8,
+        73.5,
+        2.45
+      ],
+      "size": [
+        3.4,
+        3.4,
+        0.9
+      ],
+      "mat": "ink"
+    },
+    {
+      "name": "module 17-17",
+      "type": "box",
+      "at": [
+        23.8,
+        73.5,
+        2.45
+      ],
+      "size": [
+        3.4,
+        3.4,
+        0.9
+      ],
+      "mat": "ink"
+    },
+    {
+      "name": "module 19-17",
+      "type": "box",
+      "at": [
+        30.6,
+        73.5,
+        2.45
+      ],
+      "size": [
+        3.4,
+        3.4,
+        0.9
+      ],
+      "mat": "ink"
+    },
+    {
+      "name": "module 10-19",
+      "type": "box",
+      "at": [
+        1.7,
+        66.7,
+        2.45
+      ],
+      "size": [
+        6.8,
+        3.4,
+        0.9
+      ],
+      "mat": "ink"
+    },
+    {
+      "name": "module 19-20",
+      "type": "box",
+      "at": [
+        30.6,
+        63.3,
+        2.45
+      ],
+      "size": [
+        3.4,
+        3.4,
+        0.9
+      ],
+      "mat": "ink"
+    }
+  ]
+}

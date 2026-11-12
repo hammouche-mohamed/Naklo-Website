@@ -1,0 +1,206 @@
+/* ─── Naklo Guest — diner-facing design system ───────────────
+   Quiet luxury: ivory + ink, hairlines instead of boxes, one
+   accent used sparingly. The accent (--color-g-brand) is meant
+   to be overridden per restaurant on the `.guest` root.
+   Utilities: bg-g-bg, text-g-ink, border-g-line, font-dish, …
+─────────────────────────────────────────────────────────────── */
+@theme {
+  --color-g-bg: #f7f3ec;
+  --color-g-surface: #fffdf9;
+  --color-g-sunken: #efe9df;
+  --color-g-line: #e3dbce;
+  --color-g-ink: #17130f;
+  --color-g-ink-2: #5f574d;
+  --color-g-ink-3: #6b6256;
+  --color-g-brand: #b64505;
+  --color-g-brand-press: #9f3c03;
+  --color-g-brand-soft: #f9e8da;
+  --color-g-on-brand: #ffffff;
+  --color-g-on-ink: #f7f3ec;
+  /* Keyword colour: the brand orange */
+  --color-g-olive: #b64505;
+  --color-g-herb: #b64505;
+  --color-g-herb-soft: #f9e8da;
+  --color-g-danger: #c42b3a;
+  /* legacy alias */
+  --color-g-saffron: #b64505;
+  --color-g-saffron-soft: #f9e8da;
+
+  /* next/font variables live on <body>; real values are set on .guest below */
+  --font-dish: Georgia, serif;
+  --font-guest: system-ui, sans-serif;
+
+  --shadow-g-card: 0 1px 0 rgb(23 19 15 / 0.04);
+  --shadow-g-float: 0 18px 40px -18px rgb(23 19 15 / 0.45);
+
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.guest {
+  --font-dish: var(--font-cormorant), var(--font-naskh), Georgia, serif;
+  --font-guest: var(--font-jost), var(--font-plex-arabic), system-ui, sans-serif;
+  background-color: var(--color-g-bg);
+  color: var(--color-g-ink);
+  font-family: var(--font-guest);
+  font-weight: 400;
+  touch-action: manipulation;
+  min-height: 100dvh;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Latin faces come first; Arabic glyphs fall through to Naskh / Plex Arabic per character */
+.guest[dir="rtl"] {
+  line-height: 1.6;
+}
+
+/* Paint the page (incl. the reserved scrollbar gutter) in the guest background */
+html:has(.guest),
+html:has(.guest) body {
+  background-color: #f7f3ec;
+}
+html.dark:has(.guest),
+html.dark:has(.guest) body {
+  background-color: #12100d;
+}
+
+/* Dark theme — set by the user (html.dark), defaulting to the system preference */
+html.dark .guest {
+  color-scheme: dark;
+  --color-g-bg: #12100d;
+  --color-g-surface: #1a1713;
+  --color-g-sunken: #231f1a;
+  --color-g-line: #322c25;
+  --color-g-ink: #f2ece2;
+  --color-g-ink-2: #bdb3a5;
+  --color-g-ink-3: #9d9385;
+  --color-g-brand: #f07a3a;
+  --color-g-brand-press: #d96a2b;
+  --color-g-brand-soft: #2f1c11;
+  --color-g-on-brand: #12100d;
+  --color-g-on-ink: #12100d;
+  --color-g-olive: #f07a3a;
+  --color-g-herb: #f07a3a;
+  --color-g-herb-soft: #2f1c11;
+  --color-g-danger: #ef6f7b;
+  --color-g-saffron: #f07a3a;
+  --color-g-saffron-soft: #2f1c11;
+  --shadow-g-float: 0 18px 40px -18px rgb(0 0 0 / 0.8);
+}
+
+/* Display serif — Cormorant has a small x-height, so it is set large and light */
+.font-dish {
+  font-family: var(--font-dish);
+  font-weight: 500;
+  letter-spacing: -0.005em;
+  font-feature-settings: "liga", "kern";
+}
+.guest[dir="rtl"] .font-dish {
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+/* Small-caps style label used for section kickers, meta lines */
+.g-label {
+  font-family: var(--font-guest);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+.guest[dir="rtl"] .g-label {
+  letter-spacing: 0;
+  font-size: 13px;
+}
+
+/* One keyword per heading, in italic serif orange */
+.kw {
+  font-style: italic;
+  color: var(--color-g-olive);
+}
+.staff .kw {
+  color: var(--color-s-olive);
+}
+/* Arabic has no true italic: keep the colour, drop the faux slant */
+[dir="rtl"] .kw {
+  font-style: normal;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+.guest :focus-visible {
+  outline: 1.5px solid var(--color-g-ink);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Motion — transform/opacity only, disabled for reduced motion */
+@keyframes g-sheet-in {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+@keyframes g-modal-in {
+  from { opacity: 0; transform: translateY(14px) scale(0.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (min-width: 640px) {
+  .g-sheet-in { animation-name: g-modal-in !important; animation-duration: 340ms !important; }
+}
+@keyframes g-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes g-rise {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes g-pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+@keyframes g-breathe {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 1; }
+}
+@keyframes g-shimmer {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(100%); }
+}
+
+.g-sheet-in { animation: g-sheet-in 380ms var(--ease-out-soft) both; }
+.g-fade-in { animation: g-fade-in 240ms ease-out both; }
+.g-rise { animation: g-rise 500ms var(--ease-out-soft) both; }
+.g-pop { animation: g-pop 320ms var(--ease-out-soft); }
+.g-breathe { animation: g-breathe 2.4s ease-in-out infinite; }
+/* legacy name */
+.g-pulse-ring { animation: g-breathe 2.4s ease-in-out infinite; }
+
+.g-skeleton {
+  position: relative;
+  overflow: hidden;
+  background: var(--color-g-sunken);
+}
+.g-skeleton::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.3), transparent);
+  animation: g-shimmer 1.6s infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .g-sheet-in, .g-fade-in, .g-rise, .g-pop, .g-breathe, .g-pulse-ring, .g-skeleton::after {
+    animation: none !important;
+  }
+}
+
+.pb-safe { padding-bottom: env(safe-area-inset-bottom); }

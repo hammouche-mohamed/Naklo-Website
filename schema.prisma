@@ -1,0 +1,554 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String      @id @default(cuid())
+  email        String      @unique
+  passwordHash String
+  name         String
+  role         String      @default("RESTAURANT_OWNER") // SUPER_ADMIN | RESTAURANT_OWNER
+  restaurant   Restaurant? @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  restaurantId String?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  passwordResets PasswordReset[]
+}
+
+model PasswordReset {
+  id        String   @id @default(cuid())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId    String
+  token     String   @unique
+  used      Boolean  @default(false)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
+
+model Restaurant {
+  extraTables  Int     @default(0) // granted by the platform admin on top of the plan, for this restaurant only
+  extraWaiters Int     @default(0)
+  extrasPlan   String? // the plan the extras were granted on: they vanish if the plan changes or the subscription lapses
+  id             String        @id @default(cuid())
+  name           String
+  slug           String        @unique
+  logo           String?
+  coverPhoto     String?
+  address        String?
+  phone          String?
+  cuisine        String?
+  plan           String        @default("FREE") // FREE | PRO | ENTERPRISE
+  planExpiresAt  DateTime?
+  active         Boolean       @default(true)
+  adminPassword  String        @default("admin123") // Password to access admin role
+  kitchenCode    String?       @unique // Simple code for kitchen staff access
+  waiterCode     String?       @unique // Simple code for waiter staff access
+  qrBaseUrl      String? // Custom base URL for QR codes (e.g. https://myrestaurant.com/scan)
+  customDomain   String? @unique // the restaurant's own address (top plan only), e.g. menu.myrestaurant.dz
+  customDomainStatus String? // pending (DNS to check) | verified (set by the platform admin)
+  billingEmail   String? // where invoices and reminders are sent (set by the platform admin; defaults to the owner's email)
+  isTrial        Boolean       @default(false) // currently on the free trial
+  organization   Organization? @relation(fields: [organizationId], references: [id])
+  organizationId String?
+
+  // Subscription management
+  subscriptionTier           String    @default("BASIC") // BASIC | MID | ADVANCED
+  subscriptionStatus         String    @default("ACTIVE") // ACTIVE | GRACE_PERIOD | EXPIRED | SUSPENDED
+  subscriptionStartDate      DateTime? // When current subscription started
+  subscriptionEndDate        DateTime? // When current subscription ends (end of paid month)
+  subscriptionGracePeriodEnd DateTime? // End of the grace period after the month ends (5 days)
+  lastPaymentDate            DateTime? // When last payment was made
+  isAccessDisabled           Boolean   @default(false) // True if account suspended due to non-payment
+  pausedAt                   DateTime? // set while the owner has paused the subscription (nothing is charged, the menu is closed)
+  pausedDaysLeft             Int? // days that were left when it was paused (display)
+  pausedMsLeft               Float? // the exact time that was left, given back on resume (no rounding games)
+  sessionEpoch               Int       @default(0) // bumped when a password / code is reset: every session signed before that stops working
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users               User[]
+  categories          Category[]
+  tables              Table[]
+  orders              Order[]
+  settings            RestaurantSettings?
+  invoices            Invoice[]
+  notifications       Notification[]
+  subscriptionHistory SubscriptionHistory[]
+  inventoryItems      InventoryItem[]
+  staff               StaffMember[]
+  stations            Station[]
+  ingredients         Ingredient[]
+  auditLogs           AuditLog[]
+  reservations        Reservation[]
+  promotions          Promotion[]
+  customers           Customer[]
+  reviews             Review[]
+  cashSessions        CashSession[]
+  supportThreads      SupportThread[]
+  reminders           ReminderLog[]
+}
+
+// A business that may own several branches (each branch is a Restaurant). The free trial is used once per organization.
+model Organization {
+  id          String       @id @default(cuid())
+  name        String
+  trialUsed   Boolean      @default(false)
+  createdAt   DateTime     @default(now())
+  restaurants Restaurant[]
+}
+
+model RestaurantSettings {
+  id                String     @id @default(cuid())
+  restaurant        Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  restaurantId      String     @unique
+  vatRate           Float      @default(19.0)
+  serviceCharge     Float      @default(0.0)
+  openingHours      String     @default("{}") @db.LongText // JSON string
+  customFilters     String?    @db.LongText // JSON string of custom filters [{id, label, icon}]
+  brandColor        String? // Accent colour applied to the guest menu (hex), null = Naklo bronze
+  notifNewOrder     Boolean    @default(true)
+  notifLowStock     Boolean    @default(true)
+  notifStaffLogin   Boolean    @default(false)
+  notifSoundAlerts  Boolean    @default(true)
+  notifDailySummary Boolean    @default(true)
+  stockEnabled      Boolean    @default(false) // optional module: stock levels, low-stock alerts, dish links
+  waiterCanPay      Boolean    @default(true) // may the waiter record payments? (otherwise management only)
+  stationsEnabled   Boolean    @default(false) // route dishes to kitchen stations (grill, cold, bar...)
+  lateAfterMins     Int        @default(15) // an order not ready after this many minutes is "late"
+  updatedAt         DateTime   @updatedAt
+}
+
+model Category {
+  id           String     @id @default(cuid())
+  name         String
+  nameAr       String?
+  nameEn       String?
+  sortOrder    Int        @default(0)
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  restaurantId String
+  items        MenuItem[]
+  createdAt    DateTime   @default(now())
+}
+
+model MenuItem {
+  id          String   @id @default(cuid())
+  name        String
+  nameAr      String?
+  nameEn      String?
+  description String?
+  price       Int // in smallest currency unit (DZD cents or just DZD integers)
+  image       String?  @db.LongText
+  available   Boolean  @default(true)
+  stock       Int? // null = unlimited
+  badges      String? // JSON array of strings
+  tags        String? // JSON array: halal, vegan, gluten-free, etc.
+  ingredients String?  @db.Text // JSON array: [{ name, kind: "required" | "default" | "extra", price }]
+  sizes       String?  @db.Text // JSON array: [{ name: string, extraPrice: number }]
+  category    Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  categoryId  String
+  station     Station? @relation(fields: [stationId], references: [id], onDelete: SetNull)
+  stationId   String?
+  sortOrder   Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  orderItems      OrderItem[]
+  inventoryUsages InventoryUsage[]
+}
+
+model Table {
+  id            String       @id @default(cuid())
+  number        String
+  capacity      Int          @default(4)
+  nfcId         String?      @unique
+  status        String       @default("available") // available | occupied | cleaning | reserved
+  reservedUntil DateTime? // When the table reservation expires (null = not reserved)
+  posX          Int          @default(1)
+  posY          Int          @default(1)
+  posW          Int          @default(2)
+  posH          Int          @default(2)
+  restaurant    Restaurant   @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  restaurantId  String
+  waiter        StaffMember? @relation(fields: [waiterId], references: [id], onDelete: SetNull)
+  waiterId      String? // the waiter looking after this table right now
+  createdAt     DateTime     @default(now())
+
+  orders       Order[]
+  reservations Reservation[]
+}
+
+model Order {
+  id                  String       @id @default(cuid())
+  table               Table?       @relation(fields: [tableId], references: [id])
+  tableId             String?
+  restaurant          Restaurant   @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  restaurantId        String
+  status              String       @default("new") // new | preparing | ready | completed | cancelled
+  orderType           String       @default("dine-in") // dine-in | takeaway
+  specialInstructions String?
+  total               Int          @default(0)
+  estimatedWaitMins   Int          @default(20)
+  paidAt              DateTime? // When payment was completed
+  clientRef           String?      @unique // set by devices that queue orders offline, so a retry never creates a duplicate
+  customerName        String?
+  customerPhone       String?
+  discount            Int          @default(0) // amount taken off by a promotion
+  promoLabel          String?
+  paymentMethod       String? // cash | card | other
+  startedAt           DateTime? // kitchen started cooking
+  readyAt             DateTime? // kitchen marked it ready
+  servedAt            DateTime? // served to the table
+  waiter              StaffMember? @relation("OrderWaiter", fields: [waiterId], references: [id], onDelete: SetNull)
+  waiterId            String? // who took / looks after the order
+  servedBy            StaffMember? @relation("OrderServedBy", fields: [servedById], references: [id], onDelete: SetNull)
+  servedById          String?
+  paidBy              StaffMember? @relation("OrderPaidBy", fields: [paidById], references: [id], onDelete: SetNull)
+  paidById            String?
+  createdAt           DateTime     @default(now())
+  updatedAt           DateTime     @updatedAt
+
+  items  OrderItem[]
+  review Review?
+
+  @@index([restaurantId, createdAt])
+}
+
+model OrderItem {
+  id         String    @id @default(cuid())
+  order      Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  orderId    String
+  menuItem   MenuItem? @relation(fields: [menuItemId], references: [id])
+  menuItemId String?
+  name       String // snapshot of name at time of order
+  price      Int // snapshot of price
+  qty        Int       @default(1)
+  notes      String?
+  stationId  String? // snapshot of the dish's station when ordered
+  readyAt    DateTime? // this line is done (used when stations are on)
+  createdAt  DateTime  @default(now())
+}
+
+// Inventory model: tracks consumables (drinks, bread, sauces) separate from menu items
+model InventoryItem {
+  id           String     @id @default(cuid())
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  restaurantId String
+  name         String
+  unit         String? // e.g. bottle, piece, kg, liter
+  stock        Int? // null = unlimited
+  lowThreshold Int?       @default(3)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  usages InventoryUsage[]
+}
+
+// Maps a MenuItem to InventoryItem with quantity consumed per menu item
+model InventoryUsage {
+  id              String        @id @default(cuid())
+  menuItem        MenuItem      @relation(fields: [menuItemId], references: [id], onDelete: Cascade)
+  menuItemId      String
+  inventoryItem   InventoryItem @relation(fields: [inventoryItemId], references: [id], onDelete: Cascade)
+  inventoryItemId String
+  qtyPerItem      Float         @default(1.0) // how many units of inventory consumed per single menu item
+
+  @@index([menuItemId])
+  @@index([inventoryItemId])
+}
+
+model PlatformPlan {
+  id              String   @id // SIMPLE | PLUS | PRO (or any plan you create)
+  name            String
+  priceDzd        Int      @default(0) // the monthly price actually charged (the promo price when there is one)
+  listPriceDzd    Int? // the "normal" monthly price shown crossed out next to a promo price (null = no promo)
+  description     String?
+  tags            String?  @db.Text // JSON array of strings e.g. ["MOST POPULAR", "DISCOUNT", "FREE TRIAL"]
+  features        String   @db.Text // JSON string array
+  popular         Boolean  @default(false)
+  maxTables       Int      @default(10) // 0 = unlimited
+  maxWaiters      Int      @default(0) // personal waiter accounts; 0 = unlimited
+  customDomain    Boolean  @default(false) // the plan includes the restaurant's own web address (reserved for the top plan)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model Invoice {
+  id            String     @id @default(cuid())
+  restaurant    Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  restaurantId  String
+  amount        Int // in DZD
+  planId        String // e.g. PRO, ENTERPRISE
+  billingCycle  String // monthly, semi, yearly
+  status        String     @default("pending") // pending (awaiting payment confirmation) | paid | rejected
+  paymentMethod String? // cib | edahabia | transfer | cash
+  reference     String? // payment reference given by the restaurant
+  paidAt        DateTime?
+  isUpgrade     Boolean    @default(false)
+  createdAt     DateTime   @default(now())
+}
+
+model Notification {
+  id            String     @id @default(cuid())
+  restaurant    Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  restaurantId  String
+  recipientRole String? // WAITER | KITCHEN | BOTH | null for all
+  type          String // new_order | order_completed | low_stock | staff_login | waiter_call
+  title         String
+  description   String
+  icon          String     @default("notifications")
+  color         String     @default("#ea580c")
+  read          Boolean    @default(false)
+  tableId       String?
+  orderId       String?
+  targetStaffId String? // only this waiter should see it (null = every waiter)
+  claimedById   String? // the waiter who took it: it disappears for the others
+  claimedAt     DateTime?
+  readRoles     String     @default("") // ,OWNER,WAITER, : who has read it (each role keeps its own count)
+  hiddenRoles   String     @default("") // ,OWNER, : who removed it from their own list
+  createdAt     DateTime   @default(now())
+
+  @@index([restaurantId, createdAt])
+}
+
+model SubscriptionHistory {
+  id           String     @id @default(cuid())
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  restaurantId String
+
+  action         String // UPGRADE | DOWNGRADE | RENEW | EXPIRED | REACTIVATED | TRIAL_STARTED
+  fromTier       String? // Previous tier (null for first subscription)
+  toTier         String // New tier (BASIC | MID | ADVANCED)
+  amountPaid     Int? // Amount paid for this action (in currency units)
+  proratedAmount Int? // If partial month charge
+  paymentMethod  String? // How they paid
+
+  // When action occurs
+  startDate DateTime
+  endDate   DateTime?
+
+  // Additional context
+  notes     String?
+  createdAt DateTime @default(now())
+
+  @@index([restaurantId, createdAt])
+}
+
+// Individual staff accounts (waiters), each with their own code
+model StaffMember {
+  id           String     @id @default(cuid())
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  restaurantId String
+  name         String
+  role         String     @default("WAITER")
+  code         String // personal access code, unique inside the restaurant
+  active       Boolean    @default(true)
+  createdAt    DateTime   @default(now())
+
+  tables      Table[]
+  takenOrders Order[] @relation("OrderWaiter")
+  served      Order[] @relation("OrderServedBy")
+  paid        Order[] @relation("OrderPaidBy")
+
+  @@unique([restaurantId, code])
+}
+
+model Station {
+  id           String     @id @default(cuid())
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  restaurantId String
+  name         String
+  sortOrder    Int        @default(0)
+  items        MenuItem[]
+}
+
+model Reservation {
+  id           String     @id @default(cuid())
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  restaurantId String
+  table        Table?     @relation(fields: [tableId], references: [id], onDelete: SetNull)
+  tableId      String?
+  name         String
+  phone        String?
+  partySize    Int        @default(2)
+  at           DateTime
+  status       String     @default("booked") // booked | arrived | cancelled | noshow
+  notes        String?
+  createdAt    DateTime   @default(now())
+
+  @@index([restaurantId, at])
+}
+
+model Review {
+  id           String     @id @default(cuid())
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  restaurantId String
+  order        Order?     @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  orderId      String?    @unique
+  rating       Int // 1..5
+  comment      String?    @db.Text
+  handled      Boolean    @default(false)
+  createdAt    DateTime   @default(now())
+
+  @@index([restaurantId, createdAt])
+}
+
+model Promotion {
+  id           String     @id @default(cuid())
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  restaurantId String
+  name         String
+  kind         String     @default("percent") // percent | fixed
+  value        Int // % or DA off (per dish unit)
+  scope        String     @default("all") // all | category | dish
+  categoryId   String?
+  menuItemId   String?
+  code         String? // when set, guests must type it; otherwise it applies automatically
+  startsAt     DateTime?
+  endsAt       DateTime?
+  days         String? // JSON array of weekdays 0..6 (Sunday = 0); null = every day
+  fromTime     String? // "HH:MM" (happy hour)
+  toTime       String?
+  active       Boolean    @default(true)
+  createdAt    DateTime   @default(now())
+}
+
+model Customer {
+  id           String     @id @default(cuid())
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  restaurantId String
+  phone        String
+  name         String?
+  ordersCount  Int        @default(0)
+  totalSpent   Int        @default(0)
+  lastOrderAt  DateTime?
+  createdAt    DateTime   @default(now())
+
+  @@unique([restaurantId, phone])
+}
+
+model CashSession {
+  id           String     @id @default(cuid())
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  restaurantId String
+  openedAt     DateTime   @default(now())
+  openedBy     String?
+  openingFloat Int        @default(0)
+  closedAt     DateTime?
+  closedBy     String?
+  expectedCash Int?
+  countedCash  Int?
+  difference   Int?
+  note         String?
+}
+
+// One row (id "platform"): settings the platform admin edits in the panel, not in code
+model PlatformSettings {
+  id               String  @id @default("platform")
+  defaultTrialDays Int     @default(30)
+  healthDays       Int     @default(7) // no order for this many days -> flagged
+  summaryMinOrders Int     @default(10) // the first-week and monthly summary e-mails go out only from this many orders
+  reminderDays     String  @default("7,1") // e-mail reminders this many days before a subscription ends
+  smtpHost         String?
+  smtpPort         Int?
+  smtpUser         String?
+  smtpPass         String?
+  smtpSecure       Boolean @default(false)
+  fromName         String? @default("Naklo")
+  fromEmail        String?
+  supportName      String?
+  supportEmail     String?
+  supportPhone     String?
+  supportHours     String?
+  supportMessage   String? @db.Text
+  supportReplyHours Int    @default(24) // the answer time promised to owners (shown to them; an unanswered message older than this turns red in your inbox)
+  supportWelcome   String? @db.Text // sent automatically as the first reply to a new message, in your name
+}
+
+model SupportThread {
+  id            String     @id @default(cuid())
+  restaurant    Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  restaurantId  String
+  subject       String
+  status        String     @default("open") // open | closed
+  lastMessageAt DateTime   @default(now())
+  createdAt     DateTime   @default(now())
+
+  messages SupportMessage[]
+}
+
+model SupportMessage {
+  id          String        @id @default(cuid())
+  thread      SupportThread @relation(fields: [threadId], references: [id], onDelete: Cascade)
+  threadId    String
+  sender      String // OWNER | ADMIN
+  body        String        @db.Text
+  readByOwner Boolean       @default(false)
+  readByAdmin Boolean       @default(false)
+  createdAt   DateTime      @default(now())
+}
+
+// Which reminder / invoice e-mails were already sent, so none is sent twice
+model ReminderLog {
+  id           String     @id @default(cuid())
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  restaurantId String
+  dedupeKey    String // e.g. "7d:2026-12-01"
+  sentAt       DateTime   @default(now())
+
+  @@unique([restaurantId, dedupeKey])
+}
+
+/// The restaurant's ingredient library: typed and translated once, picked on any dish.
+model Ingredient {
+  id           String     @id @default(cuid())
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  restaurantId String
+  name         String // base name (the language the owner types in): dishes and orders use it
+  nameAr       String?
+  nameEn       String?
+  createdAt    DateTime   @default(now())
+
+  @@unique([restaurantId, name])
+}
+
+/// Errors caught on the server or in a browser, grouped by what they are (same error = one row with a counter).
+model ErrorLog {
+  id           String   @id @default(cuid())
+  fingerprint  String   @unique // hash of source + place + message: the same problem lands on the same row
+  source       String // server | client
+  message      String   @db.Text
+  stack        String?  @db.Text
+  route        String? // the page or API where it happened (no query string)
+  restaurantId String? // which restaurant ran into it, when known
+  userAgent    String?
+  count        Int      @default(1)
+  resolved     Boolean  @default(false)
+  firstSeen    DateTime @default(now())
+  lastSeen     DateTime @default(now())
+  notifiedAt   DateTime? // when you were last e-mailed about it
+
+  @@index([resolved, lastSeen])
+}
+
+/// Who did what with money and access (cancellations, payments, cash register, prices, resets). Append-only.
+model AuditLog {
+  id           String      @id @default(cuid())
+  restaurant   Restaurant? @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  restaurantId String?
+  actorName    String
+  actorRole    String // OWNER | WAITER | KITCHEN | GUEST | PLATFORM
+  action       String // e.g. order.cancel, order.pay, cash.close, settings.money, promo.create, access.reset
+  target       String? // order id, promotion id...
+  detail       String?     @db.Text
+  createdAt    DateTime    @default(now())
+
+  @@index([restaurantId, createdAt])
+}
+

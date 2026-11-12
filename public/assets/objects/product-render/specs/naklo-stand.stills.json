@@ -1,0 +1,132 @@
+{
+ "id": "naklo-stand",
+ "made": "2026-11-10T18:12:15.596Z",
+ "px": 1100,
+ "grounds": [
+  "light",
+  "dark"
+ ],
+ "colors": [
+  "bronze",
+  "terracotta",
+  "olive"
+ ],
+ "variants": {
+  "three-quarter": {
+   "view": "three-quarter",
+   "scene": null,
+   "off": false,
+   "grounds": [
+    "light",
+    "dark"
+   ],
+   "stills": {
+    "light": {
+     "bronze": {
+      "file": "stills/naklo-stand-three-quarter-bronze.webp",
+      "half": "stills/naklo-stand-three-quarter-bronze-half.webp",
+      "w": 902,
+      "h": 1109
+     },
+     "terracotta": {
+      "file": "stills/naklo-stand-three-quarter-terracotta.webp",
+      "half": "stills/naklo-stand-three-quarter-terracotta-half.webp",
+      "w": 902,
+      "h": 1109
+     },
+     "olive": {
+      "file": "stills/naklo-stand-three-quarter-olive.webp",
+      "half": "stills/naklo-stand-three-quarter-olive-half.webp",
+      "w": 902,
+      "h": 1109
+     }
+    },
+    "dark": {
+     "bronze": {
+      "file": "stills/naklo-stand-three-quarter-bronze-dark.webp",
+      "half": "stills/naklo-stand-three-quarter-bronze-dark-half.webp",
+      "w": 902,
+      "h": 1109
+     },
+     "terracotta": {
+      "file": "stills/naklo-stand-three-quarter-terracotta-dark.webp",
+      "half": "stills/naklo-stand-three-quarter-terracotta-dark-half.webp",
+      "w": 902,
+      "h": 1109
+     },
+     "olive": {
+      "file": "stills/naklo-stand-three-quarter-olive-dark.webp",
+      "half": "stills/naklo-stand-three-quarter-olive-dark-half.webp",
+      "w": 902,
+      "h": 1109
+     }
+    }
+   },
+   "box": [
+    0.0067,
+    0.0054,
+    0.9479,
+    0.9901
+   ],
+   "px": 1100
+  },
+  "side": {
+   "view": "side",
+   "scene": null,
+   "off": false,
+   "grounds": [
+    "light",
+    "dark"
+   ],
+   "stills": {
+    "light": {
+     "bronze": {
+      "file": "stills/naklo-stand-side-bronze.webp",
+      "half": "stills/naklo-stand-side-bronze-half.webp",
+      "w": 925,
+      "h": 1133
+     },
+     "terracotta": {
+      "file": "stills/naklo-stand-side-terracotta.webp",
+      "half": "stills/naklo-stand-side-terracotta-half.webp",
+      "w": 925,
+      "h": 1133
+     },
+     "olive": {
+      "file": "stills/naklo-stand-side-olive.webp",
+      "half": "stills/naklo-stand-side-olive-half.webp",
+      "w": 925,
+      "h": 1133
+     }
+    },
+    "dark": {
+     "bronze": {
+      "file": "stills/naklo-stand-side-bronze-dark.webp",
+      "half": "stills/naklo-stand-side-bronze-dark-half.webp",
+      "w": 925,
+      "h": 1133
+     },
+     "terracotta": {
+      "file": "stills/naklo-stand-side-terracotta-dark.webp",
+      "half": "stills/naklo-stand-side-terracotta-dark-half.webp",
+      "w": 925,
+      "h": 1133
+     },
+     "olive": {
+      "file": "stills/naklo-stand-side-olive-dark.webp",
+      "half": "stills/naklo-stand-side-olive-dark-half.webp",
+      "w": 925,
+      "h": 1133
+     }
+    }
+   },
+   "box": [
+    0.0065,
+    0.0053,
+    0.9481,
+    0.9771
+   ],
+   "px": 1100
+  }
+ }
+}

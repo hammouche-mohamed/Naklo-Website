@@ -1,316 +1,586 @@
-import Link from "next/link";
-import type { Metadata } from "next";
-import PricingSection from "@/components/PricingSection";
+"use client";
 
-export const metadata: Metadata = {
-  title: "Naklo Food Tech — The Future of Dining",
-  description: "NFC Menus, Kitchen Display Systems, and Waitstaff POS all in one ecosystem.",
-};
+import { LogoFull } from "@/components/shared/Logo";
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import ThemeToggle from "@/components/shared/ThemeToggle";
+import { Icon } from "@/components/staff/ui";
+import { useLandingT } from "@/lib/site/landing-i18n";
+import { NAKLO, telHref } from "@/lib/brand";
+import { QrSvg } from "@/components/admin/Qr";
+import Kw from "@/components/shared/Kw";
+import type { StaffLang } from "@/lib/staff/i18n";
+
+interface Plan {
+  id: string;
+  name: string;
+  description?: string | null;
+  popular: boolean;
+  maxTables: number; // 0 = unlimited
+  maxWaiters: number; // 0 = unlimited
+  priceDzd: number;
+  listPriceDzd: number | null;
+  features: string[];
+  prices: { quarter: number; semi: number; yearly: number };
+}
+type Cycle = "quarter" | "semi" | "yearly";
+const MONTHS: Record<Cycle, number> = { quarter: 3, semi: 6, yearly: 12 };
+const CYCLE_LABEL = { quarter: "cycle3", semi: "cycle6", yearly: "cycle12" } as const;
+const DEMO_MENU = "/Rpublicsharelink/dar-zitoun";
+
+/** The 3D table stand (design-taste-frontend product-render), turning slowly on the page ground. */
+function StandRender({ view = "three-quarter", live = true, className = "" }: { view?: string; live?: boolean; className?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // auto.js mounts every [data-product] frame and watches for frames added later
+    if (document.querySelector("script[data-naklo-product]")) return;
+    const s = document.createElement("script");
+    s.type = "module";
+    s.src = "/assets/objects/product-render/auto.js";
+    s.dataset.nakloProduct = "1";
+    document.body.appendChild(s);
+  }, []);
+  return (
+    <div
+      ref={ref}
+      className={className}
+      role="img"
+      aria-label="Naklo QR table stand"
+      data-product="/assets/objects/product-render/specs/naklo-stand.json"
+      data-product-place="hero"
+      data-product-view={view}
+      data-product-color="bronze"
+      data-product-mode={live ? "live" : "auto"}
+      data-product-params={live ? '{"turn":1}' : undefined}
+      style={{ ["--bg" as string]: "var(--color-s-bg)", ["--ink" as string]: "var(--color-s-ink)", ["--accent" as string]: "var(--color-s-accent)" }}
+    />
+  );
+}
+
+/* ── Live UI fragments (the product's own screens, as HTML) ── */
+function PhoneMenu({ tableLabel, orderLabel }: { tableLabel: string; orderLabel: string }) {
+  const dishes = [
+    { n: "Chorba frik", p: "450 DA", img: "photo-1547592166-23ac45744acd" },
+    { n: "Mix grill royal", p: "2 400 DA", img: "photo-1544025162-d76694265947", q: 1 },
+    { n: "Thé à la menthe", p: "150 DA", img: "photo-1576092768241-dec231879fc3" },
+  ];
+  return (
+    <div className="w-[230px] overflow-hidden rounded-[28px] border-[6px] border-[#17130f] bg-[#f7f3ec] text-[#17130f] shadow-[0_30px_60px_-30px_rgb(0_0_0/0.5)]">
+      <div className="px-4 pb-2 pt-4">
+        <p className="text-[9px] uppercase tracking-[0.2em] text-[#6b6256]">{tableLabel} 07</p>
+        <p className="font-dish text-[22px] leading-tight">Dar El Bahdja</p>
+      </div>
+      <ul className="divide-y divide-[#e3dbce] px-4">
+        {dishes.map((d) => (
+          <li key={d.n} className="flex items-center gap-3 py-2.5">
+            <div className="min-w-0 flex-1">
+              <p className="font-dish text-[15px] leading-tight">{d.n}</p>
+              <p className="tabular text-[11px] text-[#5f574d]">{d.p}</p>
+            </div>
+            <span className="relative">
+              <img src={`https://images.unsplash.com/${d.img}?auto=format&fit=crop&w=120&q=60`} alt="" width={44} height={44} loading="lazy" className="h-11 w-11 rounded-[4px] object-cover" />
+              <span className={`absolute -bottom-1.5 -end-1.5 grid h-5 w-5 place-items-center rounded-full border text-[10px] ${d.q ? "border-[#17130f] bg-[#17130f] text-white" : "border-[#e3dbce] bg-white"}`}>{d.q ?? "+"}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <div className="p-3">
+        <div className="flex h-9 items-center justify-between rounded-full bg-[#17130f] px-4 text-[11px] text-[#f7f3ec]">
+          <span>{orderLabel}</span>
+          <span className="tabular">2 400 DA</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Ticket({ table, items, mins, late, action }: { table: string; items: readonly string[]; mins: string; late?: boolean; action: string }) {
+  return (
+    <div className={`rounded-[12px] border bg-s-surface ${late ? "border-s-danger/50" : "border-s-line-strong"}`}>
+      <div className="flex items-center justify-between border-b border-s-line px-3 py-2">
+        <span className="font-dish text-[20px] leading-none">{table}</span>
+        <span className={`tabular rounded-full px-2 py-0.5 text-[11px] ${late ? "bg-s-danger-soft text-s-danger" : "text-s-ink-3"}`}>{mins}</span>
+      </div>
+      <ul className="space-y-1 px-3 py-2 text-[12px]">
+        {items.map((i) => (
+          <li key={i}>
+            <span className="tabular me-1.5 font-semibold text-s-accent">{i.split(" ")[0]}</span>
+            {i.split(" ").slice(1).join(" ")}
+          </li>
+        ))}
+      </ul>
+      <div className="px-3 pb-3">
+        <div className="grid h-8 place-items-center rounded-[8px] bg-s-accent text-[12px] font-medium text-s-on-accent">{action}</div>
+      </div>
+    </div>
+  );
+}
 
 export default function LandingPage() {
+  const { t, lang, setLang, dir, price } = useLandingT();
+  const [plans, setPlans] = useState<Plan[]>([]);
+  const [cycle, setCycle] = useState<Cycle>("yearly");
+  const [open, setOpen] = useState<number | null>(0);
+  const stage = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    fetch("/api/plans")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => d?.plans && setPlans(d.plans))
+      .catch(() => {});
+  }, []);
+
+  // Dealt moment: a soft light follows the pointer over the hero stage
+  useEffect(() => {
+    const el = stage.current;
+    if (!el || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const move = (e: PointerEvent) => {
+      const r = el.getBoundingClientRect();
+      el.style.setProperty("--mx", `${((e.clientX - r.left) / r.width) * 100}%`);
+      el.style.setProperty("--my", `${((e.clientY - r.top) / r.height) * 100}%`);
+    };
+    el.addEventListener("pointermove", move);
+    return () => el.removeEventListener("pointermove", move);
+  }, []);
+
+  // Sections below the hero rise in as they enter the viewport, children slightly staggered.
+  // Uses data attributes (React never rewrites them) and is skipped under reduced motion.
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || !("IntersectionObserver" in window)) return;
+    const targets: HTMLElement[] = [];
+    document.querySelectorAll<HTMLElement>("main > section:not(:first-child)").forEach((section) => {
+      Array.from(section.children).forEach((child, i) => {
+        const el = child as HTMLElement;
+        el.dataset.reveal = "";
+        el.style.transitionDelay = `${Math.min(i, 3) * 90}ms`;
+        targets.push(el);
+      });
+      // cards in a grid or numbered list rise one after another
+      section.querySelectorAll<HTMLElement>("ol > li, ul[class*='grid'] > li, [data-stagger] > *").forEach((el, i) => {
+        el.dataset.reveal = "";
+        el.style.transitionDelay = `${120 + (i % 6) * 100}ms`;
+        targets.push(el);
+      });
+    });
+    const root = document.documentElement;
+    root.classList.add("reveal-ready");
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          if (!e.isIntersecting) continue;
+          const el = e.target as HTMLElement;
+          el.dataset.reveal = "in";
+          io.unobserve(el);
+          // once it has landed, give the element back its own hover/press transitions
+          window.setTimeout(() => {
+            delete el.dataset.reveal;
+            el.style.transitionDelay = "";
+          }, 1500);
+        }
+      },
+      { rootMargin: "0px 0px -8% 0px", threshold: 0.06 }
+    );
+    targets.forEach((el) => io.observe(el));
+    return () => {
+      io.disconnect();
+      root.classList.remove("reveal-ready");
+    };
+  }, []);
+
+  // Hard fact on screen one: the cheapest paid plan (a free tier would read "from 0 DA")
+  const paid = plans.map((p) => p.priceDzd).filter((v) => v > 0);
+  const from = paid.length ? Math.min(...paid) : null;
+  const btnPrimary =
+    "inline-flex min-h-12 items-center justify-center gap-2 rounded-full bg-s-ink px-6 text-[15px] font-medium text-s-bg transition-[transform,translate,scale,opacity] hover:-translate-y-px hover:opacity-90 active:translate-y-0 active:scale-[0.98]";
+  const btnGhost =
+    "inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-s-line-strong px-6 text-[15px] font-medium transition-[transform,translate,scale,border-color,background-color] hover:-translate-y-px hover:border-s-ink-3 hover:bg-s-hover active:translate-y-0";
+  const wrap = "mx-auto w-full max-w-[80rem] px-5 md:px-10";
+
   return (
-    <div className="min-h-screen bg-background font-body-md text-on-background selection:bg-primary selection:text-white">
-      {/* Navigation */}
-      <nav className="fixed top-0 left-0 w-full z-50 flex items-center justify-between px-xl h-20 bg-background/80 backdrop-blur-lg border-b border-outline-variant">
-        <a href="#" className="flex items-center gap-sm">
-          <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-gradient-to-br from-primary to-primary-container">
-            <span className="material-symbols-outlined text-white" style={{ fontSize: "20px", fontVariationSettings: "'FILL' 1" }}>nfc</span>
+    <div dir={dir} className="staff overflow-x-clip">
+      {/* Nav */}
+      <header className="sticky top-0 z-40 border-b border-s-line/70 bg-s-bg/85 backdrop-blur-xl">
+        <nav aria-label="Naklo" className={`${wrap} flex h-16 items-center gap-6`}>
+          <Link href="/" aria-label="Naklo" className="block">
+            <LogoFull height={56} taglineFromSm />
+          </Link>
+          <ul className="hidden items-center gap-6 text-[14px] text-s-ink-2 md:flex">
+            <li>
+              <a href="#how" className="hover:text-s-ink">{t("navHow")}</a>
+            </li>
+            <li>
+              <a href="#prices" className="hover:text-s-ink">{t("navPrices")}</a>
+            </li>
+            <li>
+              <a href="#faq" className="hover:text-s-ink">{t("navFaq")}</a>
+            </li>
+          </ul>
+          <div className="ms-auto flex items-center gap-1">
+            <ThemeToggle className="hidden h-10 w-10 place-items-center rounded-full text-s-ink-3 hover:bg-s-hover hover:text-s-ink sm:grid" labels={{ toLight: "Light", toDark: "Dark" }} />
+            <label className="relative">
+              <span className="sr-only">Langue</span>
+              <select
+                value={lang}
+                onChange={(e) => setLang(e.target.value as StaffLang)}
+                className="h-10 cursor-pointer appearance-none rounded-full bg-transparent ps-3 pe-7 text-[13px] font-medium tracking-[0.08em] text-s-ink-2 hover:bg-s-hover"
+              >
+                <option value="fr">FR</option>
+                <option value="en">EN</option>
+                <option value="ar">ع</option>
+              </select>
+              <Icon name="expand_more" size={14} className="pointer-events-none absolute end-2 top-1/2 -translate-y-1/2 text-s-ink-3" />
+            </label>
+            <Link href="/login" className="hidden min-h-10 items-center rounded-full px-4 text-[14px] text-s-ink-2 hover:bg-s-hover hover:text-s-ink sm:inline-flex">
+              {t("signIn")}
+            </Link>
+            <Link href="/signup" className="inline-flex min-h-10 items-center rounded-full bg-s-ink px-4 text-[14px] font-medium text-s-bg transition-opacity hover:opacity-90">
+              {t("trialCta")}
+            </Link>
           </div>
-          <span className="font-display-lg text-2xl font-bold text-primary tracking-tight">Naklo</span>
-        </a>
-        <div className="hidden md:flex items-center gap-xl font-bold text-on-surface-variant text-sm">
-          <a href="#features" className="hover:text-primary transition-colors">Features</a>
-          <a href="#ecosystem" className="hover:text-primary transition-colors">Ecosystem</a>
-          <a href="#pricing" className="hover:text-primary transition-colors">Pricing</a>
-          <Link href="/contact" className="hover:text-primary transition-colors">Contact</Link>
-        </div>
-        <div className="flex items-center gap-md">
-          <Link href="/login" className="px-lg py-sm rounded-xl font-bold text-white transition-all hover:opacity-90 active:scale-95 shadow-md flex items-center gap-xs"
-            style={{ background: "linear-gradient(135deg, var(--color-primary), var(--color-primary-container))" }}>
-            Sign in
-          </Link>
-        </div>
-      </nav>
+        </nav>
+      </header>
 
-      {/* Hero Section */}
-      <section className="relative pt-28 pb-20 px-xl overflow-hidden flex flex-col items-center justify-center text-center">
-        <div className="absolute top-[-20%] left-[-10%] w-[50%] h-[80%] rounded-full opacity-20 blur-[100px] pointer-events-none" style={{ background: "radial-gradient(circle, var(--color-primary), transparent)" }} />
-        <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[60%] rounded-full opacity-10 blur-[80px] pointer-events-none" style={{ background: "radial-gradient(circle, var(--color-secondary), transparent)" }} />
-
-        <h1 className="font-display-lg text-6xl md:text-8xl font-black tracking-tighter max-w-[1024px] leading-[1.1] mb-lg animate-fade-up" style={{ animationDelay: "100ms" }}>
-          The complete OS for <br />
-          <span className="text-transparent bg-clip-text" style={{ backgroundImage: "linear-gradient(135deg, var(--color-primary), var(--color-secondary))" }}>
-            modern dining.
-          </span>
-        </h1>
-
-        <p className="text-xl md:text-2xl text-on-surface-variant max-w-[768px] mb-xl font-medium animate-fade-up" style={{ animationDelay: "200ms", lineHeight: 1.6 }}>
-          Connect the front-of-house, kitchen, and customer seamlessly through a powerful NFC-driven ecosystem.
-        </p>
-
-        <div className="flex flex-col sm:flex-row items-center gap-md animate-fade-up" style={{ animationDelay: "300ms" }}>
-          <Link href="/login"
-            className="px-[52px] py-[13px] min-w-[220px] justify-center rounded-2xl font-bold text-white transition-all hover:scale-105 shadow-xl shadow-primary/20 text-base flex items-center gap-sm"
-            style={{ background: "linear-gradient(135deg, var(--color-primary), var(--color-primary-container))" }}>
-            Sign in
-          </Link>
-          <Link href="/scan/14"
-            className="px-[52px] py-[13px] min-w-[220px] justify-center rounded-2xl font-bold transition-all hover:bg-surface-container-high border-2 border-outline-variant text-base flex items-center gap-sm bg-surface-container-lowest">
-            <span className="material-symbols-outlined text-primary" style={{ fontSize: "18px", fontVariationSettings: "'FILL' 1" }}>nfc</span>
-            Simulate NFC Scan
-          </Link>
-        </div>
-
-        {/* Trust badges */}
-        <div className="mt-[96px] flex flex-wrap items-center justify-center gap-xl animate-fade-up" style={{ animationDelay: "400ms" }}>
-          {[
-            { icon: "verified_user", label: "PCI Compliant" },
-            { icon: "shield_lock", label: "GDPR Ready" },
-            { icon: "support_agent", label: "24/7 Support" },
-            { icon: "language", label: "Arabic & French" },
-          ].map((b) => (
-            <div key={b.label} className="flex items-center gap-xs text-on-surface-variant text-sm font-bold opacity-60">
-              <span className="material-symbols-outlined" style={{ fontSize: "18px", fontVariationSettings: "'FILL' 1" }}>{b.icon}</span>
-              {b.label}
+      <main>
+        {/* Hero — product stage: headline left, lead + buttons right, the stand big below */}
+        <section aria-labelledby="hero-h" className="relative flex min-h-[calc(100svh-4rem)] flex-col">
+          <div className={`${wrap} grid gap-8 pt-12 md:pt-16 lg:grid-cols-12 lg:items-end`}>
+            <h1 id="hero-h" className="g-rise font-dish text-[44px] leading-[1.02] text-balance md:text-[72px] lg:col-span-7">
+              <Kw text={t("h1")} />
+            </h1>
+            <div className="g-rise lg:col-span-4 lg:col-start-9" style={{ animationDelay: "120ms" }}>
+              <p className="text-[16px] leading-relaxed text-s-ink-2 text-pretty">{t("lead")}</p>
+              <ul className="mt-5 flex flex-wrap gap-2" aria-label={`${t("wayQr")}, ${t("wayNfc")}, ${t("wayLink")}`}>
+                {(
+                  [
+                    ["qr_code_2", "wayQr"],
+                    ["contactless", "wayNfc"],
+                    ["link", "wayLink"],
+                  ] as const
+                ).map(([icon, key], i) => (
+                  <li key={key} style={{ "--i": i + 1 } as React.CSSProperties} className="a-rise inline-flex items-center gap-1.5 rounded-full border border-s-line-strong px-3.5 py-1.5 text-[13px] text-s-ink-2">
+                    <Icon name={icon} size={16} className="text-s-accent" />
+                    {t(key)}
+                  </li>
+                ))}
+              </ul>
+              <div className="mt-6 flex flex-wrap gap-3">
+                <Link href="/signup" className={btnPrimary}>
+                  {t("trialCta")}
+                </Link>
+                <a href={DEMO_MENU} target="_blank" rel="noreferrer" className={btnGhost}>
+                  {t("seeMenu")}
+                </a>
+                <Link href="/contact" className={btnGhost}>
+                  {t("cta")}
+                </Link>
+              </div>
+              {from !== null && (
+                <p className="tabular mt-5 text-[14px] text-s-ink-3">
+                  <span className="text-s-ink">{t("fromPrice", { price: price(from) })}</span>
+                </p>
+              )}
             </div>
-          ))}
-        </div>
-      </section>
-
-      {/* ── Features Section ── */}
-      <section id="features" className="py-32 px-xl relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-[600px] h-[600px] rounded-full opacity-5 blur-[120px] pointer-events-none" style={{ background: "var(--color-primary)" }} />
-        <div className="max-w-[1400px] mx-auto">
-          <div className="text-center mb-2xl">
-            <span className="inline-flex items-center gap-xs px-md py-xs rounded-full text-xs font-bold uppercase tracking-widest mb-md"
-              style={{ backgroundColor: "rgba(158,61,0,0.08)", color: "var(--color-primary)", border: "1px solid rgba(158,61,0,0.15)" }}>
-              <span className="material-symbols-outlined" style={{ fontSize: "14px", fontVariationSettings: "'FILL' 1" }}>auto_awesome</span>
-              Platform Features
-            </span>
-            <h2 className="font-display-lg text-4xl md:text-5xl font-bold mb-md">
-              Everything a modern restaurant needs
-            </h2>
-            <p className="text-lg text-on-surface-variant max-w-2xl mx-auto">
-              Built for the pace of a real kitchen — reliable, fast, and beautifully simple.
-            </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-lg">
-            {[
-              {
-                icon: "nfc",
-                color: "var(--color-primary)",
-                bg: "rgba(158,61,0,0.08)",
-                title: "Instant NFC Ordering",
-                desc: "Customers tap their phone to the table — no app download needed. The menu loads instantly and orders are sent directly to the kitchen.",
-              },
-              {
-                icon: "skillet",
-                color: "#fea520",
-                bg: "rgba(254,165,32,0.1)",
-                title: "Real-Time KDS",
-                desc: "Orders appear on the kitchen display the moment they are placed. Color-coded urgency, filtering by station, and one-tap status updates.",
-              },
-              {
-                icon: "monitoring",
-                color: "#16a34a",
-                bg: "rgba(22,163,74,0.08)",
-                title: "Live Analytics",
-                desc: "Track revenue, peak hours, and top-performing items in real-time. Make menu decisions backed by real data, not guesses.",
-              },
-              {
-                icon: "qr_code_2",
-                color: "#7c3aed",
-                bg: "rgba(124,58,237,0.08)",
-                title: "Printable QR Codes",
-                desc: "Generate and print QR codes for every table in seconds. Each code is unique and links directly to the table's order session.",
-              },
-              {
-                icon: "translate",
-                color: "#0891b2",
-                bg: "rgba(8,145,178,0.08)",
-                title: "Multilingual Menus",
-                desc: "Support Arabic, French, and English on the same menu. Customers switch language with a single tap — no reload required.",
-              },
-              {
-                icon: "verified_user",
-                color: "#d97706",
-                bg: "rgba(217,119,6,0.08)",
-                title: "Subscription Management",
-                desc: "Restaurant owners manage their plans, billing, and usage from a single screen. The Naklo admin panel handles all restaurants from one place.",
-              },
-            ].map((f) => (
-              <div key={f.title}
-                className="group p-lg rounded-[28px] border border-outline-variant bg-surface-container-lowest hover:border-primary/40 hover:shadow-lg transition-all duration-300"
-                style={{ boxShadow: "0 2px 12px rgba(0,0,0,0.04)" }}>
-                <div className="w-14 h-14 rounded-2xl flex items-center justify-center mb-lg transition-transform group-hover:scale-110"
-                  style={{ backgroundColor: f.bg }}>
-                  <span className="material-symbols-outlined" style={{ fontSize: "28px", color: f.color, fontVariationSettings: "'FILL' 1" }}>{f.icon}</span>
+          <div
+            ref={stage}
+            className="relative mt-6 min-h-[420px] flex-1 [background:radial-gradient(420px_circle_at_var(--mx,50%)_var(--my,62%),color-mix(in_oklab,var(--color-s-accent)_12%,transparent),transparent_72%)]"
+          >
+            <div className={`${wrap} relative grid h-full min-h-[420px] grid-cols-1 items-end md:grid-cols-12`}>
+              <StandRender className="relative h-[52svh] min-h-[380px] md:col-span-7 md:col-start-2 md:h-[60svh]" />
+              <div className="g-rise absolute bottom-6 end-5 hidden md:block lg:end-16" style={{ animationDelay: "260ms" }}>
+                <div className="a-float">
+                  <PhoneMenu tableLabel={t("uiTable")} orderLabel={t("uiOrder")} />
                 </div>
-                <h3 className="font-display-lg text-xl font-bold mb-sm">{f.title}</h3>
-                <p className="text-on-surface-variant leading-relaxed text-base">{f.desc}</p>
               </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Ecosystem Grid */}
-      <section id="ecosystem" className="py-32 px-xl bg-surface-container-lowest border-y border-outline-variant relative">
-        <div className="max-w-[1400px] mx-auto">
-          <div className="text-center mb-2xl">
-            <span className="inline-flex items-center gap-xs px-md py-xs rounded-full text-xs font-bold uppercase tracking-widest mb-md"
-              style={{ backgroundColor: "rgba(158,61,0,0.08)", color: "var(--color-primary)", border: "1px solid rgba(158,61,0,0.15)" }}>
-              <span className="material-symbols-outlined" style={{ fontSize: "14px", fontVariationSettings: "'FILL' 1" }}>hub</span>
-              The Ecosystem
-            </span>
-            <h2 className="font-display-lg text-4xl md:text-5xl font-bold mb-md">One Ecosystem, Four Surfaces</h2>
-            <p className="text-lg text-on-surface-variant max-w-[672px] mx-auto mb-[48px]">Everything talks to everything else in real-time. No silos, no lost tickets, no delays.</p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-lg items-start">
-            {/* Card 1 */}
-            <div className="p-lg rounded-[32px] bg-background border border-outline-variant shadow-sm group hover:border-primary transition-colors hover:shadow-lg">
-              <div className="w-14 h-14 rounded-2xl bg-primary/10 flex items-center justify-center mb-lg transition-transform group-hover:scale-110">
-                <span className="material-symbols-outlined text-primary" style={{ fontSize: "28px", fontVariationSettings: "'FILL' 1" }}>restaurant_menu</span>
-              </div>
-              <h3 className="font-display-lg text-2xl font-bold mb-sm">Customer Menus</h3>
-              <p className="text-on-surface-variant mb-lg text-base leading-relaxed">Guests tap their phone to the table. They browse beautiful digital menus, order instantly, and checkout seamlessly without waiting.</p>
-              <Link href="/scan/14" className="font-bold text-primary flex items-center gap-xs hover:gap-sm transition-all text-sm">
-                Try the Customer Demo <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>arrow_forward</span>
-              </Link>
-            </div>
-
-            {/* Card 2 */}
-            <div className="p-lg rounded-[32px] bg-background border border-outline-variant shadow-sm group hover:border-[#fea520] transition-colors hover:shadow-lg">
-              <div className="w-14 h-14 rounded-2xl bg-[#fea520]/10 flex items-center justify-center mb-lg transition-transform group-hover:scale-110">
-                <span className="material-symbols-outlined" style={{ fontSize: "28px", color: "#fea520", fontVariationSettings: "'FILL' 1" }}>skillet</span>
-              </div>
-              <h3 className="font-display-lg text-2xl font-bold mb-sm">Kitchen Display (KDS)</h3>
-              <p className="text-on-surface-variant mb-lg text-base leading-relaxed">Orders drop into the kitchen instantly. Chefs can easily filter by state, manage tickets, and mark items as ready with a single tap.</p>
-              <Link href="/kitchen/display" className="font-bold flex items-center gap-xs hover:gap-sm transition-all text-sm" style={{ color: "#fea520" }}>
-                Try the KDS Demo <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>arrow_forward</span>
-              </Link>
-            </div>
-
-            {/* Card 3 */}
-            <div className="p-lg rounded-[32px] bg-background border border-outline-variant shadow-sm group hover:border-blue-500 transition-colors hover:shadow-lg">
-              <div className="w-14 h-14 rounded-2xl bg-blue-500/10 flex items-center justify-center mb-lg transition-transform group-hover:scale-110">
-                <span className="material-symbols-outlined text-blue-500" style={{ fontSize: "28px", fontVariationSettings: "'FILL' 1" }}>point_of_sale</span>
-              </div>
-              <h3 className="font-display-lg text-2xl font-bold mb-sm">Waitstaff POS</h3>
-              <p className="text-on-surface-variant mb-lg text-base leading-relaxed">A mobile-optimized interface for waitstaff to manage tables, take manual orders, handle cash payments, and get &quot;Call Waiter&quot; alerts.</p>
-              <span className="inline-flex items-center gap-xs px-sm py-[2px] rounded-full text-xs font-bold uppercase tracking-widest bg-blue-500/10 text-blue-500 border border-blue-500/20">
-                Coming Soon
-              </span>
-            </div>
-
-            {/* Card 4 */}
-            <div className="p-lg rounded-[32px] bg-background border border-outline-variant shadow-sm group hover:border-[#16a34a] transition-colors hover:shadow-lg">
-              <div className="w-14 h-14 rounded-2xl bg-[#16a34a]/10 flex items-center justify-center mb-lg transition-transform group-hover:scale-110">
-                <span className="material-symbols-outlined text-[#16a34a]" style={{ fontSize: "28px", fontVariationSettings: "'FILL' 1" }}>monitoring</span>
-              </div>
-              <h3 className="font-display-lg text-2xl font-bold mb-sm">Admin Dashboard</h3>
-              <p className="text-on-surface-variant mb-lg text-base leading-relaxed">A powerful command center for restaurant managers. Track revenue in real-time, adjust the menu, and manage staff schedules seamlessly.</p>
-              <Link href="/dashboard" className="font-bold flex items-center gap-xs hover:gap-sm transition-all text-sm" style={{ color: "#16a34a" }}>
-                Try the Admin Demo <span className="material-symbols-outlined" style={{ fontSize: "16px" }}>arrow_forward</span>
-              </Link>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* ── Pricing Section ── */}
-      <section id="pricing" className="py-32 px-xl relative overflow-hidden">
-        <div className="absolute bottom-0 left-0 w-[500px] h-[500px] rounded-full opacity-5 blur-[120px] pointer-events-none" style={{ background: "var(--color-secondary)" }} />
-        <div className="max-w-[1200px] mx-auto">
-          <div className="text-center mb-2xl">
-            <span className="inline-flex items-center gap-xs px-md py-xs rounded-full text-xs font-bold uppercase tracking-widest mb-md"
-              style={{ backgroundColor: "rgba(158,61,0,0.08)", color: "var(--color-primary)", border: "1px solid rgba(158,61,0,0.15)" }}>
-              <span className="material-symbols-outlined" style={{ fontSize: "14px", fontVariationSettings: "'FILL' 1" }}>payments</span>
-              Simple Pricing
-            </span>
-            <h2 className="font-display-lg text-4xl md:text-5xl font-bold mb-md">
-              Plans for every restaurant
+        {/* How */}
+        <section id="how" aria-labelledby="how-h" className="scroll-mt-16 border-t border-s-line py-24 md:py-32">
+          <div className={wrap}>
+            <h2 id="how-h" className="font-dish max-w-[18ch] text-[40px] leading-[1.05] text-balance md:text-[56px]">
+              <Kw text={t("howTitle")} />
             </h2>
-            <p className="text-lg text-on-surface-variant max-w-[576px] mx-auto mb-[48px]">
-              Start free, scale when you grow. No setup fees, no hidden charges.
-            </p>
+            <p className="mt-4 max-w-[46ch] text-[16px] text-s-ink-2">{t("howLine")}</p>
+            <ol className="mt-14 grid gap-5 md:grid-cols-3">
+              {(
+                [
+                  ["step1", "step1Body", "qr_code_scanner"],
+                  ["step2", "step2Body", "skillet"],
+                  ["step3", "step3Body", "payments"],
+                ] as const
+              ).map(([title, body, icon], i) => (
+                <li key={title} className="group rounded-[20px] border border-s-line bg-s-surface p-6 transition-transform hover:-translate-y-0.5">
+                  <div className="flex items-center gap-3">
+                    <span className="font-dish tabular grid h-10 w-10 place-items-center rounded-full border border-s-line-strong text-[20px]">{i + 1}</span>
+                    <Icon name={icon} size={22} className="text-s-accent" />
+                  </div>
+                  <h3 className="font-dish mt-8 text-[26px] leading-tight">{t(title)}</h3>
+                  <p className="mt-2 text-[15px] leading-relaxed text-s-ink-2">{t(body)}</p>
+                </li>
+              ))}
+            </ol>
           </div>
+        </section>
 
-          <PricingSection />
-
-          {/* FAQ-style note */}
-          <p className="text-center text-sm text-on-surface-variant mt-xl opacity-60">
-            All plans include a 14-day free trial. No credit card required. Cancel anytime.
-          </p>
-        </div>
-      </section>
-
-      {/* ── CTA Banner ── */}
-      <section className="py-24 px-xl">
-        <div className="max-w-[900px] mx-auto rounded-[40px] text-center text-white relative overflow-hidden"
-          style={{ background: "linear-gradient(135deg, var(--color-primary), #7c2e00, var(--color-secondary))", padding: "60px 40px" }}>
-          <div className="absolute inset-0 opacity-10" style={{ backgroundImage: "radial-gradient(white 1px, transparent 1px)", backgroundSize: "30px 30px" }} />
-          <div className="relative z-10">
-            <span className="material-symbols-outlined mb-md" style={{ fontSize: "40px", fontVariationSettings: "'FILL' 1", color: "var(--color-secondary-container)" }}>nfc</span>
-            <h2 className="font-display-lg text-4xl md:text-5xl font-black mb-md">Ready to modernize your restaurant?</h2>
-            <p className="text-lg opacity-80 max-w-[576px] mx-auto mb-[40px]">Join restaurants across Algeria who are saving time, reducing errors, and delighting their guests with Naklo.</p>
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-md">
-              <Link href="/login"
-                className="px-xl py-md rounded-2xl font-bold transition-all hover:opacity-90 active:scale-95 shadow-lg"
-                style={{ backgroundColor: "white", color: "var(--color-primary)", fontSize: "16px" }}>
-                Sign in
-              </Link>
-              <Link href="/scan/14"
-                className="px-xl py-md rounded-2xl font-bold transition-all border-2 border-white/40 hover:border-white text-white"
-                style={{ fontSize: "16px" }}>
-                See it in Action
-              </Link>
+        {/* Kitchen screen */}
+        <section aria-labelledby="kds-h" className="border-t border-s-line bg-s-surface py-24 md:py-32">
+          <div className={`${wrap} grid gap-12 lg:grid-cols-12 lg:items-center`}>
+            <div className="lg:col-span-4">
+              <h2 id="kds-h" className="font-dish text-[40px] leading-[1.05] text-balance md:text-[52px]">
+                <Kw text={t("kitchenTitle")} />
+              </h2>
+              <p className="mt-4 text-[16px] leading-relaxed text-s-ink-2">{t("kitchenLine")}</p>
             </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Footer */}
-      <footer className="py-xl px-xl border-t border-outline-variant">
-        <div className="max-w-[1400px] mx-auto">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-xl mb-xl">
-            {/* Brand */}
-            <div className="flex flex-col gap-md">
-              <div className="flex items-center gap-sm opacity-70">
-                <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>nfc</span>
-                <span className="font-display-lg font-bold text-lg">Naklo Food Tech</span>
+            <div className="rounded-[18px] border border-s-line-strong bg-s-bg p-4 shadow-[0_40px_80px_-50px_rgb(0_0_0/0.45)] lg:col-span-8" aria-hidden="true">
+              <div className="mb-3 flex items-center gap-2 px-1">
+                <span className="h-2.5 w-2.5 rounded-full bg-s-line-strong" />
+                <span className="h-2.5 w-2.5 rounded-full bg-s-line-strong" />
+                <span className="h-2.5 w-2.5 rounded-full bg-s-line-strong" />
+                <span className="font-dish ms-3 text-[18px]">Naklo</span>
+                <span className="s-label ms-1 !text-[9px] text-s-ink-3">{t("uiCooking")}</span>
               </div>
-              <p className="text-sm text-on-surface-variant opacity-70">
-                The complete operating system for modern dining.
-              </p>
-            </div>
-
-            {/* Links */}
-            <div className="flex flex-col gap-md">
-              <h4 className="text-sm font-bold uppercase tracking-widest text-on-surface-variant">Quick Links</h4>
-              <div className="flex flex-col gap-sm text-sm">
-                <a href="#features" className="hover:text-primary transition-colors">Features</a>
-                <a href="#ecosystem" className="hover:text-primary transition-colors">Ecosystem</a>
-                <a href="#pricing" className="hover:text-primary transition-colors">Pricing</a>
-                <Link href="/contact" className="hover:text-primary transition-colors">Contact</Link>
-              </div>
-            </div>
-
-            {/* Contact */}
-            <div className="flex flex-col gap-md">
-              <h4 className="text-sm font-bold uppercase tracking-widest text-on-surface-variant">Contact</h4>
-              <div className="flex flex-col gap-sm text-sm text-on-surface-variant">
-                <a href="mailto:contact@naklo.dz" className="hover:text-primary transition-colors">contact@naklo.dz</a>
-                <a href="tel:+213555123456" className="hover:text-primary transition-colors">+213 555 123 456</a>
-                <a href="mailto:support@naklo.dz" className="hover:text-primary transition-colors">support@naklo.dz</a>
+              <div className="grid grid-cols-3 gap-3">
+                {(
+                  [
+                    ["uiNew", [{ table: `${t("uiTable")} 7`, items: ["4× Bourek", "2× Thé"], mins: "2 min", action: t("uiStart") }]],
+                    [
+                      "uiCooking",
+                      [
+                        { table: `${t("uiTable")} 2`, items: ["2× Couscous royal"], mins: "24 min", late: true, action: t("uiDone") },
+                        { table: `${t("uiTable")} 5`, items: ["1× Tajine zitoune", "3× Chorba"], mins: "9 min", action: t("uiDone") },
+                      ],
+                    ],
+                    ["uiReady", [{ table: `${t("uiTable")} 4`, items: ["1× Mix grill royal"], mins: "18 min", action: t("uiServe") }]],
+                  ] as const
+                ).map(([col, tickets]) => (
+                  <div key={col} className="space-y-3">
+                    <p className="s-label !text-[9px] text-s-ink-3">{t(col)}</p>
+                    {tickets.map((k) => (
+                      <Ticket key={k.table} {...k} />
+                    ))}
+                  </div>
+                ))}
               </div>
             </div>
           </div>
+        </section>
 
-          <div className="flex flex-col items-center justify-center pt-xl border-t border-outline-variant">
-            <p className="text-sm text-on-surface-variant opacity-50">© 2026 Naklo Dining Ecosystem. All rights reserved.</p>
+        {/* Owner: tables, QR, numbers */}
+        <section aria-labelledby="owner-h" className="border-t border-s-line py-24 md:py-32">
+          <div className={`${wrap} grid gap-12 lg:grid-cols-12 lg:items-center`}>
+            <div className="grid grid-cols-2 gap-4 lg:col-span-7" aria-hidden="true">
+              <div className="col-span-2 rounded-[18px] border border-s-line bg-s-surface p-5 sm:col-span-1">
+                <p className="s-label !text-[9px] text-s-ink-3">{t("uiRevenue")}</p>
+                <p className="tabular font-dish mt-3 text-[38px] leading-none">46 900 DA</p>
+                <div className="mt-6 flex h-24 items-end gap-2">
+                  {[38, 41, 30, 52, 62, 74, 47].map((v, i) => (
+                    <span key={i} className={`flex-1 rounded-t-[4px] ${i === 6 ? "bg-s-data-1" : "bg-s-data-1/60"}`} style={{ height: `${(v / 74) * 100}%` }} />
+                  ))}
+                </div>
+              </div>
+              <div className="col-span-2 grid grid-cols-3 gap-3 rounded-[18px] border border-s-line bg-s-surface p-5 sm:col-span-1">
+                {[1, 2, 3, 4, 5, 6].map((n) => (
+                  <div key={n} className="flex flex-col items-center gap-1.5">
+                    <QrSvg value={`https://naklo.app/scan/demo-table-${n}`} size={84} className="max-w-full" />
+                    <span className="font-dish tabular text-[16px] leading-none">{n}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="lg:col-span-4 lg:col-start-9">
+              <h2 id="owner-h" className="font-dish text-[40px] leading-[1.05] text-balance md:text-[52px]">
+                <Kw text={t("ownerTitle")} />
+              </h2>
+              <p className="mt-4 text-[16px] leading-relaxed text-s-ink-2">{t("ownerLine")}</p>
+            </div>
+          </div>
+        </section>
+
+        {/* Languages + photograph */}
+        <section aria-labelledby="lang-h" className="border-t border-s-line">
+          <div className="grid lg:grid-cols-2">
+            <div className="relative min-h-[360px] overflow-hidden lg:min-h-[640px]">
+              <img
+                src="https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=1400&q=70"
+                alt=""
+                loading="lazy"
+                className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 hover:scale-[1.02]"
+              />
+            </div>
+            <div className="flex flex-col justify-center px-5 py-20 md:px-16">
+              <h2 id="lang-h" className="font-dish max-w-[16ch] text-[40px] leading-[1.05] text-balance md:text-[52px]">
+                <Kw text={t("langTitle")} />
+              </h2>
+              <p className="mt-4 max-w-[44ch] text-[16px] leading-relaxed text-s-ink-2">{t("langLine")}</p>
+              <ul className="mt-10 divide-y divide-s-line border-y border-s-line" aria-hidden="true">
+                {[
+                  ["FR", "Tajine aux olives", "ltr"],
+                  ["EN", "Olive tagine", "ltr"],
+                  ["ع", "طاجين الزيتون", "rtl"],
+                ].map(([code, name, d]) => (
+                  <li key={code} className="flex items-center gap-5 py-4">
+                    <span className="s-label w-8 text-s-ink-3">{code}</span>
+                    <span dir={d} className="font-dish flex-1 text-[26px]">
+                      {name}
+                    </span>
+                    <span className="tabular text-[14px] text-s-ink-2">1 850 DA</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        {/* Prices */}
+        <section id="prices" aria-labelledby="prices-h" className="scroll-mt-16 border-t border-s-line py-24 md:py-32">
+          <div className={wrap}>
+            <div className="flex flex-wrap items-end justify-between gap-6">
+              <div>
+                <h2 id="prices-h" className="font-dish text-[40px] leading-none md:text-[56px]">
+                  {t("pricesTitle")}
+                </h2>
+                <p className="mt-4 max-w-[52ch] text-[16px] text-s-ink-2">{t("pricesLine")}</p>
+                <p className="mt-2 max-w-[52ch] text-[14px] font-medium text-s-accent">{t("pricesTrial")}</p>
+              </div>
+              <div role="radiogroup" aria-label={t("pricesTitle")} className="flex gap-1 rounded-full border border-s-line p-1">
+                {(["quarter", "semi", "yearly"] as Cycle[]).map((c) => (
+                  <button
+                    key={c}
+                    type="button"
+                    role="radio"
+                    aria-checked={cycle === c}
+                    onClick={() => setCycle(c)}
+                    className={`min-h-10 rounded-full px-4 text-[14px] transition-colors ${cycle === c ? "bg-s-ink text-s-bg" : "text-s-ink-2 hover:text-s-ink"}`}
+                  >
+                    {t(CYCLE_LABEL[c])}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="mt-14 grid items-stretch gap-5 md:grid-cols-3">
+              {plans.map((p) => {
+                const list = p.listPriceDzd;
+                const pct = list ? Math.round((1 - p.priceDzd / list) * 100) : 0;
+                return (
+                  <article key={p.id} className={`relative flex flex-col rounded-[22px] border p-7 transition-transform hover:-translate-y-0.5 ${p.popular ? "border-2 border-s-accent bg-s-surface md:-my-3 md:py-10" : "border-s-line bg-s-surface"}`}>
+                    {p.popular && <span className="absolute -top-3 start-7 rounded-full bg-s-accent px-3 py-1 text-[12px] font-medium text-s-on-accent">{t("recommended")}</span>}
+                    <h3 className="font-dish text-[32px] leading-none">{p.name}</h3>
+                    {p.description && <p className="mt-2 text-[14px] text-s-ink-3">{p.description}</p>}
+                    <div className="mt-6">
+                      {list && (
+                        <p className="flex items-center gap-2">
+                          <span className="tabular text-[17px] text-s-ink-3 line-through">{price(list)}</span>
+                          <span className="tabular rounded-full bg-s-accent-soft px-2 py-0.5 text-[12px] font-medium text-s-accent">−{pct}%</span>
+                        </p>
+                      )}
+                      <p>
+                        <span className="tabular font-dish text-[44px] leading-none">{price(p.priceDzd)}</span>
+                        <span className="ms-1 text-[13px] text-s-ink-3">{t("perMonth")}</span>
+                      </p>
+                      <p className="tabular mt-1 text-[12px] text-s-ink-3">{t("billedFor", { p: price(p.prices[cycle]), m: MONTHS[cycle] })}</p>
+                    </div>
+                    <ul className="mt-6 flex-1 space-y-2.5 border-t border-s-line pt-6 text-[14px]">
+                      <li className="flex gap-2.5">
+                        <Icon name="check" size={18} className="shrink-0 text-s-accent" />
+                        {p.maxTables > 0 ? t("upTo", { n: p.maxTables }) : t("unlimitedTables")}
+                      </li>
+                      <li className="flex gap-2.5">
+                        <Icon name="check" size={18} className="shrink-0 text-s-accent" />
+                        {p.maxWaiters > 0 ? t("upToWaiters", { n: p.maxWaiters }) : t("unlimitedWaiters")}
+                      </li>
+                      {p.features.map((f) => (
+                        <li key={f} className="flex gap-2.5 text-s-ink-2">
+                          <Icon name="check" size={18} className="shrink-0 text-s-accent" />
+                          {f}
+                        </li>
+                      ))}
+                    </ul>
+                    <Link href={`/contact?plan=${p.id}`} className={`${p.popular ? btnPrimary : btnGhost} mt-8 w-full`}>
+                      {t("choose")}
+                    </Link>
+                  </article>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        {/* FAQ */}
+        <section id="faq" aria-labelledby="faq-h" className="scroll-mt-16 border-t border-s-line py-24 md:py-32">
+          <div className={`${wrap} grid gap-10 lg:grid-cols-12`}>
+            <h2 id="faq-h" className="font-dish text-[40px] leading-none md:text-[56px] lg:col-span-4">
+              {t("faqTitle")}
+            </h2>
+            <ul className="divide-y divide-s-line border-y border-s-line lg:col-span-8">
+              {(
+                [
+                  ["q1", "a1"],
+                  ["q2", "a2"],
+                  ["q3", "a3"],
+                  ["q4", "a4"],
+                  ["q5", "a5"],
+                ] as const
+              ).map(([q, a], i) => (
+                <li key={q}>
+                  <h3>
+                    <button
+                      type="button"
+                      aria-expanded={open === i}
+                      aria-controls={`faq-${i}`}
+                      onClick={() => setOpen(open === i ? null : i)}
+                      className="flex w-full items-center justify-between gap-6 py-5 text-start text-[18px]"
+                    >
+                      {t(q)}
+                      <Icon name="add" size={22} className={`shrink-0 text-s-ink-3 transition-transform ${open === i ? "rotate-45" : ""}`} />
+                    </button>
+                  </h3>
+                  <p id={`faq-${i}`} hidden={open !== i} className="max-w-[60ch] pb-6 text-[15px] leading-relaxed text-s-ink-2">
+                    {t(a)}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
+        {/* Close: the stand again, its face-on view */}
+        <section aria-labelledby="close-h" className="border-t border-s-line bg-s-surface">
+          <div className={`${wrap} grid items-center gap-8 py-20 md:grid-cols-12`}>
+            <div className="md:col-span-6">
+              <h2 id="close-h" className="font-dish text-[40px] leading-[1.05] text-balance md:text-[60px]">
+                <Kw text={t("closeTitle")} />
+              </h2>
+              <p className="mt-4 text-[16px] text-s-ink-2">{t("closeLine")}</p>
+              <div className="mt-8 flex flex-wrap gap-3">
+                <Link href="/contact" className={btnPrimary}>
+                  {t("cta")}
+                </Link>
+                <a href={telHref(NAKLO.phone)} className={`${btnGhost} tabular`}>
+                  <Icon name="call" size={18} />
+                  {NAKLO.phone}
+                </a>
+              </div>
+            </div>
+            <StandRender view="side" live={false} className="relative h-[420px] md:col-span-5 md:col-start-8" />
+          </div>
+        </section>
+      </main>
+
+      <footer className="border-t border-s-line py-10">
+        <div className={`${wrap} flex flex-wrap items-center justify-between gap-4 text-[13px] text-s-ink-3`}>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+            <LogoFull height={56} />
+            <p>{t("footerLine", { city: NAKLO.city })}</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-5">
+            <Link href="/login" className="hover:text-s-ink">{t("signIn")}</Link>
+            <Link href="/terms" className="hover:text-s-ink">{t("termsLink")}</Link>
+            <Link href="/privacy" className="hover:text-s-ink">{t("privacyLink")}</Link>
+            <a href={`mailto:${NAKLO.email}`} translate="no" className="hover:text-s-ink">{NAKLO.email}</a>
+            <span>© {new Date().getFullYear()} Naklo · {t("credits")}</span>
           </div>
         </div>
       </footer>

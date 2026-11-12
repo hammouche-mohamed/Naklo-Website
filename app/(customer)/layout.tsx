@@ -1,9 +1,6 @@
-// Customer-facing pages get no admin chrome — just a clean shell.
-// The individual pages manage their own header/bottom-nav as needed.
-export default function CustomerLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
-  return <>{children}</>;
+import PageFade from "@/components/shared/PageFade";
+
+// Customer pages manage their own header and bottom bar; the layout only fades routes in.
+export default function CustomerLayout({ children }: { children: React.ReactNode }) {
+  return <PageFade>{children}</PageFade>;
 }

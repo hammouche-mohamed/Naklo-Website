@@ -2,10 +2,19 @@ import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
+import { restaurantGuard, openWhenLocked } from "@/lib/lock";
 
-const JWT_SECRET = new TextEncoder().encode(
-  process.env.JWT_SECRET ?? "naklo-super-secret-jwt-key-2026"
-);
+function jwtSecret(): string {
+  const s = process.env.JWT_SECRET;
+  if (s && s.length >= 32) return s;
+  if (process.env.NODE_ENV === "production") {
+    // A guessable secret would let anyone forge a session for any restaurant
+    throw new Error("JWT_SECRET must be set to a random string of at least 32 characters in production.");
+  }
+  return s || "naklo-dev-only-secret-do-not-use-in-production";
+}
+
+const JWT_SECRET = new TextEncoder().encode(jwtSecret());
 
 export const COOKIE_NAME = "naklo_session";
 
@@ -17,13 +26,36 @@ export interface SessionPayload {
   restaurantId: string | null;
   restaurantSlug: string | null;
   selectedRole?: string;
+  /** set when a waiter signed in with a personal account */
+  staffId?: string;
+  staffName?: string;
+  /** the restaurant's subscription is unpaid after the grace period, or paused: only the payment page opens */
+  locked?: "EXPIRED" | "PAUSED";
+  /** the restaurant's session epoch when this session was issued; a password / code reset bumps it and ends older sessions */
+  epoch?: number;
+  /** issued-at / expiry (seconds), added by the JWT library */
+  iat?: number;
+  exp?: number;
 }
 
+const DAY = 60 * 60 * 24;
+/**
+ * How long a session lasts. Kitchen and waiter screens stay signed in for months (nobody is always touching them, and there is
+ * NO inactivity logout); the owner's management session is shorter. Every session slides forward while it is used (see proxy.ts).
+ */
+export function sessionMaxAge(selectedRole?: string): number {
+  return selectedRole === "KITCHEN" || selectedRole === "WAITER" ? 90 * DAY : 7 * DAY;
+}
+
+export const sessionCookie = (selectedRole?: string) =>
+  ({ httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", maxAge: sessionMaxAge(selectedRole), path: "/" }) as const;
+
 export async function signToken(payload: SessionPayload): Promise<string> {
-  return new SignJWT({ ...payload })
+  const { iat: _iat, exp: _exp, ...claims } = payload;
+  return new SignJWT({ ...claims })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
-    .setExpirationTime("7d")
+    .setExpirationTime(`${sessionMaxAge(payload.selectedRole)}s`)
     .sign(JWT_SECRET);
 }
 
@@ -61,6 +93,12 @@ export async function getValidatedSession(
   if (!session) return null;
 
   if (session.restaurantId) {
+    // the real check, on every API call: a locked restaurant can only pay / resume (devices already signed in stop working)
+    if (session.role !== "SUPER_ADMIN") {
+      const g = await restaurantGuard(session.restaurantId);
+      if ((session.epoch ?? 0) < g.epoch) return null; // signed in before a password / code reset: sign in again
+      if (g.lock && !openWhenLocked(request.nextUrl.pathname, request.method)) return null;
+    }
     return session;
   }
 

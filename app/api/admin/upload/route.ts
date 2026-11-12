@@ -1,0 +1,43 @@
+import { NextRequest, NextResponse } from "next/server";
+import { mkdir, writeFile } from "fs/promises";
+import { randomBytes } from "crypto";
+import path from "path";
+import { getValidatedSession } from "@/lib/auth";
+import { IMAGE_TYPES, MAX_UPLOAD_BYTES, UPLOAD_DIR } from "@/lib/storage";
+
+export const runtime = "nodejs";
+
+const OWNER_ROLES = ["RESTAURANT_OWNER", "ADMIN"];
+
+/** Upload one image (menu photo, logo, cover). Returns a /media URL. */
+export async function POST(request: NextRequest) {
+  const session = await getValidatedSession(request);
+  if (!session?.restaurantId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!OWNER_ROLES.includes(session.selectedRole || session.role)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+
+  try {
+    const form = await request.formData();
+    const file = form.get("file");
+    if (!(file instanceof File)) return NextResponse.json({ error: "No file" }, { status: 400 });
+    const ext = IMAGE_TYPES[file.type];
+    if (!ext) return NextResponse.json({ error: "Use a JPG, PNG or WebP image." }, { status: 415 });
+    if (file.size > MAX_UPLOAD_BYTES) return NextResponse.json({ error: "Image too large (3 MB max)." }, { status: 413 });
+
+    const buf = Buffer.from(await file.arrayBuffer());
+    // Verify magic bytes — never trust the declared MIME type alone
+    const isJpg = buf[0] === 0xff && buf[1] === 0xd8;
+    const isPng = buf[0] === 0x89 && buf[1] === 0x50;
+    const isWebp = buf.subarray(0, 4).toString() === "RIFF" && buf.subarray(8, 12).toString() === "WEBP";
+    if (!(isJpg || isPng || isWebp)) return NextResponse.json({ error: "Invalid image file." }, { status: 415 });
+
+    await mkdir(UPLOAD_DIR, { recursive: true });
+    const owner = session.restaurantId.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 24) || "r";
+    const name = `${owner}-${randomBytes(8).toString("hex")}.${ext}`;
+    await writeFile(path.join(UPLOAD_DIR, name), buf);
+
+    return NextResponse.json({ success: true, url: `/media/${name}` });
+  } catch (error) {
+    console.error("[UPLOAD]", error);
+    return NextResponse.json({ error: "Upload failed" }, { status: 500 });
+  }
+}

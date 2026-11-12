@@ -1,12 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { createNotification } from "@/lib/notifications";
+import { getValidatedSession } from "@/lib/auth";
+import { rateLimit, clientIp } from "@/lib/rateLimit";
+import { audit, actorOf } from "@/lib/audit";
 
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    // public (the guest follows their order by its link): slow down anyone trying many ids
+    if (!rateLimit(`order-view:${clientIp(request.headers)}`, 240, 60_000)) return NextResponse.json({ error: "Too many requests" }, { status: 429 });
     const { id } = await params;
 
     const order = await prisma.order.findUnique({
@@ -15,7 +20,7 @@ export async function GET(
         items: true,
         table: true,
         restaurant: {
-          select: { name: true, logo: true },
+          select: { name: true, logo: true, address: true, phone: true, settings: { select: { vatRate: true } } },
         },
       },
     });
@@ -24,7 +29,30 @@ export async function GET(
       return NextResponse.json({ error: "Order not found" }, { status: 404 });
     }
 
-    return NextResponse.json({ success: true, order });
+    // How long this restaurant usually takes (last 14 days), so the guest sees a real estimate
+    let avgPrepMins: number | null = null;
+    if (order.status === "new" || order.status === "preparing") {
+      const since = new Date(Date.now() - 14 * 86_400_000);
+      const done = await prisma.order.findMany({
+        where: { restaurantId: order.restaurantId, readyAt: { not: null }, createdAt: { gte: since } },
+        select: { createdAt: true, readyAt: true },
+        take: 200,
+        orderBy: { createdAt: "desc" },
+      });
+      if (done.length >= 3) {
+        const mins = done.map((o) => (o.readyAt!.getTime() - o.createdAt.getTime()) / 60000);
+        avgPrepMins = Math.max(3, Math.round(mins.reduce((a, b) => a + b, 0) / mins.length));
+      }
+    }
+    const review = await prisma.review.findUnique({ where: { orderId: order.id }, select: { rating: true } });
+
+    // The link is the only secret, so a stranger who gets hold of it must not also get the guest's phone number, name or the staff who served.
+    // Staff of THIS restaurant still see everything.
+    const viewer = await getValidatedSession(request);
+    const isStaff = !!viewer && viewer.restaurantId === order.restaurantId;
+    const { customerPhone, customerName, waiterId, paidById, servedById, clientRef, specialInstructions, ...safe } = order;
+    void customerPhone; void customerName; void waiterId; void paidById; void servedById; void clientRef;
+    return NextResponse.json({ success: true, order: { ...(isStaff ? order : { ...safe, specialInstructions }), avgPrepMins, review } });
   } catch (error) {
     console.error("[GET_ORDER]", error);
     return NextResponse.json({ error: "Server error" }, { status: 500 });
@@ -36,6 +64,7 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    if (!rateLimit(`order-act:${clientIp(request.headers)}`, 60, 60_000)) return NextResponse.json({ error: "Too many requests" }, { status: 429 });
     const { id } = await params;
     const body = await request.json();
     const { action } = body;
@@ -59,6 +88,7 @@ export async function PATCH(
         );
       }
 
+      await audit(order.restaurantId, { name: "Guest", role: "GUEST" }, "order.cancel", `#${orderRef} cancelled by the guest (${order.total} DZD)`, order.id);
       const updated = await prisma.order.update({
         where: { id },
         data: { status: "cancelled" },
@@ -77,7 +107,7 @@ export async function PATCH(
         if (activeOrders === 0) {
           const table = await prisma.table.update({
             where: { id: order.tableId },
-            data: { status: "available", reservedUntil: null },
+            data: { status: "available", reservedUntil: null, waiterId: null },
           });
 
           await createNotification({
@@ -104,6 +134,19 @@ export async function PATCH(
     }
 
     if (action === "pay") {
+      // Recording a payment is a staff action — diners can only cancel
+      const session = await getValidatedSession(request);
+      const role = session?.selectedRole || session?.role || "";
+      if (!session || session.restaurantId !== order.restaurantId || !["RESTAURANT_OWNER", "ADMIN", "WAITER"].includes(role)) {
+        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      }
+      if (role === "WAITER") {
+        // The owner decides whether waiters may record payments (Settings › Features)
+        const settings = await prisma.restaurantSettings.findUnique({ where: { restaurantId: order.restaurantId }, select: { waiterCanPay: true } });
+        if (settings && !settings.waiterCanPay) {
+          return NextResponse.json({ error: "Payments are handled by management." }, { status: 403 });
+        }
+      }
       if (order.paidAt) {
         return NextResponse.json({ error: "Order already paid" }, { status: 400 });
       }
@@ -112,10 +155,16 @@ export async function PATCH(
       }
 
       const paidAt = new Date();
+      // atomic: two staff pressing "pay" at once record ONE payment (the second one finds it already paid)
+      const claimed = await prisma.order.updateMany({ where: { id, paidAt: null }, data: { paidAt } });
+      if (claimed.count === 0) return NextResponse.json({ error: "Order already paid" }, { status: 400 });
+      await audit(order.restaurantId, actorOf(session), "order.pay", `#${orderRef} ${order.total} DZD (${["cash", "card", "other"].includes(body.method) ? body.method : "cash"})`, order.id);
       const updated = await prisma.order.update({
         where: { id },
         data: {
           paidAt,
+          paidById: session.staffId ?? null,
+          paymentMethod: ["cash", "card", "other"].includes(body.method) ? body.method : "cash",
           status: order.status === "ready" ? "completed" : order.status,
         },
         include: { items: true, table: true },
@@ -124,7 +173,7 @@ export async function PATCH(
       if (order.tableId && order.orderType === "dine-in") {
         const table = await prisma.table.update({
           where: { id: order.tableId },
-          data: { status: "available", reservedUntil: null },
+          data: { status: "available", reservedUntil: null, waiterId: null },
         });
 
         await createNotification({

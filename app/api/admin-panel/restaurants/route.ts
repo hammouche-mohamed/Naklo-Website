@@ -3,85 +3,84 @@ import { prisma } from "@/lib/db";
 import { getSessionFromRequest } from "@/lib/auth";
 import bcrypt from "bcryptjs";
 import { randomBytes } from "crypto";
+import { randomCode, tempPassword } from "@/lib/credentials";
 
-export async function GET(request: NextRequest) {
-  try {
-    const session = await getSessionFromRequest(request);
-    if (!session || session.role !== "SUPER_ADMIN") {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const restaurants = await prisma.restaurant.findMany({
-      orderBy: { createdAt: "desc" },
-      include: {
-        users: { where: { role: "RESTAURANT_OWNER" } },
-        _count: { select: { orders: true } },
-      },
-    });
-
-    return NextResponse.json({ success: true, restaurants });
-  } catch (error) {
-    console.error("[GET_RESTAURANTS]", error);
-    return NextResponse.json({ error: "Server error" }, { status: 500 });
-  }
+function slugify(s: string) {
+  return (
+    s
+      .toLowerCase()
+      .normalize("NFD")
+      .replace(/[̀-ͯ]/g, "")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "")
+      .slice(0, 40) || "restaurant"
+  );
 }
 
+export async function GET(request: NextRequest) {
+  const session = await getSessionFromRequest(request);
+  if (session?.role !== "SUPER_ADMIN") return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const restaurants = await prisma.restaurant.findMany({
+    orderBy: { createdAt: "desc" },
+    select: { id: true, name: true, slug: true, plan: true, active: true, subscriptionEndDate: true, createdAt: true },
+  });
+  return NextResponse.json({ success: true, restaurants });
+}
+
+/** Create a restaurant + owner account, optionally with a trial. Returns one-time credentials. */
 export async function POST(request: NextRequest) {
+  const session = await getSessionFromRequest(request);
+  if (session?.role !== "SUPER_ADMIN") return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
   try {
-    const session = await getSessionFromRequest(request);
-    if (!session || session.role !== "SUPER_ADMIN") {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
     const body = await request.json();
-    const { name, ownerName, ownerEmail } = body;
+    const name = String(body.name ?? "").trim().slice(0, 80);
+    const ownerName = String(body.ownerName ?? "").trim().slice(0, 80);
+    const ownerEmail = String(body.ownerEmail ?? "").trim().toLowerCase();
+    const planId = String(body.planId ?? "");
+    const trialDays = Math.max(0, Math.min(90, Math.round(Number(body.trialDays) || 0)));
 
-    if (!name || !ownerName || !ownerEmail) {
-      return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
+    if (!name || !ownerName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ownerEmail)) {
+      return NextResponse.json({ error: "Name, owner name and a valid email are required." }, { status: 400 });
     }
-
-    // Check if email exists
-    const existing = await prisma.user.findUnique({ where: { email: ownerEmail } });
-    if (existing) {
-      return NextResponse.json({ error: "Email already in use" }, { status: 400 });
+    if (await prisma.user.findUnique({ where: { email: ownerEmail } })) {
+      return NextResponse.json({ error: "This email already has an account." }, { status: 400 });
     }
+    const plan = planId ? await prisma.platformPlan.findUnique({ where: { id: planId } }) : await prisma.platformPlan.findFirst({ orderBy: { priceDzd: "asc" } });
+    if (!plan) return NextResponse.json({ error: "Create a plan first." }, { status: 400 });
 
-    // Generate slug
-    let slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
-    const existingSlug = await prisma.restaurant.findUnique({ where: { slug } });
-    if (existingSlug) {
-      slug += "-" + Date.now().toString().slice(-4);
-    }
+    let slug = slugify(body.slug || name);
+    if (await prisma.restaurant.findUnique({ where: { slug } })) slug = `${slug}-${randomBytes(2).toString("hex")}`;
 
-    // Generate temp password
-    const tempPassword = randomBytes(4).toString("hex").toUpperCase();
-    const passwordHash = await bcrypt.hash(tempPassword, 12);
+    const password = tempPassword();
+    const adminPassword = tempPassword();
+    const now = new Date();
+    const end = new Date(now.getTime() + trialDays * 86_400_000);
 
     const restaurant = await prisma.restaurant.create({
       data: {
         name,
         slug,
-        // Default staff access codes — owner can change these from the Staff page
-        kitchenCode: `KITCHEN-${slug.slice(0, 6).toUpperCase()}`,
-        waiterCode: `WAITER-${slug.slice(0, 6).toUpperCase()}`,
-        users: {
-          create: {
-            email: ownerEmail,
-            name: ownerName,
-            passwordHash,
-            role: "RESTAURANT_OWNER",
-          },
-        },
-        settings: {
-          create: {},
-        },
+        plan: plan.id,
+        subscriptionStatus: trialDays > 0 ? "ACTIVE" : "EXPIRED",
+        subscriptionStartDate: now,
+        subscriptionEndDate: end,
+        isAccessDisabled: trialDays === 0,
+        adminPassword: await bcrypt.hash(adminPassword, 10),
+        kitchenCode: randomCode(),
+        waiterCode: randomCode(),
+        users: { create: { email: ownerEmail, name: ownerName, passwordHash: await bcrypt.hash(password, 12), role: "RESTAURANT_OWNER" } },
+        settings: { create: {} },
+        subscriptionHistory: trialDays
+          ? { create: { action: "TRIAL_STARTED", toTier: plan.id, startDate: now, endDate: end, notes: `${trialDays}-day trial` } }
+          : undefined,
       },
     });
 
     return NextResponse.json({
       success: true,
-      restaurant,
-      credentials: { email: ownerEmail, password: tempPassword },
+      restaurant: { id: restaurant.id, slug: restaurant.slug, name: restaurant.name },
+      credentials: { email: ownerEmail, password, adminPassword, kitchenCode: restaurant.kitchenCode, waiterCode: restaurant.waiterCode },
     });
   } catch (error) {
     console.error("[POST_RESTAURANT]", error);

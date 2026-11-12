@@ -12,10 +12,17 @@ export async function GET(request: NextRequest) {
     const { searchParams } = request.nextUrl;
     const status = searchParams.get("status");
 
+    // Default view: everything still open + anything from the last 24 h.
+    // Older orders live in /api/orders (history, with date filters).
+    const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
     const orders = await prisma.order.findMany({
       where: {
         restaurantId: session.restaurantId,
-        ...(status ? { status } : {}),
+        ...(status === "active"
+          ? { status: { in: ["new", "preparing", "ready"] } }
+          : status
+            ? { status, createdAt: { gte: since } }
+            : { OR: [{ status: { in: ["new", "preparing", "ready"] } }, { createdAt: { gte: since } }] }),
       },
       include: {
         items: true,

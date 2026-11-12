@@ -1,106 +1,73 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getSessionFromRequest } from "@/lib/auth";
+import { getValidatedSession } from "@/lib/auth";
 import { createNotification } from "@/lib/notifications";
+import { menuItemData } from "@/lib/menuItem";
+import { attachLibrary } from "@/lib/ingredientLibrary";
 
-// Increase body size limit for base64 image payloads (up to 10 MB)
-export const maxDuration = 30;
 export const runtime = "nodejs";
+const OWNER_ROLES = ["RESTAURANT_OWNER", "ADMIN"];
 
-export async function PATCH(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
+async function own(id: string, restaurantId: string) {
+  const item = await prisma.menuItem.findUnique({ where: { id }, include: { category: true } });
+  return item && item.category.restaurantId === restaurantId ? item : null;
+}
+
+export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const session = await getSessionFromRequest(request);
-    if (!session || !session.restaurantId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
+    const session = await getValidatedSession(request);
+    if (!session?.restaurantId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     const { id } = await params;
+    const existing = await own(id, session.restaurantId);
+    if (!existing) return NextResponse.json({ error: "Item not found" }, { status: 404 });
+
     const body = await request.json();
+    const isOwner = OWNER_ROLES.includes(session.selectedRole || session.role);
+    // Kitchen / floor stations may only toggle availability or portion stock
+    const data = isOwner
+      ? menuItemData(body, true)
+      : menuItemData(Object.fromEntries(Object.entries(body).filter(([k]) => k === "available" || k === "stock")), true);
 
-    // Verify item belongs to this restaurant
-    const existing = await prisma.menuItem.findUnique({
-      where: { id },
-      include: { category: true },
-    });
+    if (isOwner && typeof data.ingredients === "string") data.ingredients = await attachLibrary(session.restaurantId, data.ingredients);
 
-    if (!existing || existing.category.restaurantId !== session.restaurantId) {
-      return NextResponse.json({ error: "Item not found" }, { status: 404 });
+    if (data.categoryId) {
+      const cat = await prisma.category.findFirst({ where: { id: data.categoryId as string, restaurantId: session.restaurantId } });
+      if (!cat) return NextResponse.json({ error: "Invalid category" }, { status: 403 });
     }
 
-    const updateData: any = {
-      name: body.name,
-      price: body.price,
-      description: body.description,
-      image: body.image,
-      categoryId: body.categoryId,
-      available: body.available,
-      stock: body.stock,
-      ingredients: body.ingredients !== undefined
-        ? (Array.isArray(body.ingredients) ? JSON.stringify(body.ingredients) : body.ingredients)
-        : undefined,
-      extras: body.extras !== undefined
-        ? (Array.isArray(body.extras) ? JSON.stringify(body.extras) : body.extras)
-        : undefined,
-      sizes: body.sizes !== undefined
-        ? (Array.isArray(body.sizes) ? JSON.stringify(body.sizes) : body.sizes)
-        : undefined,
-      tags: body.tags !== undefined
-        ? (Array.isArray(body.tags) ? JSON.stringify(body.tags) : body.tags)
-        : undefined,
-    };
+    if (data.stationId && !(await prisma.station.findFirst({ where: { id: data.stationId as string, restaurantId: session.restaurantId } }))) return NextResponse.json({ error: "Invalid station" }, { status: 403 });
 
-    const updated = await prisma.menuItem.update({
-      where: { id },
-      data: updateData,
-    });
+    const updated = await prisma.menuItem.update({ where: { id }, data: data as never });
 
-    if (
-      body.stock !== undefined &&
-      body.stock !== null &&
-      body.stock <= 3 &&
-      (existing.stock === null || existing.stock === undefined || existing.stock > 3)
-    ) {
+    const s = data.stock as number | null | undefined;
+    if (typeof s === "number" && s <= 3 && (existing.stock === null || existing.stock > 3)) {
       await createNotification({
         restaurantId: session.restaurantId,
         type: "low_stock",
         title: "Low Stock Alert",
-        description: `${existing.name} — ${body.stock} portion${body.stock !== 1 ? "s" : ""} left`,
+        description: `${existing.name} — ${s} left`,
       });
     }
-
     return NextResponse.json({ success: true, item: updated });
-  } catch (error: any) {
-    console.error("[PATCH_MENU_ITEM]", error?.message ?? error);
-    return NextResponse.json({ error: error?.message ?? "Server error" }, { status: 500 });
+  } catch (error) {
+    console.error("[PATCH_MENU_ITEM]", error);
+    return NextResponse.json({ error: "Server error" }, { status: 500 });
   }
 }
 
-export async function DELETE(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export async function DELETE(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
-    const session = await getSessionFromRequest(request);
-    if (!session || !session.restaurantId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
+    const session = await getValidatedSession(request);
+    if (!session?.restaurantId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!OWNER_ROLES.includes(session.selectedRole || session.role)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     const { id } = await params;
+    if (!(await own(id, session.restaurantId))) return NextResponse.json({ error: "Item not found" }, { status: 404 });
 
-    const existing = await prisma.menuItem.findUnique({
-      where: { id },
-      include: { category: true },
-    });
-
-    if (!existing || existing.category.restaurantId !== session.restaurantId) {
-      return NextResponse.json({ error: "Item not found" }, { status: 404 });
-    }
-
-    await prisma.menuItem.delete({ where: { id } });
-
+    // Order lines keep their name/price snapshot; detach them so history survives
+    await prisma.$transaction([
+      prisma.orderItem.updateMany({ where: { menuItemId: id }, data: { menuItemId: null } }),
+      prisma.menuItem.delete({ where: { id } }),
+    ]);
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("[DELETE_MENU_ITEM]", error);

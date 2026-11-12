@@ -1,308 +1,181 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
+import { Card, PageHeader, useAdmin } from "@/components/admin/AdminShell";
+import WaitersCard from "@/components/admin/WaitersCard";
+import { Icon, SButton, useStaffToast } from "@/components/staff/ui";
+import { useAdminT } from "@/lib/admin/i18n";
+import { useConfirm, useUnsavedChanges } from "@/lib/confirm";
+import { useStaffT } from "@/lib/staff/i18n";
 
-export default function StaffPage() {
-  const [kitchenCode, setKitchenCode] = useState("");
-  const [waiterCode, setWaiterCode] = useState("");
-  const [editKitchen, setEditKitchen] = useState("");
-  const [editWaiter, setEditWaiter] = useState("");
-  
-  const [isLoading, setIsLoading] = useState(true);
-  const [isSaving, setIsSaving] = useState<"kitchen" | "waiter" | null>(null);
-  const [toast, setToast] = useState<string | null>(null);
+const field =
+  "h-12 w-full rounded-[10px] border border-s-line bg-s-bg px-3 text-[16px] tracking-[0.12em] text-s-ink placeholder:tracking-normal placeholder:text-s-ink-3 focus:border-s-accent focus:outline-none";
 
-  const showToast = (msg: string) => {
-    setToast(msg);
-    setTimeout(() => setToast(null), 3000);
-  };
+function randomCode() {
+  // Unambiguous characters (no 0/O, 1/I)
+  const a = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  return Array.from(crypto.getRandomValues(new Uint32Array(6)), (n) => a[n % a.length]).join("");
+}
+
+export default function TeamPage() {
+  const { t } = useAdminT();
+  const { restaurant, reload } = useAdmin();
+  const toast = useStaffToast();
+  const { t: ts } = useStaffT();
+  const confirm = useConfirm();
+  const [kitchen, setKitchen] = useState("");
+  const [waiter, setWaiter] = useState("");
+  const [pw, setPw] = useState("");
+  const [busy, setBusy] = useState<null | "codes" | "pw">(null);
 
   useEffect(() => {
-    const loadCodes = async () => {
-      try {
-        const res = await fetch("/api/admin/settings");
-        if (res.ok) {
-          const data = await res.json();
-          const r = data.restaurant;
-          setKitchenCode(r.kitchenCode ?? "");
-          setWaiterCode(r.waiterCode ?? "");
-          setEditKitchen(r.kitchenCode ?? "");
-          setEditWaiter(r.waiterCode ?? "");
-        }
-      } catch (err) {
-        console.error(err);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    loadCodes();
-  }, []);
-  const handleSaveCode = async (role: "kitchen" | "waiter", newCode: string) => {
-    const trimmedCode = newCode.trim() || "";
-    
-    // Store previous values for rollback
-    const prevDisplayCode = role === "kitchen" ? kitchenCode : waiterCode;
-    const prevEditCode = role === "kitchen" ? editKitchen : editWaiter;
-    
-    // Optimistic update - update UI immediately
-    if (role === "kitchen") {
-      setKitchenCode(trimmedCode);
-      setEditKitchen(trimmedCode);
-    } else {
-      setWaiterCode(trimmedCode);
-      setEditWaiter(trimmedCode);
-    }
-    
-    setIsSaving(role);
+    if (!restaurant) return;
+    setKitchen(restaurant.kitchenCode ?? "");
+    setWaiter(restaurant.waiterCode ?? "");
+  }, [restaurant]);
+
+  const dirty = pw.length > 0 || (!!restaurant && (kitchen !== (restaurant.kitchenCode ?? "") || waiter !== (restaurant.waiterCode ?? "")));
+  useUnsavedChanges(dirty);
+
+  const patch = async (body: Record<string, unknown>, which: "codes" | "pw") => {
+    if (!(await confirm({ title: ts("cfSave"), body: ts("cfSaveBody"), confirmLabel: ts("cfBtnSave") }))) return;
+    setBusy(which);
     try {
-      const payload = role === "kitchen" 
-        ? { kitchenCode: trimmedCode }
-        : { waiterCode: trimmedCode };
-
-      const res = await fetch("/api/admin/settings", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-
-      if (res.ok) {
-        showToast("✅ Staff access code updated successfully!");
-      } else {
-        const data = await res.json();
-        showToast(`❌ ${data.error || "Failed to update code."}`);
-        // Revert optimistic update on error
-        if (role === "kitchen") {
-          setKitchenCode(prevDisplayCode);
-          setEditKitchen(prevEditCode);
-        } else {
-          setWaiterCode(prevDisplayCode);
-          setEditWaiter(prevEditCode);
-        }
-      }
-    } catch {
-      showToast("❌ Network error.");
-      // Revert optimistic update on error
-      if (role === "kitchen") {
-        setKitchenCode(prevDisplayCode);
-        setEditKitchen(prevEditCode);
-      } else {
-        setWaiterCode(prevDisplayCode);
-        setEditWaiter(prevEditCode);
-      }
+      const res = await fetch("/api/admin/settings", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error);
+      toast.show(t("saved"));
+      if (which === "pw") setPw("");
+      reload();
+    } catch (e) {
+      toast.show(e instanceof Error && e.message ? e.message : t("failed"), "error");
     } finally {
-      setIsSaving(null);
+      setBusy(null);
     }
   };
 
-  const handleRegenerate = (role: "kitchen" | "waiter") => {
-    const prefix = role.toUpperCase();
-    const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
-    let random = "";
-    for (let i = 0; i < 6; i++) {
-      random += chars.charAt(Math.floor(Math.random() * chars.length));
-    }
-    const newGenerated = `${prefix}-${random}`;
-    handleSaveCode(role, newGenerated);
-  };
-
-  const handleCopy = (codeText: string) => {
-    if (!codeText) return;
-    navigator.clipboard.writeText(codeText);
-    showToast("📋 Code copied to clipboard!");
-  };
-
-  if (isLoading) {
-    return (
-      <div className="h-full flex items-center justify-center">
-        <span className="material-symbols-outlined animate-spin text-primary" style={{ fontSize: "36px" }}>
-          progress_activity
-        </span>
-      </div>
-    );
-  }
+  const codesChanged = !!restaurant && (kitchen !== (restaurant.kitchenCode ?? "") || waiter !== (restaurant.waiterCode ?? ""));
+  const valid = (c: string) => c === "" || (c.length >= 4 && c.length <= 12);
 
   return (
-    <div className="h-full flex flex-col">
-      {/* Header */}
-      <div className="mb-xl">
-        <h1 className="text-display-sm font-bold text-on-background">Staff Management</h1>
-        <p className="text-body-md mt-xs text-on-surface-variant max-w-[700px]">
-          Manage your team&apos;s access codes. Waiters and kitchen staff do not need email accounts. 
-          Instead, they log in directly using the unique codes configured below.
-        </p>
-      </div>
+    <div className="mx-auto max-w-[56rem]">
+      <PageHeader title={t("team")} sub={t("teamIntro")} />
 
-      {/* Access Cards Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-xl max-w-[1000px]">
-        {/* Kitchen Access Card */}
-        <div className="bg-surface-container-lowest rounded-3xl border border-outline-variant p-xl shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between">
-          <div>
-            <div className="flex justify-between items-start mb-lg">
-              <div className="w-12 h-12 rounded-2xl bg-amber-500/10 flex items-center justify-center text-amber-500">
-                <span className="material-symbols-outlined" style={{ fontSize: "28px" }}>skillet</span>
+      <div className="grid gap-6">
+        <Card title={t("howItWorks")}>
+          <ol className="grid gap-4 p-5 sm:grid-cols-3">
+            {[t("step1"), t("step2"), t("step3")].map((s, i) => (
+              <li key={i} className="flex gap-3">
+                <span className="font-dish tabular grid h-9 w-9 shrink-0 place-items-center rounded-full border border-s-line-strong text-[18px]">{i + 1}</span>
+                <p className="text-[14px] leading-relaxed text-s-ink-2">{s}</p>
+              </li>
+            ))}
+          </ol>
+        </Card>
+
+        <WaitersCard />
+
+        <Card title={`${t("kitchenCode")} · ${t("waiterCode")}`}>
+          <form
+            className="grid gap-5 p-5 sm:grid-cols-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              patch({ kitchenCode: kitchen.trim(), waiterCode: waiter.trim() }, "codes");
+            }}
+          >
+            {(
+              [
+                ["kitchen", t("kitchenCode"), kitchen, setKitchen, "skillet"],
+                ["waiter", t("waiterCode"), waiter, setWaiter, "room_service"],
+              ] as const
+            ).map(([id, label, value, set, icon]) => {
+              const original = (id === "kitchen" ? restaurant?.kitchenCode : restaurant?.waiterCode) ?? "";
+              const changed = value !== original;
+              return (
+              <div key={id}>
+                <label htmlFor={id} className="mb-1.5 flex items-center gap-2 text-[13px] text-s-ink-2">
+                  <Icon name={icon} size={18} className="text-s-accent" />
+                  {label}
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    id={id}
+                    name={id}
+                    autoComplete="off"
+                    spellCheck={false}
+                    maxLength={12}
+                    value={value}
+                    onChange={(e) => set(e.target.value.toUpperCase())}
+                    placeholder="—"
+                    aria-invalid={!valid(value)}
+                    className={`${field} tabular font-medium aria-[invalid=true]:border-s-danger`}
+                  />
+                  {changed && (
+                    <SButton onClick={() => set(original)} aria-label={`${t("cancel")} — ${label}`} title={`${t("cancel")} (${original || "—"})`}>
+                      <Icon name="undo" size={18} />
+                    </SButton>
+                  )}
+                  <SButton
+                    onClick={async () => {
+                      if (await confirm({ title: ts("cfGen"), body: ts("cfGenBody"), confirmLabel: ts("cfBtnGen") })) set(randomCode());
+                    }}
+                    aria-label={`${t("generate")} — ${label}`} title={t("generate")}>
+                    <Icon name="casino" size={18} />
+                  </SButton>
+                </div>
               </div>
-              <span className="flex items-center gap-xs text-xs font-bold text-green-600 bg-green-50 px-sm py-[4px] rounded-full border border-green-100">
-                <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
-                Active
-              </span>
-            </div>
-
-            <h3 className="text-headline-sm font-bold mb-xs">Kitchen Staff</h3>
-            <p className="text-sm text-on-surface-variant mb-xl">
-              Provides direct read/write access to the Kitchen Order screen (KDS) showing incoming orders.
-            </p>
-
-            {/* Code Field */}
-            <div className="space-y-sm mb-lg">
-              <label className="text-xs font-bold uppercase tracking-wider block text-on-surface-variant">
-                Kitchen Access Code
-              </label>
-              <div className="flex gap-sm">
-                <input
-                  type="text"
-                  value={editKitchen}
-                  onChange={(e) => setEditKitchen(e.target.value)}
-                  className="flex-1 p-sm rounded-xl border border-outline-variant bg-surface-container-low focus:outline-none focus:border-primary font-mono tracking-wider text-lg"
-                  placeholder="e.g. KITCHEN123"
-                />
-                <button
-                  onClick={() => handleCopy(kitchenCode)}
-                  disabled={!kitchenCode}
-                  className="w-11 h-11 rounded-xl border border-outline-variant hover:bg-surface-container-high flex items-center justify-center text-on-surface-variant hover:text-primary transition-colors cursor-pointer disabled:opacity-50"
-                  title="Copy Access Code"
+              );
+            })}
+            <p className="text-[12px] text-s-ink-3 sm:col-span-2">{t("codeHint")}</p>
+            <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
+              <SButton type="submit" variant="primary" disabled={busy !== null || !valid(kitchen) || !valid(waiter)}>
+                {busy === "codes" ? t("saving") : t("save")}
+              </SButton>
+              {codesChanged && (
+                <SButton
+                  onClick={() => {
+                    setKitchen(restaurant?.kitchenCode ?? "");
+                    setWaiter(restaurant?.waiterCode ?? "");
+                  }}
+                  disabled={busy !== null}
                 >
-                  <span className="material-symbols-outlined" style={{ fontSize: "20px" }}>content_copy</span>
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex gap-sm pt-md border-t border-outline-variant">
-            <button
-              onClick={() => handleSaveCode("kitchen", editKitchen)}
-              disabled={isSaving === "kitchen" || editKitchen.trim() === kitchenCode}
-              className="flex-1 py-sm rounded-xl font-bold text-white transition-all hover:opacity-90 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center gap-xs"
-              style={{ background: "linear-gradient(135deg, var(--color-primary), var(--color-primary-container))" }}
-            >
-              {isSaving === "kitchen" ? (
-                <>
-                  <span className="material-symbols-outlined animate-spin text-[16px]">progress_activity</span>
-                  Saving
-                </>
-              ) : (
-                <>
-                  <span className="material-symbols-outlined text-[16px]">save</span>
-                  Save Code
-                </>
+                  {t("cancel")}
+                </SButton>
               )}
-            </button>
-            <button
-              onClick={() => handleRegenerate("kitchen")}
-              disabled={isSaving === "kitchen"}
-              className="py-sm px-md rounded-xl font-bold bg-surface-container-high border border-outline-variant hover:bg-surface-container transition-colors disabled:opacity-50 cursor-pointer flex items-center gap-xs text-sm"
-            >
-              <span className="material-symbols-outlined text-[16px]">refresh</span>
-              Regenerate
-            </button>
-          </div>
-        </div>
-
-        {/* Waiter Access Card */}
-        <div className="bg-surface-container-lowest rounded-3xl border border-outline-variant p-xl shadow-sm hover:shadow-md transition-shadow flex flex-col justify-between">
-          <div>
-            <div className="flex justify-between items-start mb-lg">
-              <div className="w-12 h-12 rounded-2xl bg-green-500/10 flex items-center justify-center text-green-600">
-                <span className="material-symbols-outlined" style={{ fontSize: "28px" }}>room_service</span>
-              </div>
-              <span className="flex items-center gap-xs text-xs font-bold text-green-600 bg-green-50 px-sm py-[4px] rounded-full border border-green-100">
-                <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
-                Active
-              </span>
             </div>
+          </form>
+        </Card>
 
-            <h3 className="text-headline-sm font-bold mb-xs">Waiter / POS Staff</h3>
-            <p className="text-sm text-on-surface-variant mb-xl">
-              Provides access to the POS / Waiter screen to manage tables, place orders, and print receipts.
-            </p>
-
-            {/* Code Field */}
-            <div className="space-y-sm mb-lg">
-              <label className="text-xs font-bold uppercase tracking-wider block text-on-surface-variant">
-                Waiter Access Code
-              </label>
-              <div className="flex gap-sm">
-                <input
-                  type="text"
-                  value={editWaiter}
-                  onChange={(e) => setEditWaiter(e.target.value)}
-                  className="flex-1 p-sm rounded-xl border border-outline-variant bg-surface-container-low focus:outline-none focus:border-primary font-mono tracking-wider text-lg"
-                  placeholder="e.g. WAITER123"
-                />
-                <button
-                  onClick={() => handleCopy(waiterCode)}
-                  disabled={!waiterCode}
-                  className="w-11 h-11 rounded-xl border border-outline-variant hover:bg-surface-container-high flex items-center justify-center text-on-surface-variant hover:text-primary transition-colors cursor-pointer disabled:opacity-50"
-                  title="Copy Access Code"
-                >
-                  <span className="material-symbols-outlined" style={{ fontSize: "20px" }}>content_copy</span>
-                </button>
-              </div>
+        <Card title={t("adminPassword")}>
+          <form
+            className="grid gap-4 p-5"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (pw.length >= 6) patch({ adminPassword: pw }, "pw");
+            }}
+          >
+            <p className="text-[14px] text-s-ink-2">{t("adminPasswordHint")}</p>
+            <input type="text" name="username" autoComplete="username" value={restaurant?.slug ?? ""} readOnly hidden />
+            <label className="flex max-w-[24rem] flex-col gap-1.5 text-[13px] text-s-ink-2">
+              {t("newPassword")}
+              <input
+                type="password"
+                name="new-password"
+                autoComplete="new-password"
+                minLength={6}
+                value={pw}
+                onChange={(e) => setPw(e.target.value)}
+                className="h-12 rounded-[10px] border border-s-line bg-s-bg px-3 text-[16px] focus:border-s-accent focus:outline-none"
+              />
+            </label>
+            <div>
+              <SButton type="submit" variant="primary" disabled={busy !== null || pw.length < 6}>
+                {busy === "pw" ? t("saving") : t("save")}
+              </SButton>
             </div>
-          </div>
-
-          <div className="flex gap-sm pt-md border-t border-outline-variant">
-            <button
-              onClick={() => handleSaveCode("waiter", editWaiter)}
-              disabled={isSaving === "waiter" || editWaiter.trim() === waiterCode}
-              className="flex-1 py-sm rounded-xl font-bold text-white transition-all hover:opacity-90 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer flex items-center justify-center gap-xs"
-              style={{ background: "linear-gradient(135deg, var(--color-primary), var(--color-primary-container))" }}
-            >
-              {isSaving === "waiter" ? (
-                <>
-                  <span className="material-symbols-outlined animate-spin text-[16px]">progress_activity</span>
-                  Saving
-                </>
-              ) : (
-                <>
-                  <span className="material-symbols-outlined text-[16px]">save</span>
-                  Save Code
-                </>
-              )}
-            </button>
-            <button
-              onClick={() => handleRegenerate("waiter")}
-              disabled={isSaving === "waiter"}
-              className="py-sm px-md rounded-xl font-bold bg-surface-container-high border border-outline-variant hover:bg-surface-container transition-colors disabled:opacity-50 cursor-pointer flex items-center gap-xs text-sm"
-            >
-              <span className="material-symbols-outlined text-[16px]">refresh</span>
-              Regenerate
-            </button>
-          </div>
-        </div>
+          </form>
+        </Card>
       </div>
-
-      {/* Guide Banner */}
-      <div className="mt-xl max-w-[1000px] bg-primary/5 rounded-3xl p-xl border border-primary/20 flex gap-md items-start">
-        <span className="material-symbols-outlined text-primary" style={{ fontSize: "28px" }}>info</span>
-        <div>
-          <h4 className="font-bold text-lg text-primary mb-xs">How do staff members log in?</h4>
-          <p className="text-sm text-on-surface-variant leading-relaxed">
-            Direct your staff to the regular login screen. Instruct them to select the <strong>Staff Code</strong> tab, 
-            enter their respective code (e.g., your Kitchen Access Code or Waiter Access Code), and click <strong>Sign In</strong>. 
-            They will be logged in immediately and routed to their work views.
-          </p>
-        </div>
-      </div>
-
-      {/* Toast Notification */}
-      {toast && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[100] animate-fade-up">
-          <div className="px-lg py-md rounded-2xl shadow-2xl font-bold text-sm text-white"
-            style={{ background: "linear-gradient(135deg, var(--color-primary), var(--color-primary-container))" }}>
-            {toast}
-          </div>
-        </div>
-      )}
+      {toast.node}
     </div>
   );
 }

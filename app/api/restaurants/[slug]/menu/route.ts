@@ -1,11 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { withTranslations } from "@/lib/ingredientLibrary";
+import { rateLimit, clientIp } from "@/lib/rateLimit";
+import { subscriptionState } from "@/lib/subscription";
+import { isLive, matchesDish, amountOff } from "@/lib/promotions";
 
-export async function GET(
-  request: NextRequest,
-  { params }: { params: Promise<{ slug: string }> }
-) {
+/** Public guest menu for a restaurant (QR scan or share link). */
+export async function GET(request: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
   try {
+    // generous (a whole dining room shares one Wi-Fi address), but a flood is still stopped
+    if (!rateLimit(`menu:${clientIp(request.headers)}`, 400, 60_000)) return NextResponse.json({ error: "Too many requests" }, { status: 429 });
     const { slug } = await params;
     const tableId = request.nextUrl.searchParams.get("tableId");
 
@@ -15,43 +19,79 @@ export async function GET(
         categories: {
           orderBy: { sortOrder: "asc" },
           include: {
+            // Unavailable items are returned too so diners see them as "sold out"
             items: {
-              where: { available: true },
-              orderBy: { sortOrder: "asc" },
+              orderBy: [{ available: "desc" }, { sortOrder: "asc" }],
+              select: {
+                id: true,
+                name: true,
+                nameAr: true,
+                nameEn: true,
+                description: true,
+                price: true,
+                image: true,
+                available: true,
+                badges: true,
+                tags: true,
+                ingredients: true,
+                sizes: true,
+              },
             },
           },
         },
-        settings: true,
+        settings: { select: { openingHours: true, customFilters: true, brandColor: true, vatRate: true } },
       },
     });
 
-    if (!restaurant) {
-      return NextResponse.json({ error: "Restaurant not found" }, { status: 404 });
+    if (!restaurant) return NextResponse.json({ error: "Restaurant not found" }, { status: 404 });
+
+    // Unpaid / suspended restaurants stop serving their public menu
+    if (!subscriptionState(restaurant).canOperate) {
+      return NextResponse.json({ error: "unavailable", restaurant: { name: restaurant.name } }, { status: 403 });
     }
 
-    let table = null;
-    if (tableId) {
-      table = await prisma.table.findUnique({
-        where: { id: tableId },
-        select: { id: true, number: true, status: true },
-      });
-    }
+    // Automatic offers running right now, shown on the dishes they apply to (code offers stay hidden until typed)
+    const promos = await prisma.promotion.findMany({ where: { restaurantId: restaurant.id, active: true } });
+    const live = promos.filter((p) => isLive(p));
+    const auto = live.filter((p) => !p.code);
+    // ingredient names in Arabic / English come from the restaurant's library
+    const lib = new Map((await prisma.ingredient.findMany({ where: { restaurantId: restaurant.id }, select: { id: true, nameAr: true, nameEn: true } })).map((r) => [r.id, r]));
+    const categories = restaurant.categories.map((c) => ({
+      ...c,
+      items: c.items.map((it) => {
+        let best: { name: string; kind: string; value: number; amount: number } | null = null;
+        for (const p of auto) {
+          if (!matchesDish(p, { id: it.id, categoryId: c.id })) continue;
+          const a = amountOff(p, it.price);
+          if (a > 0 && (!best || a > best.amount)) best = { name: p.name, kind: p.kind, value: p.value, amount: a };
+        }
+        return { ...it, ingredients: withTranslations(it.ingredients, lib), promo: best };
+      }),
+    }));
 
-    return NextResponse.json({
-      success: true,
-      restaurant: {
-        id: restaurant.id,
-        name: restaurant.name,
-        logo: restaurant.logo,
-        coverPhoto: restaurant.coverPhoto,
-        cuisine: restaurant.cuisine,
-        address: restaurant.address,
-        phone: restaurant.phone,
+    const table = tableId
+      ? await prisma.table.findFirst({ where: { id: tableId, restaurantId: restaurant.id }, select: { id: true, number: true, status: true } })
+      : null;
+
+    return NextResponse.json(
+      {
+        success: true,
+        restaurant: {
+          id: restaurant.id,
+          name: restaurant.name,
+          logo: restaurant.logo,
+          coverPhoto: restaurant.coverPhoto,
+          cuisine: restaurant.cuisine,
+          address: restaurant.address,
+          phone: restaurant.phone,
+        },
+        categories,
+        hasCodePromos: live.some((p) => !!p.code),
+        settings: restaurant.settings,
+        table,
       },
-      categories: restaurant.categories,
-      settings: restaurant.settings,
-      table,
-    });
+      { headers: { "Cache-Control": "no-store" } }
+    );
   } catch (error) {
     console.error("[GET_MENU]", error);
     return NextResponse.json({ error: "Server error" }, { status: 500 });

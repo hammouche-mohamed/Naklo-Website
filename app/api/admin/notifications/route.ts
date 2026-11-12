@@ -3,44 +3,54 @@ import { prisma } from "@/lib/db";
 import { getValidatedSession } from "@/lib/auth";
 import { createNotification } from "@/lib/notifications";
 
+type Scope = { restaurantId: string; staffId?: string; roleKey: "OWNER" | "WAITER" | "KITCHEN"; where: Record<string, unknown> };
+
+/**
+ * Who is asking and which notifications are theirs. Read and "removed" are kept per role (owner / waiter / kitchen),
+ * so the owner opening the bell never clears a waiter's counter, and removing one only removes it from your own list.
+ */
+async function scope(request: NextRequest): Promise<Scope | null> {
+  const session = await getValidatedSession(request);
+  if (!session?.restaurantId) return null;
+
+  let effectiveRole = session.selectedRole || session.role;
+  const requestedRole = request.nextUrl.searchParams.get("role");
+  if (requestedRole && ["WAITER", "KITCHEN"].includes(requestedRole)) effectiveRole = requestedRole;
+
+  const isOwnerOrAdmin = ["RESTAURANT_OWNER", "ADMIN", "SUPER_ADMIN"].includes(effectiveRole || "");
+  const roleKey = isOwnerOrAdmin ? "OWNER" : effectiveRole === "KITCHEN" ? "KITCHEN" : "WAITER";
+  const and: object[] = [{ NOT: { hiddenRoles: { contains: `,${roleKey},` } } }];
+
+  if (!isOwnerOrAdmin) {
+    if (effectiveRole === "WAITER" || effectiveRole === "KITCHEN") {
+      and.push({ OR: [{ recipientRole: null }, { recipientRole: effectiveRole }, { recipientRole: "BOTH" }] });
+    } else {
+      and.push({ recipientRole: null });
+    }
+    if (effectiveRole === "WAITER") {
+      // A waiter sees what is for everybody or for them, and no longer sees what a colleague already took
+      const me = session.staffId;
+      and.push({ OR: me ? [{ targetStaffId: null }, { targetStaffId: me }] : [{ targetStaffId: null }] });
+      and.push({ OR: me ? [{ claimedById: null }, { claimedById: me }] : [{ claimedById: null }] });
+    }
+  }
+  const where: Record<string, unknown> = { restaurantId: session.restaurantId, AND: and };
+  if (!isOwnerOrAdmin) where.type = { not: "staff_login" };
+  return { restaurantId: session.restaurantId, staffId: session.staffId, roleKey, where };
+}
+
+const add = (csv: string, role: string) => (csv.includes(`,${role},`) ? csv : `${csv || ","}${role},`);
+
 export async function GET(request: NextRequest) {
   try {
-    const session = await getValidatedSession(request);
-    if (!session?.restaurantId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    let effectiveRole = session.selectedRole || session.role;
-    const requestedRole = request.nextUrl.searchParams.get("role");
-    if (requestedRole && ["WAITER", "KITCHEN"].includes(requestedRole)) {
-      effectiveRole = requestedRole;
-    }
-
-    const where: any = { restaurantId: session.restaurantId };
-
-    const isOwnerOrAdmin = ["RESTAURANT_OWNER", "ADMIN", "SUPER_ADMIN"].includes(effectiveRole || "");
-
-    if (!isOwnerOrAdmin) {
-      where.type = { not: "staff_login" };
-      if (effectiveRole === "WAITER" || effectiveRole === "KITCHEN") {
-        where.OR = [
-          { recipientRole: null },
-          { recipientRole: effectiveRole },
-          { recipientRole: "BOTH" },
-        ];
-      } else {
-        where.OR = [
-          { recipientRole: null },
-        ];
-      }
-    }
-
-    const notifications = await prisma.notification.findMany({
-      where,
-      orderBy: { createdAt: "desc" },
-      take: 50,
+    const sc = await scope(request);
+    if (!sc) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const rows = await prisma.notification.findMany({ where: sc.where, orderBy: { createdAt: "desc" }, take: 50 });
+    const notifications = rows.map(({ readRoles, hiddenRoles, read, ...n }) => {
+      void hiddenRoles;
+      void read;
+      return { ...n, read: readRoles.includes(`,${sc.roleKey},`) };
     });
-
     return NextResponse.json({ success: true, notifications });
   } catch (error) {
     console.error("[GET_NOTIFICATIONS]", error);
@@ -50,29 +60,33 @@ export async function GET(request: NextRequest) {
 
 export async function PATCH(request: NextRequest) {
   try {
-    const session = await getValidatedSession(request);
-    if (!session?.restaurantId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
+    const sc = await scope(request);
+    if (!sc) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     const body = await request.json();
     const { id, markAll } = body;
 
-    if (markAll) {
-      await prisma.notification.updateMany({
-        where: { restaurantId: session.restaurantId, read: false },
-        data: { read: true },
-      });
-    } else if (id) {
-      await prisma.notification.updateMany({
-        where: { id, restaurantId: session.restaurantId },
-        data: { read: true },
-      });
-    } else {
-      return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+    // "I'll take care of it": the first waiter to claim wins, the others stop seeing it
+    if (id && body.claim) {
+      const me = sc.staffId;
+      if (!me) return NextResponse.json({ error: "Sign in with your waiter account to take this." }, { status: 400 });
+      const n = await prisma.notification.findFirst({ where: { id, restaurantId: sc.restaurantId } });
+      if (!n) return NextResponse.json({ error: "Not found" }, { status: 404 });
+      const res = await prisma.notification.updateMany({ where: { id, restaurantId: sc.restaurantId, claimedById: null }, data: { claimedById: me, claimedAt: new Date() } });
+      if (res.count === 0 && n.claimedById !== me) {
+        return NextResponse.json({ error: "A colleague already took this.", taken: true }, { status: 409 });
+      }
+      if (n.tableId) await prisma.table.updateMany({ where: { id: n.tableId, restaurantId: sc.restaurantId }, data: { waiterId: me } });
+      return NextResponse.json({ success: true });
     }
 
-    return NextResponse.json({ success: true });
+    if (!markAll && !id) return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+    // only what is in this person's own list, and only what they have not read yet
+    const rows = await prisma.notification.findMany({
+      where: { ...sc.where, ...(id ? { id } : {}), NOT: { readRoles: { contains: `,${sc.roleKey},` } } } as never,
+      select: { id: true, readRoles: true },
+    });
+    await Promise.all(rows.map((r) => prisma.notification.update({ where: { id: r.id }, data: { readRoles: add(r.readRoles, sc.roleKey) } })));
+    return NextResponse.json({ success: true, marked: rows.length });
   } catch (error) {
     console.error("[PATCH_NOTIFICATIONS]", error);
     return NextResponse.json({ error: "Server error" }, { status: 500 });
@@ -110,18 +124,6 @@ export async function POST(request: NextRequest) {
     }
 
     const validTargets = targets.filter((target) => ["WAITER", "KITCHEN", "BOTH", "OWNER"].includes(target));
-    console.log("[POST_NOTIFICATIONS] incoming", {
-      body,
-      message,
-      targets,
-      validTargets,
-      session: {
-        role: session.role,
-        restaurantId: session.restaurantId,
-        selectedRole: session.selectedRole,
-      },
-    });
-
     if (!message || validTargets.length === 0) {
       return NextResponse.json(
         { error: "Invalid announcement payload", details: { message, targets, body } },
@@ -184,18 +186,16 @@ export async function POST(request: NextRequest) {
   }
 }
 
+/** Remove from MY list: one (?id=...) or all of them. Other roles keep theirs. Old removed rows are purged. */
 export async function DELETE(request: NextRequest) {
   try {
-    const session = await getValidatedSession(request);
-    if (!session?.restaurantId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    await prisma.notification.deleteMany({
-      where: { restaurantId: session.restaurantId },
-    });
-
-    return NextResponse.json({ success: true });
+    const sc = await scope(request);
+    if (!sc) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const id = request.nextUrl.searchParams.get("id");
+    const rows = await prisma.notification.findMany({ where: { ...sc.where, ...(id ? { id } : {}) } as never, select: { id: true, hiddenRoles: true, readRoles: true } });
+    await Promise.all(rows.map((r) => prisma.notification.update({ where: { id: r.id }, data: { hiddenRoles: add(r.hiddenRoles, sc.roleKey), readRoles: add(r.readRoles, sc.roleKey) } })));
+    await prisma.notification.deleteMany({ where: { restaurantId: sc.restaurantId, createdAt: { lt: new Date(Date.now() - 14 * 86_400_000) } } });
+    return NextResponse.json({ success: true, removed: rows.length });
   } catch (error) {
     console.error("[DELETE_NOTIFICATIONS]", error);
     return NextResponse.json({ error: "Server error" }, { status: 500 });

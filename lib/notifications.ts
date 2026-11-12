@@ -13,7 +13,10 @@ export type NotificationType =
   | "announcement_sent"
   | "table_reserved"
   | "table_freed"
-  | "table_occupied";
+  | "table_occupied"
+  | "late_order"
+  | "review_new"
+  | "support_reply";
 
 const NOTIF_META: Record<
   NotificationType,
@@ -40,6 +43,9 @@ const NOTIF_META: Record<
   table_reserved: { icon: "event_seat", color: "#7c3aed", settingKey: "notifNewOrder" },
   table_freed: { icon: "table_restaurant", color: "#16a34a", settingKey: "notifNewOrder" },
   table_occupied: { icon: "table_restaurant", color: "#ea580c", settingKey: "notifNewOrder" },
+  late_order: { icon: "timer", color: "#dc2626" },
+  review_new: { icon: "star", color: "#f59e0b" },
+  support_reply: { icon: "support_agent", color: "#0b69e0" },
 };
 
 export async function createNotification({
@@ -49,6 +55,9 @@ export async function createNotification({
   title,
   description,
   recipientRole,
+  tableId,
+  orderId,
+  targetStaffId,
 }: {
   restaurantId?: string | null;
   restaurantSlug?: string | null;
@@ -56,6 +65,10 @@ export async function createNotification({
   title: string;
   description: string;
   recipientRole?: string | null;
+  tableId?: string | null;
+  orderId?: string | null;
+  /** only this waiter should see it */
+  targetStaffId?: string | null;
 }) {
   if (!restaurantId && !restaurantSlug) {
     console.error("[createNotification] missing restaurant identifier", { type, title, description, recipientRole });
@@ -95,6 +108,9 @@ export async function createNotification({
     data: {
       restaurantId: restaurant.id,
       recipientRole,
+      tableId: tableId ?? null,
+      orderId: orderId ?? null,
+      targetStaffId: targetStaffId ?? null,
       type,
       title,
       description,

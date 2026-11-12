@@ -1,74 +1,113 @@
 import { NextRequest, NextResponse } from "next/server";
+import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/db";
+import { clearLock } from "@/lib/lock";
+import { audit } from "@/lib/audit";
 import { getSessionFromRequest } from "@/lib/auth";
+import { addMonths } from "@/lib/subscription";
+import { tempPassword } from "@/lib/credentials";
 
-export async function PATCH(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
+/**
+ * Platform admin actions on one restaurant:
+ *  { name, plan, active }            edit
+ *  { extendMonths: n } / { endDate }  extend or set the paid-until date (re-enables access)
+ *  { resetPassword: true }           new owner password, returned once
+ */
+export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const session = await getSessionFromRequest(request);
+  if (session?.role !== "SUPER_ADMIN") return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
   try {
-    const session = await getSessionFromRequest(request);
-    if (!session || session.role !== "SUPER_ADMIN") {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
     const { id } = await params;
     const body = await request.json();
-    const { plan, active, planExpiresAt, name, address, phone, cuisine } = body;
+    const r = await prisma.restaurant.findUnique({ where: { id }, include: { users: { where: { role: "RESTAURANT_OWNER" } } } });
+    if (!r) return NextResponse.json({ error: "Restaurant not found" }, { status: 404 });
 
-    const restaurant = await prisma.restaurant.findUnique({
-      where: { id },
-    });
-
-    if (!restaurant) {
-      return NextResponse.json({ error: "Restaurant not found" }, { status: 404 });
+    const data: Record<string, unknown> = {};
+    if (typeof body.name === "string" && body.name.trim()) data.name = body.name.trim().slice(0, 80);
+    if (typeof body.active === "boolean") data.active = body.active;
+    if (typeof body.plan === "string" && body.plan) {
+      if (!(await prisma.platformPlan.findUnique({ where: { id: body.plan } }))) return NextResponse.json({ error: "Plan not found" }, { status: 404 });
+      data.plan = body.plan;
     }
 
-    const updated = await prisma.restaurant.update({
-      where: { id },
-      data: {
-        ...(plan ? { plan } : {}),
-        ...(active !== undefined ? { active } : {}),
-        ...(planExpiresAt !== undefined ? { planExpiresAt: planExpiresAt ? new Date(planExpiresAt) : null } : {}),
-        ...(name ? { name } : {}),
-        ...(address !== undefined ? { address } : {}),
-        ...(phone !== undefined ? { phone } : {}),
-        ...(cuisine !== undefined ? { cuisine } : {}),
-      },
-    });
+    const mail = (v: unknown) => (typeof v === "string" && v.trim() && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.trim()) ? v.trim().slice(0, 150) : null);
+    if ((body.customDomainStatus === "verified" || body.customDomainStatus === "pending") && r.customDomain) data.customDomainStatus = body.customDomainStatus;
+    if (body.billingEmail !== undefined) {
+      if (body.billingEmail && !mail(body.billingEmail)) return NextResponse.json({ error: "Invalid billing e-mail" }, { status: 400 });
+      data.billingEmail = mail(body.billingEmail);
+    }
 
-    return NextResponse.json({ success: true, restaurant: updated });
+    let newEnd: Date | null = null;
+    const now = new Date();
+    if (Number(body.extendMonths) > 0) {
+      const base = r.subscriptionEndDate && r.subscriptionEndDate > now ? r.subscriptionEndDate : now;
+      newEnd = addMonths(base, Math.min(24, Math.round(Number(body.extendMonths))));
+    } else if (Number(body.extendDays) > 0) {
+      // a longer free trial for this restaurant only (the default stays in the platform settings)
+      const base = r.subscriptionEndDate && r.subscriptionEndDate > now ? r.subscriptionEndDate : now;
+      newEnd = new Date(base.getTime() + Math.min(365, Math.round(Number(body.extendDays))) * 86_400_000);
+    } else if (typeof body.endDate === "string" && body.endDate) {
+      newEnd = new Date(`${body.endDate}T23:59:59`);
+    }
+    if (newEnd) {
+      Object.assign(data, {
+        subscriptionEndDate: newEnd,
+        planExpiresAt: newEnd,
+        subscriptionStatus: newEnd > now ? "ACTIVE" : "EXPIRED",
+        isAccessDisabled: newEnd <= now,
+        subscriptionGracePeriodEnd: null,
+        pausedAt: null,
+        pausedDaysLeft: null,
+          pausedMsLeft: null,
+      });
+    }
+
+    let credentials: { email: string; password: string } | null = null;
+    if (body.resetPassword && r.users[0]) {
+      const password = tempPassword();
+      await prisma.user.update({ where: { id: r.users[0].id }, data: { passwordHash: await bcrypt.hash(password, 12) } });
+      credentials = { email: r.users[0].email, password };
+      // the old password may be in someone else's hands: end every session signed in before this reset
+      await prisma.restaurant.update({ where: { id }, data: { sessionEpoch: { increment: 1 } } });
+      await audit(id, { name: "Naklo", role: "PLATFORM" }, "access.reset", "Owner password reset");
+    }
+
+    const updated = await prisma.restaurant.update({ where: { id }, data });
+    clearLock(id);
+    if (newEnd || data.plan) {
+      await prisma.subscriptionHistory.create({
+        data: {
+          restaurantId: id,
+          action: data.plan && data.plan !== r.plan ? (newEnd ? "UPGRADE" : "PLAN_CHANGED") : "RENEW",
+          fromTier: r.plan,
+          toTier: (data.plan as string) ?? r.plan,
+          startDate: now,
+          endDate: newEnd,
+          notes: "Set by platform admin",
+        },
+      });
+    }
+
+    const { adminPassword, ...safe } = updated;
+    return NextResponse.json({ success: true, restaurant: safe, credentials });
   } catch (error) {
     console.error("[PATCH_RESTAURANT]", error);
     return NextResponse.json({ error: "Server error" }, { status: 500 });
   }
 }
 
-export async function DELETE(
-  request: NextRequest,
-  { params }: { params: Promise<{ id: string }> }
-) {
+export async function DELETE(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+  const session = await getSessionFromRequest(request);
+  if (session?.role !== "SUPER_ADMIN") return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   try {
-    const session = await getSessionFromRequest(request);
-    if (!session || session.role !== "SUPER_ADMIN") {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
     const { id } = await params;
-
-    const restaurant = await prisma.restaurant.findUnique({
-      where: { id },
-    });
-
-    if (!restaurant) {
-      return NextResponse.json({ error: "Restaurant not found" }, { status: 404 });
-    }
-
-    // Delete restaurant (cascades to categories, tables, orders, users, settings due to onDelete: Cascade)
-    await prisma.restaurant.delete({
-      where: { id },
-    });
-
+    const body = await request.json().catch(() => ({}));
+    const r = await prisma.restaurant.findUnique({ where: { id } });
+    if (!r) return NextResponse.json({ error: "Restaurant not found" }, { status: 404 });
+    // Deleting wipes all of the restaurant's data: require the slug as confirmation
+    if (body.confirm !== r.slug) return NextResponse.json({ error: "Confirmation does not match." }, { status: 400 });
+    await prisma.restaurant.delete({ where: { id } });
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("[DELETE_RESTAURANT]", error);

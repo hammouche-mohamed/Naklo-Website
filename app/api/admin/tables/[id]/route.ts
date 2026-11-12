@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { audit, actorOf } from "@/lib/audit";
+import { isOwnerSession } from "@/lib/roles";
 import { getSessionFromRequest } from "@/lib/auth";
 import { createNotification } from "@/lib/notifications";
 
@@ -16,6 +18,11 @@ export async function PATCH(
     const { id } = await params;
     const body = await request.json();
     const { status, capacity, number } = body;
+    // staff run the floor (status); the layout (number, seats) is management's. Values are checked, not trusted.
+    if (status !== undefined && !["available", "occupied", "reserved", "cleaning"].includes(status)) return NextResponse.json({ error: "Invalid status" }, { status: 400 });
+    if ((capacity !== undefined || number !== undefined) && !isOwnerSession(session)) return NextResponse.json({ error: "Only management can do this." }, { status: 403 });
+    if (capacity !== undefined && !(Number.isInteger(capacity) && capacity >= 1 && capacity <= 60)) return NextResponse.json({ error: "Invalid seats" }, { status: 400 });
+    if (number !== undefined && !(typeof number === "string" && number.trim() && number.trim().length <= 12)) return NextResponse.json({ error: "Invalid table number" }, { status: 400 });
 
     const table = await prisma.table.findUnique({
       where: { id },
@@ -29,6 +36,7 @@ export async function PATCH(
       where: { id },
       data: {
         ...(status ? { status } : {}),
+        ...(status === "available" ? { waiterId: null, reservedUntil: null } : {}),
         ...(capacity !== undefined ? { capacity } : {}),
         ...(number !== undefined ? { number } : {}),
       },
@@ -75,6 +83,7 @@ export async function DELETE(
     if (!session || !session.restaurantId) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+    if (!isOwnerSession(session)) return NextResponse.json({ error: "Only management can do this." }, { status: 403 });
 
     const { id } = await params;
 
@@ -86,10 +95,18 @@ export async function DELETE(
       return NextResponse.json({ error: "Table not found" }, { status: 404 });
     }
 
-    await prisma.table.delete({
-      where: { id },
-    });
+    const open = await prisma.order.count({ where: { tableId: id, status: { in: ["new", "preparing", "ready"] } } });
+    if (open > 0) {
+      return NextResponse.json({ error: "This table still has open orders." }, { status: 409 });
+    }
 
+    // Keep order history: detach past orders, then delete the table
+    await prisma.$transaction([
+      prisma.order.updateMany({ where: { tableId: id }, data: { tableId: null } }),
+      prisma.table.delete({ where: { id } }),
+    ]);
+
+    await audit(session.restaurantId, actorOf(session), "table.delete", `table ${table?.number ?? id} deleted`, id);
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("[DELETE_TABLE]", error);

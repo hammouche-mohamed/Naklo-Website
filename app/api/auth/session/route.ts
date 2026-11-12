@@ -17,6 +17,9 @@ export async function GET(request: NextRequest) {
       restaurantId: session.restaurantId,
       restaurantSlug: session.restaurantSlug,
       selectedRole: session.selectedRole || null,
+      staffId: session.staffId ?? null,
+      staffName: session.staffName ?? null,
+      locked: session.locked ?? null,
     },
   });
 }

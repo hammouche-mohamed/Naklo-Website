@@ -39,3 +39,16 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# local scratch / debugging artifacts
+cookies.txt
+*.db
+*.tsbuildinfo
+/tmp_*
+
+# uploaded images
+/storage/
+
+
+# backups (database dumps and photo copies)
+/backups
