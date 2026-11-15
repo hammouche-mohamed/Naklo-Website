@@ -18,12 +18,40 @@ Regenerate this file with `npm run errors:list`. Codes are never reused.
 |---|---|---|---|---|
 | `ADD-001` | 401 | admin/addons | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
 | `ADD-002` | 403 | admin/addons | Forbidden | Signed in but not allowed (wrong role, or the restaurant is locked). |
-| `ADD-003` | 403 | admin/addons | A custom domain is included in the top plan only, once you subscribe (not during the free trial). | Signed in but not allowed (wrong role, or the restaurant is locked). |
-| `ADD-004` | 400 | admin/addons | Enter a valid address like menu.myrestaurant.dz | The request was incomplete or invalid. Ask what they typed; fix the data. |
-| `ADD-005` | 400 | admin/addons | This address is reserved. | The request was incomplete or invalid. Ask what they typed; fix the data. |
-| `ADD-006` | 409 | admin/addons | This address is already used by another restaurant. | A conflict: it was already done, already used, or the state changed meanwhile. |
 | `ADD-007` | 429 | admin/addons | Too many requests. | Too many tries from the same person/IP. Wait a few minutes. |
 | `ADD-008` | 400 | admin/addons | Invalid request | The request was incomplete or invalid. Ask what they typed; fix the data. |
+
+## ADR
+
+| Code | HTTP | Where | What the user sees | What it means / what to do |
+|---|---|---|---|---|
+| `ADR-101` | 401 | admin/subdomain | Unauthorized | Not signed in (choosing the restaurant address). |
+| `ADR-102` | 403 | admin/subdomain | Forbidden | Only the owner or manager can change the restaurant address. |
+| `ADR-103` | 404 | admin/subdomain | Not found | Restaurant not found while reading or changing its address. |
+| `ADR-103` | 404 | admin/subdomain | Not found | Restaurant not found while reading or changing its address. |
+| `ADR-104` | 429 | admin/subdomain | Too many requests. | Too many availability checks in a minute. |
+| `ADR-105` | 429 | admin/subdomain | Too many tries. Try again later. | Too many address changes in an hour. |
+| `ADR-107` | 400 | admin/subdomain | This is already your address. | The chosen name is the restaurant's current address. |
+| `ADR-108` | 400 | admin/subdomain | 3 to 30 characters: lowercase letters, digits and hyphens (not at the start or end). | The chosen name has the wrong format (3-30 characters: letters, digits, hyphens inside). |
+| `ADR-109` | 400 | admin/subdomain | This name is reserved. | The chosen name is reserved by the platform (www, admin, api...). |
+| `ADR-110` | 409 | admin/subdomain | This name is already taken. | The chosen name is taken by another restaurant (or is the old address of one). |
+| `ADR-111` | 409 | admin/subdomain | You already have a request waiting for an answer. | The restaurant already has an address change request waiting for an answer. |
+| `ADR-112` | 400 | admin/subdomain | Tell us why you want to change your address (a few words). | An address change request needs a reason (a few words). |
+| `ADR-113` | 404 | admin/subdomain | No pending request. | Nothing to cancel: there is no pending address change request. |
+
+## ARQ
+
+| Code | HTTP | Where | What the user sees | What it means / what to do |
+|---|---|---|---|---|
+| `ARQ-001` | 401 | admin-panel/address-requests | Unauthorized | Not signed in as super admin (address requests list). |
+| `ARQ-002` | 401 | admin-panel/address-requests | Unauthorized | Not signed in as super admin (address request decision). |
+| `ARQ-003` | 404 | admin-panel/address-requests | Request not found. | Address request not found. |
+| `ARQ-004` | 409 | admin-panel/address-requests | This request was already handled. | The address request was already handled (approved, rejected or canceled). |
+| `ARQ-004` | 409 | admin-panel/address-requests | This request was already handled. | The address request was already handled (approved, rejected or canceled). |
+| `ARQ-004` | 409 | admin-panel/address-requests | This request was already handled. | The address request was already handled (approved, rejected or canceled). |
+| `ARQ-005` | 409 | admin-panel/address-requests | s === "taken" ? "This name was taken in the meantime. Reject the request and tell the owner." : "This name is no longer valid or is reserved. | The requested name was taken or became invalid since the request was made: reject it and tell the owner. |
+| `ARQ-006` | 409 | admin-panel/address-requests | The change could not be applied (the name was just taken). Try again. | The change could not be applied because the name was just taken; the request is back to pending. |
+| `ARQ-007` | 400 | admin-panel/address-requests | Invalid action | Invalid action for an address request. |
 
 ## AUD
 
@@ -128,6 +156,7 @@ Regenerate this file with `npm run errors:list`. Codes are never reused.
 | Code | HTTP | Where | What the user sees | What it means / what to do |
 |---|---|---|---|---|
 | `GWY-001` | 429 | proxy.ts (gateway) | Too many requests — slow down. | One IP sent too many requests in a minute. Wait; if it is a restaurant behind one router, raise the limit in proxy.ts. |
+| `GWY-001` | 429 | proxy.ts (gateway) | Too many requests — slow down. | One IP sent too many requests in a minute. Wait; if it is a restaurant behind one router, raise the limit in proxy.ts. |
 | `GWY-002` | 403 | proxy.ts (gateway) | Forbidden | A request came from another website (cross-site). Normal for attackers; for a user it means an extension/proxy changed the Origin header. |
 | `GWY-003` | 413 | proxy.ts (gateway) | Payload too large | A request body was too large (more than the size allowed for that route). |
 | `GWY-004` | 401 | proxy.ts (gateway) | Unauthorized | No session on a protected API: signed out or the cookie expired. |
@@ -135,6 +164,9 @@ Regenerate this file with `npm run errors:list`. Codes are never reused.
 | `GWY-006` | 402 | proxy.ts (gateway) | Subscription ended or paused | The restaurant is locked: subscription not paid after the 5-day grace period, or paused. Only the payment page works. Pay (or approve their payment) to unlock. |
 | `GWY-007` | 403 | proxy.ts (gateway) | Select a role first | Signed in but no role chosen yet (after an unlock the owner must pick a role and type the admin password again). |
 | `GWY-008` | 403 | proxy.ts (gateway) | Forbidden | This role is not allowed on this area (e.g. a waiter on an owner page). |
+| `GWY-009` | 200 | proxy.ts (gateway) | status === 404 ? "Restaurant not found" : "Restaurant unavailable | A restaurant address (pizza.naklo.dz) has no restaurant behind it, or the path is not served on restaurant addresses (staff and platform pages live on the main domain only). |
+| `GWY-009` | 404 | proxy.ts (gateway) | Not found | A restaurant address (pizza.naklo.dz) has no restaurant behind it, or the path is not served on restaurant addresses (staff and platform pages live on the main domain only). |
+| `GWY-011` | 403 | proxy.ts (gateway) | Access from this address is blocked. | The visitor address is blocked in the platform console (Blocage tab): no page and no API answers it. |
 
 ## HOK
 
@@ -187,10 +219,14 @@ Regenerate this file with `npm run errors:list`. Codes are never reused.
 
 | Code | HTTP | Where | What the user sees | What it means / what to do |
 |---|---|---|---|---|
-| `KIT-001` | 400 | kitchen/notifications | Invalid request | The request was incomplete or invalid. Ask what they typed; fix the data. |
-| `KIT-002` | 400 | kitchen/notifications | Restaurant ID required | The request was incomplete or invalid. Ask what they typed; fix the data. |
-| `KIT-003` | 404 | kitchen/notifications | Table not found | The thing no longer exists (deleted, or wrong restaurant). |
-| `KIT-004` | 500 | kitchen/notifications | Server error | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
+| `KIT-001` | 401 | admin-panel/kits | Unauthorized | Not signed in as super admin (kit to-dos list). |
+| `KIT-001` | 400 | kitchen/notifications | Invalid request | Not signed in as super admin (kit to-dos list). |
+| `KIT-002` | 401 | admin-panel/kits | Unauthorized | Not signed in as super admin (kit to-do update). |
+| `KIT-002` | 400 | kitchen/notifications | Restaurant ID required | Not signed in as super admin (kit to-do update). |
+| `KIT-003` | 404 | admin-panel/kits | Task not found. | Kit to-do not found. |
+| `KIT-003` | 404 | kitchen/notifications | Table not found | Kit to-do not found. |
+| `KIT-004` | 400 | admin-panel/kits | Invalid action | Invalid action for a kit to-do. |
+| `KIT-004` | 500 | kitchen/notifications | Server error | Invalid action for a kit to-do. |
 | `KIT-005` | 401 | kitchen/orders/[id] | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
 | `KIT-006` | 400 | kitchen/orders/[id] | Invalid status | The request was incomplete or invalid. Ask what they typed; fix the data. |
 | `KIT-007` | 404 | kitchen/orders/[id] | Order not found | The thing no longer exists (deleted, or wrong restaurant). |
@@ -319,6 +355,7 @@ Regenerate this file with `npm run errors:list`. Codes are never reused.
 | `ORD-037` | 400 | orders | Unknown size for …. | The request was incomplete or invalid. Ask what they typed; fix the data. |
 | `ORD-038` | 400 | orders | … can't be removed from …. | The request was incomplete or invalid. Ask what they typed; fix the data. |
 | `ORD-039` | 500 | orders | Server error | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
+| `ORD-040` | 409 | orders | This table is switched off for now. Please ask the staff. | The table is switched off: the restaurant's plan allows fewer tables than it has, and this one is among the newest. It works again after an upgrade. |
 
 ## PAY
 
@@ -389,6 +426,33 @@ Regenerate this file with `npm run errors:list`. Codes are never reused.
 | `PRM-004` | 404 | admin/promotions | Not found | The thing no longer exists (deleted, or wrong restaurant). |
 | `PRM-005` | 400 | admin/promotions | c.error | The request was incomplete or invalid. Ask what they typed; fix the data. |
 | `PRM-006` | 400 | admin/promotions | c.error | The request was incomplete or invalid. Ask what they typed; fix the data. |
+
+## QRC
+
+| Code | HTTP | Where | What the user sees | What it means / what to do |
+|---|---|---|---|---|
+| `QRC-001` | 401 | admin/tables/qr-request | Unauthorized | Not signed in (QR code change request). |
+| `QRC-002` | 403 | admin/tables/qr-request | Forbidden | Only the owner or manager can request a QR code change. |
+| `QRC-003` | 429 | admin/tables/qr-request | Too many requests. Try again later. | Too many QR change requests in an hour. |
+| `QRC-004` | 400 | admin/tables/qr-request | Tell us why (a few words). | A QR change request needs a reason (a few words). |
+
+## QRI
+
+| Code | HTTP | Where | What the user sees | What it means / what to do |
+|---|---|---|---|---|
+| `QRI-001` | 401 | admin-panel/qr | Unauthorized | Not signed in as super admin (QR codes tab). |
+| `QRI-002` | 400 | admin-panel/qr | Choose a restaurant. | No restaurant chosen in the QR codes tab. |
+| `QRI-003` | 404 | admin-panel/qr | Restaurant not found. | Restaurant not found in the QR codes tab. |
+| `QRI-004` | 401 | admin-panel/qr | Unauthorized | Not signed in as super admin (replacing a QR code). |
+| `QRI-005` | 404 | admin-panel/qr | Table not found. | Table not found when replacing its QR code. |
+| `QRI-006` | 400 | admin-panel/qr | 6 to 60 characters: lowercase letters, digits and hyphens (not at the start or end, no double hyphen). | The typed QR code has the wrong format (6-60 characters: lowercase letters, digits, hyphens inside, no double hyphen). |
+| `QRI-007` | 400 | admin-panel/qr | This code is reserved. | The typed QR code is reserved (takeaway). |
+| `QRI-008` | 400 | admin-panel/qr | This table already uses this code. | The table already uses this QR code. |
+| `QRI-009` | 409 | admin-panel/qr | This code is already used by another table. | The typed QR code is already used by another table (or equals a table id). |
+| `QRI-009` | 409 | admin-panel/qr | This code is already used by another table. | The typed QR code is already used by another table (or equals a table id). |
+| `QRI-010` | 409 | admin-panel/qr | This code was used before (a deleted or replaced table). A stand or card may still carry it, so it can never be reused. Choose another code. | The typed QR code was replaced earlier (something went wrong with it), so a stand or card may still carry it: it can never be reused. |
+| `QRI-011` | 409 | admin-panel/qr | This code belongs to a deleted table and is waiting for the restaurant's next new table. Choose another code. | The typed code belongs to a deleted table and is waiting for the restaurant's next new table. |
+| `QRI-012` | 400 | admin-panel/qr | Too simple (someone could order for this table from home). Use at least 10 characters with 2 digits, 3 letters and 6 different characters; no character 4 times in a row and no run like 12345 or abcde. | The typed QR code is too simple (under 10 characters, too few digits/letters/different characters, a character 4 times in a row, or a run like 12345): someone could order for that table from home. |
 
 ## REV
 
@@ -465,7 +529,7 @@ Regenerate this file with `npm run errors:list`. Codes are never reused.
 |---|---|---|---|---|
 | `SEC-001` | 401 | admin-panel/security | Unauthorized | Not signed in as super admin (reading the security page). |
 | `SEC-002` | 401 | admin-panel/security | Unauthorized | Not signed in as super admin (security action). |
-| `SEC-003` | 400 | admin-panel/security | Enter an address to block. | No address given to block (or the address is empty / 'local'). |
+| `SEC-003` | 400 | admin-panel/security | Enter a valid IP address (41.200.1.5) or range (41.200.0.0/16). | No address given to block (or the address is empty / 'local'). |
 | `SEC-004` | 409 | admin-panel/security | That is YOUR current address: blocking it would lock you out. | You tried to block YOUR OWN current address, which would lock you out. |
 | `SEC-005` | 400 | admin-panel/security | Enter a valid e-mail address. | The security alert e-mail address is not valid. |
 | `SEC-007` | 400 | admin-panel/security | Invalid action | Unknown action sent to the security API (a bug if you see it). |
@@ -536,7 +600,7 @@ Regenerate this file with `npm run errors:list`. Codes are never reused.
 | `SUB-006` | 404 | admin/subscription | Not found | Pause/resume: the restaurant record is missing. |
 | `SUB-007` | 400 | admin/subscription | Not paused. | Resume was pressed but the subscription is not paused (already resumed in another tab). |
 | `SUB-008` | 404 | admin/subscription | Plan not found | The plan the owner chose was deleted or renamed meanwhile. Ask them to reload. |
-| `SUB-009` | 409 | admin/subscription | You use … table(s) and … waiter account(s); … allows … and …. Choose a bigger plan or remove some first. | The chosen plan is smaller than what the restaurant uses (tables / waiters). They must remove some, or pick a bigger plan. You can also raise their limits in the platform panel. |
+| `SUB-009` | 409 | admin/subscription | You use … waiter account(s); … allows …. Choose a bigger plan or remove some first. | The chosen plan is smaller than what the restaurant uses (tables / waiters). They must remove some, or pick a bigger plan. You can also raise their limits in the platform panel. |
 | `SUB-010` | 409 | admin/subscription | Your subscription is active for … more day(s). You can renew in the last … days, or upgrade to a bigger plan now. | The owner tried to pay too early (outside the renewal window) or to take a smaller plan. Normal; they can renew in the last 7 days or upgrade now. To help them anyway, change the plan/days by hand in the platform panel. |
 | `SUB-011` | 409 | admin/subscription | A payment was already confirmed today. A second payment on the same day is not possible; an upgrade to a bigger plan is. | A second payment on the same day (not an upgrade). Check Invoices: the first one is probably fine. |
 | `SUB-013` | 500 | admin/subscription | Server error | Sending the payment request failed (database). Look for [POST_SUBSCRIPTION] in the server log. The client can retry; nothing was activated. |
@@ -594,6 +658,12 @@ Regenerate this file with `npm run errors:list`. Codes are never reused.
 | `TBL-025` | 409 | admin/tables/transfer | That table is being cleaned. | A conflict: it was already done, already used, or the state changed meanwhile. |
 | `TBL-026` | 400 | admin/tables/transfer | Nothing to move: this table has no open order. | The request was incomplete or invalid. Ask what they typed; fix the data. |
 | `TBL-027` | 500 | admin/tables/transfer | Server error | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
+| `TBL-028` | 401 | admin/tables/[id]/activate | Unauthorized | Not signed in (switching a table on). |
+| `TBL-029` | 403 | admin/tables/[id]/activate | Only management can do this. | Only management can switch a table on. |
+| `TBL-030` | 404 | admin/tables/[id]/activate | Table not found | Table not found (switching it on). |
+| `TBL-031` | 409 | admin/tables/[id]/activate | This table is not waiting to be switched on. | The table is not waiting in grey: nothing to switch on. |
+| `TBL-031` | 409 | admin/tables/[id]/activate | This table is not waiting to be switched on. | The table is not waiting in grey: nothing to switch on. |
+| `TBL-032` | 403 | admin/tables/[id]/activate | Your plan allows … active tables and you already use them. Upgrade your plan to switch this one on. | The plan has no room: the number of ON tables already equals what the plan allows. Upgrade to switch this table on. |
 
 ## TRF
 

@@ -39,7 +39,6 @@ function planData(body: Record<string, unknown>) {
   if ("maxTables" in body) d.maxTables = int(body.maxTables); // 0 = unlimited
   if ("maxWaiters" in body) d.maxWaiters = int(body.maxWaiters); // 0 = unlimited
   if ("popular" in body) d.popular = !!body.popular;
-  if ("customDomain" in body) d.customDomain = !!body.customDomain;
   const list = (v: unknown) =>
     JSON.stringify(
       (Array.isArray(v) ? v : typeof v === "string" ? v.split(/\n|,/) : [])

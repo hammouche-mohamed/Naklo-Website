@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Card, PageHeader, useAdmin } from "@/components/admin/AdminShell";
 import { QrSvg, QrAddressNotice, downloadQrPng, downloadQrSvg, tableQrUrl, shareUrlFor } from "@/components/admin/Qr";
+import QrRequestCard from "@/components/admin/QrRequestCard";
+import { qrKey } from "@/lib/qrCode";
 import { Confirm, Drawer, Empty, Icon, SButton, StatusDot, useStaffToast } from "@/components/staff/ui";
 import type { StaffTable, TableStatus } from "@/components/staff/types";
 import { useAdminT, type AdminKey } from "@/lib/admin/i18n";
@@ -14,8 +16,16 @@ const STATUS_KEY: Record<TableStatus, AdminKey> = { available: "free", occupied:
 const field =
   "h-11 w-full rounded-[10px] border border-s-line bg-s-bg px-3 text-[15px] text-s-ink placeholder:text-s-ink-3 focus:border-s-accent focus:outline-none";
 
+const OFF = {
+  fr: { badge: "Désactivée", activate: "Activer", note: "{n} table(s) sont de retour en grisé : elles ont gardé leurs QR codes et cartes NFC. Votre offre autorise {max} tables actives ; activez celles que vous voulez, tant qu'il reste de la place.", full: "Offre complète : passez à une offre supérieure pour activer cette table.", done: "Table activée", greyHint: "Désactivée : le QR ne fonctionne pas encore" },
+  en: { badge: "Switched off", activate: "Switch on", note: "{n} table(s) are back in grey: they kept their QR codes and NFC cards. Your plan allows {max} active tables; switch on the ones you want, as long as there is room.", full: "Plan full: move to a bigger plan to switch this table on.", done: "Table switched on", greyHint: "Switched off: its QR does not work yet" },
+  ar: { badge: "معطّلة", activate: "تفعيل", note: "عادت {n} طاولة باللون الرمادي: احتفظت برموز QR وبطاقات NFC. تسمح باقتك بـ {max} طاولات نشطة؛ فعّل ما تريد طالما يوجد مكان.", full: "الباقة ممتلئة: انتقل إلى باقة أكبر لتفعيل هذه الطاولة.", done: "تم تفعيل الطاولة", greyHint: "معطّلة: رمز QR لا يعمل بعد" },
+} as const;
+
 export default function TablesPage() {
   const { t } = useAdminT();
+  const { lang: uiLang } = useStaffT();
+  const offLang = ((["fr", "en", "ar"] as const).includes(uiLang as "fr") ? uiLang : "fr") as "fr" | "en" | "ar";
   const { restaurant } = useAdmin();
   const toast = useStaffToast();
   const [tables, setTables] = useState<StaffTable[] | null>(null);
@@ -48,6 +58,22 @@ export default function TablesPage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  // switch a grey table (back after an upgrade) on, if the plan has room
+  const activate = async (tb: StaffTable) => {
+    setBusy(true);
+    try {
+      const r = await fetch(`/api/admin/tables/${tb.id}/activate`, { method: "POST" });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || "Error");
+      toast.show(OFF[offLang].done);
+      await load();
+    } catch (e) {
+      toast.show(e instanceof Error ? e.message : "Error", "error");
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const openEdit = (x: StaffTable | "new") => {
     let f: { number: string; capacity: string };
@@ -101,7 +127,7 @@ export default function TablesPage() {
 
   const count = tables?.length ?? 0;
   const atLimit = maxTables > 0 && count >= maxTables; // 0 = unlimited
-  const qrValue = qrFor === "takeaway" ? (slug ? shareUrlFor(slug, qrBase) : "") : qrFor ? tableQrUrl(qrFor.id, qrBase) : "";
+  const qrValue = qrFor === "takeaway" ? (slug ? shareUrlFor(slug, qrBase) : "") : qrFor ? tableQrUrl(qrKey(qrFor), qrBase) : "";
   const qrTitle = qrFor === "takeaway" ? t("takeawayQr") : qrFor ? `${t("table")} ${qrFor.number}` : "";
   const fileBase = `naklo-${slug ?? "menu"}-${qrFor === "takeaway" ? "takeaway" : `table-${qrFor ? qrFor.number : ""}`}`;
 
@@ -150,6 +176,13 @@ export default function TablesPage() {
       )}
 
       <QrAddressNotice url={slug ? shareUrlFor(slug, qrBase) : ""} />
+      <QrRequestCard />
+      {(tables ?? []).some((x) => x.activation === "off") && (
+        <p role="status" className="mb-5 flex items-start gap-3 rounded-[12px] border border-s-busy/40 bg-s-surface px-4 py-3 text-[13px] leading-relaxed">
+          <Icon name="info" size={20} className="mt-0.5 shrink-0 text-s-busy" />
+          <span>{OFF[offLang].note.replace("{n}", String((tables ?? []).filter((x) => x.activation === "off").length)).replace("{max}", String(maxTables))}</span>
+        </p>
+      )}
 
       {/* Takeaway / share */}
       <Card className="mb-6">
@@ -182,9 +215,10 @@ export default function TablesPage() {
       ) : (
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
           {tables.map((tb) => (
-            <li key={tb.id} className="flex flex-col rounded-[14px] border border-s-line bg-s-surface">
+            <li key={tb.id} className={`flex flex-col rounded-[14px] border border-s-line bg-s-surface ${tb.activation === "off" ? "opacity-70 grayscale" : ""}`}>
+              {tb.activation === "off" && <p className="rounded-t-[13px] bg-s-busy/15 px-3 py-1 text-center text-[11px] font-medium text-s-busy">{OFF[offLang].badge}</p>}
               <button type="button" onClick={() => setQrFor(tb)} className="group flex flex-col items-center gap-3 px-4 pb-3 pt-5" aria-label={`${t("qrCode")} — ${t("table")} ${tb.number}`}>
-                <QrSvg value={tableQrUrl(tb.id, qrBase)} size={96} className="border border-s-line transition-transform group-hover:scale-[1.03]" />
+                <QrSvg value={tableQrUrl(qrKey(tb), qrBase)} size={96} className="border border-s-line transition-transform group-hover:scale-[1.03]" />
                 <span className="font-dish tabular text-[32px] leading-none">{tb.number}</span>
               </button>
               <div className="flex items-center justify-between gap-2 border-t border-s-line px-3 py-2 text-[12px] text-s-ink-3">
@@ -197,6 +231,12 @@ export default function TablesPage() {
                   {tb.capacity}
                 </span>
               </div>
+              {tb.activation === "off" && (
+                <button type="button" onClick={() => activate(tb)} disabled={busy} className="flex min-h-10 items-center justify-center gap-1.5 border-t border-s-line bg-s-accent-soft text-[13px] font-medium text-s-accent hover:bg-s-hover disabled:opacity-50">
+                  <Icon name="power_settings_new" size={16} />
+                  {OFF[offLang].activate}
+                </button>
+              )}
               <div className="grid grid-cols-2 border-t border-s-line">
                 <button type="button" onClick={() => openEdit(tb)} className="flex min-h-10 items-center justify-center gap-1.5 text-[13px] text-s-ink-2 hover:bg-s-hover hover:text-s-ink">
                   <Icon name="edit" size={16} />

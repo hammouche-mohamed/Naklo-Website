@@ -32,7 +32,6 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     }
 
     const mail = (v: unknown) => (typeof v === "string" && v.trim() && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.trim()) ? v.trim().slice(0, 150) : null);
-    if ((body.customDomainStatus === "verified" || body.customDomainStatus === "pending") && r.customDomain) data.customDomainStatus = body.customDomainStatus;
     if (body.billingEmail !== undefined) {
       if (body.billingEmail && !mail(body.billingEmail)) return NextResponse.json({ error: "Invalid billing e-mail", code: "RMG-020" }, { status: 400 });
       data.billingEmail = mail(body.billingEmail);

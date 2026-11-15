@@ -37,7 +37,7 @@ const g = globalThis as unknown as {
   __secWrite?: Map<string, number>;
   __secMails?: number[];
   __secSuper?: { at: number; set: Set<string> };
-  __secBlocked?: { at: number; set: Set<string> };
+  __secBlocked?: { at: number; set: Set<string>; cidrs: { base: number; mask: number }[] };
 };
 const byIp = (g.__secIp ??= new Map<string, Fail[]>());
 const byEmail = (g.__secEmail ??= new Map<string, { t: number; ip: string }[]>());
@@ -242,15 +242,49 @@ ${test ? `<p style="color:#6b6258;font-size:13px">This is a test message: nothin
 }
 
 /* ── blocked addresses ── */
-async function blockedSet(): Promise<Set<string>> {
-  const c = (g.__secBlocked ??= { at: 0, set: new Set() });
+const v4 = (ip: string): number | null => {
+  const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(ip);
+  if (!m) return null;
+  const p = m.slice(1).map(Number);
+  return p.some((x) => x > 255) ? null : ((p[0] << 24) | (p[1] << 16) | (p[2] << 8) | p[3]) >>> 0;
+};
+/** "41.200.0.0/16" -> { base, mask }; null if it is not an IPv4 range. */
+export function parseCidr(x: string): { base: number; mask: number } | null {
+  const m = /^([\d.]+)\/(\d{1,2})$/.exec(x);
+  if (!m) return null;
+  const ip = v4(m[1]);
+  const bits = Number(m[2]);
+  if (ip === null || bits < 8 || bits > 32) return null;
+  const mask = bits === 32 ? 0xffffffff : (~((1 << (32 - bits)) - 1)) >>> 0;
+  return { base: (ip & mask) >>> 0, mask };
+}
+/** Does this address (or range) fall inside the range? Used to refuse blocking the super admin's own address. */
+export function rangeHas(range: string, ip: string): boolean {
+  const c = parseCidr(range);
+  const n = v4(ip);
+  return c !== null && n !== null && ((n & c.mask) >>> 0) === c.base;
+}
+
+async function blockedState() {
+  const c = (g.__secBlocked ??= { at: 0, set: new Set(), cidrs: [] });
   if (Date.now() - c.at > 30_000) {
     c.at = Date.now();
     try {
-      c.set = new Set((await prisma.blockedIp.findMany({ where: { until: { gt: new Date() } }, select: { ip: true } })).map((b) => b.ip));
+      const rows = (await prisma.blockedIp.findMany({ where: { until: { gt: new Date() } }, select: { ip: true } })).map((b) => b.ip);
+      c.set = new Set(rows.filter((x) => !x.includes("/")));
+      c.cidrs = rows.map(parseCidr).filter((x): x is { base: number; mask: number } => !!x);
     } catch {}
   }
-  return c.set;
+  return c;
+}
+
+/** Is this address blocked (exact address, or inside a blocked range)? */
+export async function isBlockedIp(ip: string): Promise<boolean> {
+  if (!ip || ip === "unknown" || ip === "local") return false;
+  const c = await blockedState();
+  if (c.set.has(ip)) return true;
+  const n = v4(ip);
+  return n !== null && c.cidrs.some((r) => ((n & r.mask) >>> 0) === r.base);
 }
 export const refreshBlocked = () => {
   if (g.__secBlocked) g.__secBlocked.at = 0;
@@ -259,6 +293,6 @@ export const refreshBlocked = () => {
 /** For the sign-in / sign-up / password-reset routes: a ready 403 when the caller's address is blocked, else null. */
 export async function blockedResponse(headers: Headers): Promise<NextResponse | null> {
   const ip = clientIp(headers);
-  if (!ip || !(await blockedSet()).has(ip)) return null;
+  if (!(await isBlockedIp(ip))) return null;
   return NextResponse.json({ error: "Access from this address is blocked. Please contact support.", code: "AUT-026" }, { status: 403 });
 }

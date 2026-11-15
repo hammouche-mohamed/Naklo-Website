@@ -34,7 +34,6 @@ export function publicPlan(p: PlatformPlan) {
     popular: p.popular,
     maxTables: p.maxTables,
     maxWaiters: p.maxWaiters,
-    customDomain: p.customDomain,
     priceDzd: p.priceDzd,
     listPriceDzd: promo ? p.listPriceDzd : null,
     features: planFeatures(p.features),
@@ -51,9 +50,9 @@ export async function ensureDefaultPlans() {
   const f = (items: string[]) => JSON.stringify(items);
   await prisma.platformPlan.createMany({
     data: [
-      { id: "SIMPLE", name: "Simple", description: "Pour un petit café ou un snack.", priceDzd: 1500, listPriceDzd: 3000, maxTables: 10, maxWaiters: 2, popular: false, customDomain: false, tags: f([]), features: f(["Menu QR et commandes à table", "Écran cuisine", "Statistiques de base"]) },
-      { id: "PLUS", name: "Plus", description: "Pour un restaurant qui grandit.", priceDzd: 2500, listPriceDzd: 4500, maxTables: 20, maxWaiters: 3, popular: false, customDomain: false, tags: f([]), features: f(["Tout Simple", "Stock et ingrédients", "Promotions et réservations"]) },
-      { id: "PRO", name: "Pro", description: "Tables et serveurs illimités, sans limite de croissance.", priceDzd: 3500, listPriceDzd: 7000, maxTables: 0, maxWaiters: 0, popular: true, customDomain: true, tags: f(["Recommandé"]), features: f(["Tout Plus", "Adresse web personnalisée", "Support prioritaire"]) },
+      { id: "SIMPLE", name: "Simple", description: "Pour un petit café ou un snack.", priceDzd: 1500, listPriceDzd: 3000, maxTables: 10, maxWaiters: 2, popular: false, tags: f([]), features: f(["Menu QR et commandes à table", "Écran cuisine", "Statistiques de base"]) },
+      { id: "PLUS", name: "Plus", description: "Pour un restaurant qui grandit.", priceDzd: 2500, listPriceDzd: 4500, maxTables: 20, maxWaiters: 3, popular: false, tags: f([]), features: f(["Tout Simple", "Stock et ingrédients", "Promotions et réservations"]) },
+      { id: "PRO", name: "Pro", description: "Tables et serveurs illimités, sans limite de croissance.", priceDzd: 3500, listPriceDzd: 7000, maxTables: 0, maxWaiters: 0, popular: true, tags: f(["Recommandé"]), features: f(["Tout Plus", "Tables et serveurs illimités", "Support prioritaire"]) },
     ],
   });
 }

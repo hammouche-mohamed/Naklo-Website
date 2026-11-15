@@ -45,6 +45,11 @@ const nextConfig: NextConfig = {
     return [
       { source: "/:path*", headers: securityHeaders },
       {
+        // Platform console, owner and staff screens, and every API: never listed by search engines
+        source: "/:area(admin-panel|api|dashboard|kitchen|pos|settings|subscription|logins|select-role|login)/:path*",
+        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" }],
+      },
+      {
         // The service worker must never be served from a stale cache, or updates would never reach devices
         source: "/sw.js",
         headers: [

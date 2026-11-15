@@ -121,10 +121,11 @@ export async function POST(request: NextRequest) {
     let tableOwner: string | null = null;
     let table: { id: string; number: string } | null = null;
     if (tableId) {
-      const found = await prisma.table.findFirst({ where: { id: tableId, restaurantId }, select: { id: true, number: true, waiterId: true } });
+      const found = await prisma.table.findFirst({ where: { id: tableId, restaurantId }, select: { id: true, number: true, waiterId: true, activation: true } });
       table = found ? { id: found.id, number: found.number } : null;
       tableOwner = found?.waiterId ?? null;
       if (!table) return NextResponse.json({ error: "Table not found", code: "ORD-030" }, { status: 404 });
+      if (found && found.activation !== "on") return NextResponse.json({ error: "This table is switched off for now. Please ask the staff.", code: "ORD-040" }, { status: 409 });
     }
 
     // Price every line from the database

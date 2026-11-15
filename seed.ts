@@ -45,12 +45,12 @@ async function main() {
   const feat = (items: string[]) => JSON.stringify(items);
   // Monthly prices: priceDzd is what restaurants pay, listPriceDzd the "normal" price shown crossed out. 3 / 6 / 12 months = monthly x months.
   const plansData = [
-    { id: "SIMPLE", name: "Simple", description: "Pour un petit café ou un snack.", priceDzd: 1500, listPriceDzd: 3000, tags: feat([]), popular: false, maxTables: 10, maxWaiters: 2, customDomain: false,
+    { id: "SIMPLE", name: "Simple", description: "Pour un petit café ou un snack.", priceDzd: 1500, listPriceDzd: 3000, tags: feat([]), popular: false, maxTables: 10, maxWaiters: 2,
       features: feat(["Menu QR et commandes à table", "Écran cuisine", "Statistiques de base"]) },
-    { id: "PLUS", name: "Plus", description: "Pour un restaurant qui grandit.", priceDzd: 2500, listPriceDzd: 4500, tags: feat([]), popular: false, maxTables: 20, maxWaiters: 3, customDomain: false,
+    { id: "PLUS", name: "Plus", description: "Pour un restaurant qui grandit.", priceDzd: 2500, listPriceDzd: 4500, tags: feat([]), popular: false, maxTables: 20, maxWaiters: 3,
       features: feat(["Tout Simple", "Stock et ingrédients", "Promotions et réservations"]) },
-    { id: "PRO", name: "Pro", description: "Tables et serveurs illimités, sans limite de croissance.", priceDzd: 3500, listPriceDzd: 7000, tags: feat(["Recommandé"]), popular: true, maxTables: 0, maxWaiters: 0, customDomain: true,
-      features: feat(["Tout Plus", "Adresse web personnalisée", "Support prioritaire"]) },
+    { id: "PRO", name: "Pro", description: "Tables et serveurs illimités, sans limite de croissance.", priceDzd: 3500, listPriceDzd: 7000, tags: feat(["Recommandé"]), popular: true, maxTables: 0, maxWaiters: 0,
+      features: feat(["Tout Plus", "Tables et serveurs illimités", "Support prioritaire"]) },
   ];
 
   for (const p of plansData) {

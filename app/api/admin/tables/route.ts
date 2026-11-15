@@ -1,3 +1,4 @@
+import { takeSpareKey, putBack } from "@/lib/qrPool";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { effectiveLimits, withinLimit } from "@/lib/subscription";
@@ -45,11 +46,13 @@ export async function GET(request: NextRequest) {
       },
     });
 
-    return NextResponse.json({ 
-      success: true, 
-      tables,
+    // owner: tables that are ON or waiting in grey (OFF); a table hidden by a downgrade is not shown. Waiters and kitchen: ON tables only.
+    const isOwner = ["RESTAURANT_OWNER", "ADMIN"].includes(session.selectedRole || session.role);
+    const shown = tables.filter((t) => (isOwner ? t.activation !== "hidden" : t.activation === "on"));
+    return NextResponse.json({
+      success: true,
+      tables: shown,
       maxTables: effectiveLimits(restaurant, plan).tables, // 0 = unlimited
-      qrBaseUrl: restaurant?.qrBaseUrl ?? null,
       restaurantSlug: restaurant?.slug ?? null,
     });
   } catch (error) {
@@ -89,7 +92,7 @@ export async function POST(request: NextRequest) {
 
     // Count existing tables
     const existingCount = await prisma.table.count({
-      where: { restaurantId: session.restaurantId },
+      where: { restaurantId: session.restaurantId, activation: "on" }, // only tables that are ON use up the plan
     });
 
     if (!withinLimit(existingCount, maxTables)) {
@@ -109,7 +112,17 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    return NextResponse.json({ success: true, table });
+    // a new table takes the best waiting code of this restaurant (a deleted table's): the stand or card we issued stays valid
+    let finalTable = table;
+    const spare = await takeSpareKey(session.restaurantId).catch(() => null);
+    if (spare) {
+      try {
+        finalTable = await prisma.table.update({ where: { id: table.id }, data: { qrCode: spare } });
+      } catch {
+        await putBack(session.restaurantId, spare, !/^c[a-z0-9]{20,}$/.test(spare));
+      }
+    }
+    return NextResponse.json({ success: true, table: finalTable });
   } catch (error) {
     console.error("[POST_TABLE]", error);
     return NextResponse.json({ error: "Server error", code: "TBL-021" }, { status: 500 });

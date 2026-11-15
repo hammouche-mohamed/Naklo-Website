@@ -24,6 +24,8 @@ export interface StaffOrder {
 
 export interface StaffTable {
   id: string;
+  activation?: "on" | "off" | "hidden"; // off = waiting in grey for the owner to switch it on (after an upgrade)
+  qrCode?: string | null; // the code in this table's QR link, set by the platform (null = the original id-based link)
   number: string;
   capacity: number;
   status: TableStatus;

@@ -316,7 +316,9 @@ export default function SubscriptionPage() {
       <div className="mt-6 grid items-stretch gap-4 md:grid-cols-3">
         {sub.plans.map((p) => {
           const current = p.id === sub.planId;
-          const tooSmall = (p.maxTables > 0 && sub.tables > p.maxTables) || (p.maxWaiters > 0 && sub.waiters > p.maxWaiters);
+          // too many waiter accounts blocks a smaller plan; extra TABLES do not: the newest ones are simply switched off
+          const tooSmall = p.maxWaiters > 0 && sub.waiters > p.maxWaiters;
+          const offTables = p.maxTables > 0 && sub.tables > p.maxTables ? sub.tables - p.maxTables : 0;
           const list = p.listPrices[cycle];
           const pct = list ? Math.round((1 - p.prices[cycle] / list) * 100) : 0;
           return (
@@ -362,6 +364,7 @@ export default function SubscriptionPage() {
                 ))}
               </ul>
               {tooSmall && <p className="mt-4 text-[12px] text-s-danger">{t("tooSmallPlan", { tables: sub.tables, waiters: sub.waiters })}</p>}
+              {!tooSmall && offTables > 0 && <p className="mt-4 text-[12px] text-s-busy">{t("offTablesNote", { n: offTables })}</p>}
               <SButton variant={p.popular ? "primary" : "ghost"} className="mt-6 w-full" onClick={() => setChosen(p)} disabled={!!pending || tooSmall}>
                 {current ? t("renew") : t("choosePlan")}
               </SButton>

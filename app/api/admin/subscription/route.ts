@@ -122,8 +122,8 @@ export async function POST(request: NextRequest) {
     const cur = await prisma.restaurant.findUnique({ where: { id: session.restaurantId }, select: { plan: true, extraTables: true, extraWaiters: true, extrasPlan: true } });
     // renewing the same plan keeps the extras the platform admin granted; any other plan starts from its own limits
     const lim = cur && cur.plan === plan.id ? effectiveLimits(cur, plan) : { tables: plan.maxTables, waiters: plan.maxWaiters };
-    if (overLimit(usedTables, lim.tables) || overLimit(usedWaiters, lim.waiters)) {
-      return NextResponse.json({ error: `You use ${usedTables} table(s) and ${usedWaiters} waiter account(s); ${plan.name} allows ${lim.tables || "unlimited"} and ${lim.waiters || "unlimited"}. Choose a bigger plan or remove some first.`, code: "SUB-009", vars: { tables: usedTables, waiters: usedWaiters, plan: plan.name, maxTables: lim.tables || "∞", maxWaiters: lim.waiters || "∞" }, tooSmall: true },
+    if (overLimit(usedWaiters, lim.waiters)) {
+      return NextResponse.json({ error: `You use ${usedWaiters} waiter account(s); ${plan.name} allows ${lim.waiters || "unlimited"}. Choose a bigger plan or remove some first.`, code: "SUB-009", vars: { tables: usedTables, waiters: usedWaiters, plan: plan.name, maxTables: lim.tables || "∞", maxWaiters: lim.waiters || "∞" }, tooSmall: true },
         { status: 409 }
       );
     }

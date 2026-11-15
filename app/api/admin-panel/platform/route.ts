@@ -25,6 +25,7 @@ export async function PATCH(request: NextRequest) {
   const d: Record<string, unknown> = {};
   if (b.defaultTrialDays !== undefined) d.defaultTrialDays = Math.max(0, Math.min(365, Math.round(Number(b.defaultTrialDays) || 0)));
   if (b.summaryMinOrders !== undefined) d.summaryMinOrders = Math.max(1, Math.min(1000, Math.round(Number(b.summaryMinOrders) || 10)));
+  if (b.kitPriceDzd !== undefined) d.kitPriceDzd = Math.max(0, Math.min(10_000_000, Math.round(Number(b.kitPriceDzd) || 0)));
   if (b.healthDays !== undefined) d.healthDays = Math.max(1, Math.min(90, Math.round(Number(b.healthDays) || 7)));
   if (b.reminderDays !== undefined) d.reminderDays = String(b.reminderDays).replace(/[^\d,]/g, "").slice(0, 30) || "7,1";
   for (const k of ["smtpHost", "smtpUser", "fromName", "fromEmail", "supportName", "supportEmail", "supportPhone", "supportHours"] as const) if (b[k] !== undefined) d[k] = str(b[k], 120);

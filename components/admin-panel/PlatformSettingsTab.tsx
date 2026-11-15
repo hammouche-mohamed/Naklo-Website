@@ -7,18 +7,18 @@ import { useConfirm, useUnsavedChanges, type ConfirmOptions } from "@/lib/confir
 const field = "h-11 w-full rounded-[10px] border border-s-line bg-s-surface px-3 text-[15px] text-s-ink placeholder:text-s-ink-3 focus:border-s-accent focus:outline-none";
 
 interface S {
-  defaultTrialDays: number; healthDays: number; reminderDays: string; summaryMinOrders: number;
+  defaultTrialDays: number; healthDays: number; reminderDays: string; summaryMinOrders: number; kitPriceDzd: number;
   smtpHost: string | null; smtpPort: number | null; smtpSecure: boolean; smtpUser: string | null; smtpPassSet: boolean; fromName: string | null; fromEmail: string | null;
   supportName: string | null; supportEmail: string | null; supportPhone: string | null; supportHours: string | null; supportMessage: string | null; supportReplyHours: number; supportWelcome: string | null;
 }
 interface Form {
-  defaultTrialDays: string; healthDays: string; reminderDays: string; summaryMinOrders: string;
+  defaultTrialDays: string; healthDays: string; reminderDays: string; summaryMinOrders: string; kitPriceDzd: string;
   smtpHost: string; smtpPort: string; smtpSecure: boolean; smtpUser: string; smtpPass: string; fromName: string; fromEmail: string;
   supportName: string; supportEmail: string; supportPhone: string; supportHours: string; supportMessage: string; supportReplyHours: string; supportWelcome: string;
 }
 
 const toForm = (s: S): Form => ({
-  defaultTrialDays: String(s.defaultTrialDays), healthDays: String(s.healthDays), reminderDays: s.reminderDays, summaryMinOrders: String(s.summaryMinOrders),
+  defaultTrialDays: String(s.defaultTrialDays), healthDays: String(s.healthDays), reminderDays: s.reminderDays, summaryMinOrders: String(s.summaryMinOrders), kitPriceDzd: String(s.kitPriceDzd ?? 0),
   smtpHost: s.smtpHost ?? "", smtpPort: s.smtpPort ? String(s.smtpPort) : "", smtpSecure: s.smtpSecure, smtpUser: s.smtpUser ?? "", smtpPass: "",
   fromName: s.fromName ?? "", fromEmail: s.fromEmail ?? "",
   supportName: s.supportName ?? "", supportEmail: s.supportEmail ?? "", supportPhone: s.supportPhone ?? "", supportHours: s.supportHours ?? "", supportMessage: s.supportMessage ?? "", supportReplyHours: String(s.supportReplyHours), supportWelcome: s.supportWelcome ?? "",
@@ -120,6 +120,10 @@ export default function PlatformSettingsTab() {
           <SButton disabled={busy || dirty} onClick={() => post({ action: "reminders" }, { title: "Lancer les rappels maintenant ?", body: "Les restaurants concernés reçoivent leur e-mail (un seul par échéance).", confirmLabel: "Lancer" })}><Icon name="notifications_active" size={18} />Lancer les rappels</SButton>
         </div>
         {dirty && <p className="text-[12px] text-s-ink-3 sm:col-span-2">Enregistrez d’abord pour tester avec les nouveaux réglages.</p>}
+      </Section>
+
+      <Section title="Kit de table (carte NFC + support QR)" sub="Achat unique, le restaurateur le garde : ce n'est pas un abonnement. Quand un restaurant passe à une offre qui autorise plus de tables, vous recevez une tâche « kits à fabriquer » : seulement pour les NOUVELLES tables, ceux des anciennes tables existent déjà.">
+        <Row label="Prix d'un kit par table (DA)" hint="0 = sur devis. Sert à calculer la somme à facturer lors d'une montée d'offre."><input inputMode="numeric" value={f.kitPriceDzd} onChange={set("kitPriceDzd")} className={`${field} tabular`} /></Row>
       </Section>
 
       <Section title="Vos coordonnées pour les restaurateurs" sub="Seuls les propriétaires de restaurant voient ces informations, dans leur page Support. Ni les clients ni le personnel n’y ont accès.">

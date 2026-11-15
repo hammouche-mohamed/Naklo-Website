@@ -131,6 +131,6 @@ instrumentation.ts  error capture, timezone, production safety warnings
 3. `npm run admin:create`, do **not** run the seed, delete any demo data.
 4. Schedule the daily job. Backups run by themselves: set `MYSQLDUMP_PATH` and `BACKUP_COPY_TO`, and download one now and then.
 5. Make the database listen on `127.0.0.1` only and give the root user a password.
-6. Restaurant subdomains (`name.naklo.dz`) need wildcard DNS and a wildcard certificate; routing by subdomain is not built yet.
+6. Restaurant addresses are subdomains only (`name.naklo.dz`); restaurants never bring their own domain. Set `NEXT_PUBLIC_ROOT_DOMAIN`, one wildcard DNS record (`*.naklo.dz`) and one wildcard SSL certificate. Routing is built (see `proxy.ts`, `lib/hosts.ts`).
 
 © Naklo. All rights reserved.

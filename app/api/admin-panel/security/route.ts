@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db";
 import { clientIp } from "@/lib/rateLimit";
 import { clampInt, clean, isSuperAdmin } from "@/lib/logFilters";
 import { activeSince, revokeSessions } from "@/lib/sessions";
-import { refreshBlocked, securityRecipients, urgentEmail } from "@/lib/security";
+import { refreshBlocked, securityRecipients, urgentEmail, parseCidr, rangeHas } from "@/lib/security";
 import { getPlatformSettings } from "@/lib/platform";
 import { audit } from "@/lib/audit";
 
@@ -16,6 +16,7 @@ const RANK = { critical: 3, high: 2, medium: 1, low: 0 } as const;
 export async function GET(request: NextRequest) {
   if (!(await isSuperAdmin(request))) return NextResponse.json({ error: "Unauthorized", code: "SEC-001" }, { status: 401 });
   const sp = request.nextUrl.searchParams;
+  if (sp.get("only") === "blocked") return NextResponse.json({ blocked: await prisma.blockedIp.findMany({ where: { until: { gt: new Date() } }, orderBy: { createdAt: "desc" }, take: 500 }), yourIp: clientIp(request.headers) });
   const open = await prisma.securityAlert.findMany({ where: { status: "open" }, select: { severity: true } });
   const counts = { open: open.length, critical: open.filter((a) => a.severity === "critical").length, high: open.filter((a) => a.severity === "high").length };
   if (sp.get("summary")) return NextResponse.json({ counts });
@@ -56,14 +57,17 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ success: true, count: r.count });
       }
       case "block": {
-        const ip = clean(body.ip, 64);
-        if (!ip || ip === "local") return NextResponse.json({ error: "Enter an address to block.", code: "SEC-003" }, { status: 400 });
-        if (ip === clientIp(request.headers)) return NextResponse.json({ error: "That is YOUR current address: blocking it would lock you out.", code: "SEC-004" }, { status: 409 });
-        const hours = clampInt(String(body.hours ?? 24), 24, 1, 24 * 90);
-        const until = new Date(Date.now() + hours * 3_600_000);
+        const ip = clean(body.ip, 64).toLowerCase();
+        const valid = ip.includes("/") ? !!parseCidr(ip) : /^(\d{1,3}\.){3}\d{1,3}$/.test(ip) ? ip.split(".").every((x) => Number(x) <= 255) : /^[0-9a-f:]{3,45}$/.test(ip) && ip.includes(":");
+        if (!ip || ip === "local" || !valid) return NextResponse.json({ error: "Enter a valid IP address (41.200.1.5) or range (41.200.0.0/16).", code: "SEC-003" }, { status: 400 });
+        const mine = clientIp(request.headers);
+        if (ip === mine || rangeHas(ip, mine)) return NextResponse.json({ error: "That is YOUR current address: blocking it would lock you out.", code: "SEC-004" }, { status: 409 });
+        const permanent = body.permanent === true;
+        const hours = clampInt(String(body.hours ?? 24), 24, 1, 24 * 365);
+        const until = permanent ? new Date("2099-12-31T00:00:00Z") : new Date(Date.now() + hours * 3_600_000);
         await prisma.blockedIp.upsert({ where: { ip }, create: { ip, until, reason: clean(body.reason, 200) || null }, update: { until, reason: clean(body.reason, 200) || null } });
         refreshBlocked();
-        await audit(null, actor, "security.block_ip", `${ip} for ${hours} h`, ip);
+        await audit(null, actor, "security.block_ip", `${ip} ${permanent ? "permanently" : `for ${hours} h`}`, ip);
         return NextResponse.json({ success: true });
       }
       case "unblock": {

@@ -4,6 +4,9 @@ import { getSessionFromRequest, signToken, sessionCookie, COOKIE_NAME, type Sess
 import { openWhenLocked, restaurantGuard } from "@/lib/lock";
 import { rateLimit, clientIp } from "@/lib/rateLimit";
 import { logAccess } from "@/lib/accessLog";
+import { subdomainOf, restaurantOrigin } from "@/lib/hosts";
+import { resolveHost } from "@/lib/hostLookup";
+import { isBlockedIp } from "@/lib/security";
 
 const PUBLIC_PATHS = [
   "/",
@@ -23,6 +26,11 @@ const PUBLIC_PATHS = [
   "/api/webhooks/chargily",
   "/api/health",
   "/api/log-error",
+  "/robots.txt",
+  "/qr-invalid",
+  "/table-inactive",
+  "/restaurant-not-found",
+  "/restaurant-unavailable",
   // Diners (no session) call a waiter from the menu; the route only accepts type "waiter"
   "/api/kitchen/notifications",
 ];
@@ -78,7 +86,7 @@ const ROLE_ROUTES: Record<string, string[]> = {
   ],
 };
 
-export async function proxy(request: NextRequest) {
+async function handle(request: NextRequest) {
   /** Continue the request; a session that is more than a day old is renewed, so screens in use never run out (no inactivity logout). */
   const slide = async (session: SessionPayload) => {
     const res = NextResponse.next();
@@ -207,6 +215,62 @@ export async function proxy(request: NextRequest) {
   }
 
   return slide(session);
+}
+
+
+// ── restaurant addresses: pizza.naklo.dz ────────────────────────────────────────────────────────────────────────
+// Only what a guest needs is served on a restaurant's own address; staff, owners and the platform console live on the main domain only.
+const GUEST_PREFIXES = [
+  "/menu", "/cart", "/order-status", "/profile", "/scan", "/Rpublicsharelink", "/receipt", "/restaurant-not-found", "/restaurant-unavailable", "/qr-invalid", "/table-inactive", "/table-inactive",
+  "/api/restaurants", "/api/orders", "/api/kitchen/notifications", "/api/log-error", "/api/auth/session", "/api/health",
+  "/media", "/assets", "/fonts", "/_next", "/favicon", "/icon", "/apple-icon", "/pwa-icon", "/manifest", "/sw.js", "/offline",
+];
+const SLUG_COOKIE = "naklo_restaurant_slug";
+
+async function hostStep(request: NextRequest): Promise<{ res?: NextResponse; slug?: string }> {
+  const label = subdomainOf(request.headers.get("host"));
+  if (!label || label === "www") return {}; // the main site (www.naklo.dz shows the same marketing site)
+  const { pathname } = request.nextUrl;
+  const isApi = pathname.startsWith("/api/");
+  const page = (path: string, status: number, headers?: Record<string, string>) =>
+    isApi ? NextResponse.json({ error: status === 404 ? "Restaurant not found" : "Restaurant unavailable", code: status === 404 ? "GWY-009" : "GWY-010" }, { status, headers }) : NextResponse.rewrite(new URL(path, request.url), { status, headers });
+
+  const target = await resolveHost(label);
+  if (target.kind === "missing") {
+    // names tried at random (bots, typos): cheap to answer, but not unlimited per address
+    if (!rateLimit(`host-miss:${clientIp(request.headers)}`, 60, 60_000)) return { res: NextResponse.json({ error: "Too many requests — slow down.", code: "GWY-001" }, { status: 429, headers: { "Retry-After": "60" } }) };
+    return { res: page("/restaurant-not-found", 404) };
+  }
+  if (target.kind === "moved") {
+    const to = restaurantOrigin(target.slug);
+    return { res: to ? NextResponse.redirect(to + pathname + request.nextUrl.search, 301) : page("/restaurant-not-found", 404) };
+  }
+  if (target.kind === "unavailable") return { res: page("/restaurant-unavailable", 503, { "Retry-After": "600" }) };
+
+  // the restaurant's address itself = its takeaway menu
+  if (pathname === "/") return { res: NextResponse.redirect(new URL(`/Rpublicsharelink/${target.slug}`, request.url)) };
+  if (!GUEST_PREFIXES.some((p) => pathname === p || pathname.startsWith(p + "/") || (p === "/_next" && pathname.startsWith("/_next")))) {
+    return { res: isApi ? NextResponse.json({ error: "Not found", code: "GWY-009" }, { status: 404 }) : NextResponse.rewrite(new URL("/restaurant-not-found", request.url), { status: 404 }) };
+  }
+  return { slug: target.slug };
+}
+
+export async function proxy(request: NextRequest) {
+  // an address blocked in the platform console (Blocage tab) reaches nothing: no page, no API (except the payment webhook and the health check)
+  const { pathname: p0 } = request.nextUrl;
+  if (p0 !== "/api/webhooks/chargily" && p0 !== "/api/health" && (await isBlockedIp(clientIp(request.headers)))) {
+    return p0.startsWith("/api/")
+      ? NextResponse.json({ error: "Access from this address is blocked.", code: "GWY-011" }, { status: 403 })
+      : new NextResponse("Access from this address is blocked.", { status: 403, headers: { "content-type": "text/plain; charset=utf-8" } });
+  }
+  const h = await hostStep(request);
+  if (h.res) return h.res;
+  const res = await handle(request);
+  // the address decides the restaurant: a cookie left by another restaurant can never win on this host
+  if (h.slug && request.cookies.get(SLUG_COOKIE)?.value !== h.slug) {
+    res.cookies.set({ name: SLUG_COOKIE, value: h.slug, path: "/", httpOnly: false, secure: process.env.NODE_ENV === "production", sameSite: "lax", maxAge: 60 * 60 * 4 });
+  }
+  return res;
 }
 
 function getRoleHome(role: string): string {

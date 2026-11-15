@@ -49,9 +49,10 @@ model Restaurant {
   adminPassword  String        @default("admin123") // Password to access admin role
   kitchenCode    String?       @unique // Simple code for kitchen staff access
   waiterCode     String?       @unique // Simple code for waiter staff access
-  qrBaseUrl      String? // Custom base URL for QR codes (e.g. https://myrestaurant.com/scan)
-  customDomain   String? @unique // the restaurant's own address (top plan only), e.g. menu.myrestaurant.dz
-  customDomainStatus String? // pending (DNS to check) | verified (set by the platform admin)
+  qrBaseUrl      String? // LEGACY, unused: restaurants no longer bring their own address
+  slugChosenAt   DateTime? // set when the owner has used the one free choice of the restaurant address; later changes need a request
+  customDomain   String? @unique // LEGACY, unused: only *.naklo.dz addresses exist
+  customDomainStatus String? // LEGACY, unused
   billingEmail   String? // where invoices and reminders are sent (set by the platform admin; defaults to the owner's email)
   isTrial        Boolean       @default(false) // currently on the free trial
   organization   Organization? @relation(fields: [organizationId], references: [id])
@@ -169,6 +170,8 @@ model Table {
   number        String
   capacity      Int          @default(4)
   nfcId         String?      @unique
+  qrCode        String?      @unique // the code in this table's QR / NFC link (/scan/<code>), typed by the platform admin; null = still the original link, which uses the table id
+  activation    String       @default("on") // on = works | off = visible in grey, the owner can switch it on (after an upgrade) | hidden = removed from view by a downgrade
   status        String       @default("available") // available | occupied | cleaning | reserved
   reservedUntil DateTime? // When the table reservation expires (null = not reserved)
   posX          Int          @default(1)
@@ -275,7 +278,7 @@ model PlatformPlan {
   popular         Boolean  @default(false)
   maxTables       Int      @default(10) // 0 = unlimited
   maxWaiters      Int      @default(0) // personal waiter accounts; 0 = unlimited
-  customDomain    Boolean  @default(false) // the plan includes the restaurant's own web address (reserved for the top plan)
+  customDomain    Boolean  @default(false) // LEGACY, unused
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 }
@@ -306,7 +309,7 @@ model Notification {
   recipientRole String? // WAITER | KITCHEN | BOTH | null for all
   type          String // new_order | order_completed | low_stock | staff_login | waiter_call
   title         String
-  description   String
+  description   String     @db.Text // three languages in one message: longer than a short text column
   icon          String     @default("notifications")
   color         String     @default("#ea580c")
   read          Boolean    @default(false)
@@ -475,6 +478,7 @@ model PlatformSettings {
   supportMessage   String? @db.Text
   supportReplyHours Int    @default(24) // the answer time promised to owners (shown to them; an unanswered message older than this turns red in your inbox)
   supportWelcome   String? @db.Text // sent automatically as the first reply to a new message, in your name
+  kitPriceDzd      Int     @default(0) // price of one table kit (NFC card + printed QR stand), bought once and kept; 0 = quoted on request
 }
 
 model SupportThread {
@@ -642,4 +646,73 @@ model BlockedIp {
   reason    String?
   until     DateTime
   createdAt DateTime @default(now())
+}
+
+// Old restaurant addresses: after a restaurant picks a new name, the old one keeps redirecting (printed QR codes and links never break)
+// and nobody else can take it.
+model SlugAlias {
+  slug         String   @id
+  restaurantId String
+  createdAt    DateTime @default(now())
+
+  @@index([restaurantId])
+}
+
+// A restaurant that already chose its address once asks the platform to change it (with a reason); the platform admin decides.
+model AddressRequest {
+  id           String    @id @default(cuid())
+  restaurantId String
+  currentSlug  String
+  newSlug      String
+  reason       String
+  status       String    @default("pending") // pending | approved | rejected | canceled
+  note         String? // the platform admin's answer
+  createdAt    DateTime  @default(now())
+  decidedAt    DateTime?
+
+  @@index([restaurantId, status])
+  @@index([status, createdAt])
+}
+
+// A to-do for the platform admin: a restaurant moved to a bigger plan, so new table kits (NFC card + QR stand) must be made for it.
+model KitTask {
+  id            String    @id @default(cuid())
+  restaurantId  String
+  fromPlan      String
+  toPlan        String
+  oldLimit      Int // tables allowed before (0 = unlimited)
+  newLimit      Int // tables allowed now (0 = unlimited)
+  reactivated   Int // existing tables that were switched off and are active again (their kits already exist)
+  headroom      Int // how many more tables the restaurant can now have (0 = unlimited)
+  amountDzd     Int       @default(0) // suggested price for the new kits only (headroom x kit price); 0 = to agree
+  status        String    @default("todo") // todo | done
+  note          String?
+  createdAt     DateTime  @default(now())
+  doneAt        DateTime?
+
+  @@index([status, createdAt])
+  @@index([restaurantId])
+}
+
+// Table codes that must never come back: a code the platform REPLACED (something went wrong with it: a leak, abuse).
+// Physical stands or cards may still carry it, so it is never given to another table.
+model RetiredQr {
+  key          String   @id
+  restaurantId String
+  reason       String // replaced
+  createdAt    DateTime @default(now())
+
+  @@index([restaurantId])
+}
+
+// The QR / NFC code of a table the owner deleted waits here, and goes to the restaurant's NEXT new table: the stand or card we
+// issued stays valid. Only one table holds a code at a time. Priority: codes we issued (typed) first, then the oldest.
+model SpareQr {
+  key          String   @id
+  restaurantId String
+  issued       Boolean // true = a code typed by the platform (a kit we issued); false = the original id link
+  priorityAt   DateTime // creation date of the table that held it: the oldest comes back first
+  createdAt    DateTime @default(now())
+
+  @@index([restaurantId, issued, priorityAt])
 }

@@ -11,7 +11,6 @@ const T: Record<string, { en: string; ar: string }> = {
   "Statistiques de base": { en: "Basic statistics", ar: "إحصائيات أساسية" },
   "Stock et ingrédients": { en: "Stock and ingredients", ar: "المخزون والمكونات" },
   "Promotions et réservations": { en: "Promotions and reservations", ar: "العروض والحجوزات" },
-  "Adresse web personnalisée": { en: "Custom web address", ar: "عنوان ويب مخصص" },
   "Support prioritaire": { en: "Priority support", ar: "دعم ذو أولوية" },
   "Recommandé": { en: "Recommended", ar: "موصى به" },
   "Pour un petit café ou un snack.": { en: "For a small café or snack bar.", ar: "لمقهى صغير أو وجبات خفيفة." },

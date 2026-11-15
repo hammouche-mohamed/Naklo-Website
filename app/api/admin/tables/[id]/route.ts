@@ -1,3 +1,4 @@
+import { parkKey } from "@/lib/qrPool";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { audit, actorOf } from "@/lib/audit";
@@ -105,6 +106,8 @@ export async function DELETE(
       prisma.order.updateMany({ where: { tableId: id }, data: { tableId: null } }),
       prisma.table.delete({ where: { id } }),
     ]);
+    // its QR / NFC code is not lost: it waits for the restaurant's next new table, so the stand or card we issued stays valid
+    await parkKey(table).catch(() => {});
 
     await audit(session.restaurantId, actorOf(session), "table.delete", `table ${table?.number ?? id} deleted`, id);
     return NextResponse.json({ success: true });

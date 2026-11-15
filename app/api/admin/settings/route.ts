@@ -48,14 +48,13 @@ export async function PATCH(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { name, phone, address, cuisine, logo, coverPhoto, kitchenCode, waiterCode, qrBaseUrl, adminPassword, settings } = body;
+    const { name, phone, address, cuisine, logo, coverPhoto, kitchenCode, waiterCode, adminPassword, settings } = body;
 
     const data: Record<string, unknown> = {};
     if (typeof name === "string" && name.trim()) data.name = name.trim();
     for (const [k, v] of Object.entries({ phone, address, cuisine, logo, coverPhoto })) {
       if (v !== undefined) data[k] = typeof v === "string" && v.trim() ? v.trim() : null;
     }
-    if (qrBaseUrl !== undefined) data.qrBaseUrl = qrBaseUrl ? String(qrBaseUrl).trim().replace(/\/$/, "") : null;
     const CODE = /^[A-Za-z0-9]{4,12}$/;
     if (kitchenCode !== undefined) {
       if (kitchenCode && !CODE.test(String(kitchenCode).trim())) return NextResponse.json({ error: "A code is 4 to 12 letters or digits.", code: "SET-006" }, { status: 400 });

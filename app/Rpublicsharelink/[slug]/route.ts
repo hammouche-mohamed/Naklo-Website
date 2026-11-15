@@ -10,9 +10,14 @@ import { prisma } from "@/lib/db";
 export async function GET(request: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
 
-  const restaurant = await prisma.restaurant
+  let restaurant = await prisma.restaurant
     .findUnique({ where: { slug }, select: { slug: true, active: true, isAccessDisabled: true } })
     .catch(() => null);
+  if (!restaurant) {
+    // an old address of a restaurant that changed its name keeps working
+    const old = await prisma.slugAlias.findUnique({ where: { slug } }).catch(() => null);
+    if (old) restaurant = await prisma.restaurant.findUnique({ where: { id: old.restaurantId }, select: { slug: true, active: true, isAccessDisabled: true } }).catch(() => null);
+  }
 
   const url = request.nextUrl.clone();
   url.search = "";

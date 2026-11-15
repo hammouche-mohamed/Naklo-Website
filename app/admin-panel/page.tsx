@@ -16,6 +16,9 @@ import MoneyTab from "@/components/admin-panel/MoneyTab";
 import JournalTab from "@/components/admin-panel/JournalTab";
 import TrafficTab from "@/components/admin-panel/TrafficTab";
 import SecurityTab from "@/components/admin-panel/SecurityTab";
+import BlockTab from "@/components/admin-panel/BlockTab";
+import QrIssueTab from "@/components/admin-panel/QrIssueTab";
+import AddressRequestsCard from "@/components/admin-panel/AddressRequestsCard";
 
 /* Platform admin (you): every restaurant, every payment, every plan. French UI. */
 
@@ -30,8 +33,6 @@ interface Restaurant {
   createdAt: string;
   owner: { name: string; email: string } | null;
   isTrial?: boolean;
-  customDomain?: string | null;
-  customDomainStatus?: string | null;
   billingEmail?: string | null;
   tables: number;
   orders: number;
@@ -43,7 +44,6 @@ interface Plan {
   name: string;
   description?: string | null;
   popular: boolean;
-  customDomain?: boolean;
   maxTables: number; // 0 = unlimited
   maxWaiters: number; // 0 = unlimited
   priceDzd: number; // what restaurants pay per month
@@ -68,7 +68,7 @@ interface Overview {
   plans: Plan[];
   invoices: Invoice[];
 }
-type Tab = "dashboard" | "restaurants" | "payments" | "traffic" | "journal" | "security" | "plans" | "messages" | "errors" | "backups" | "settings";
+type Tab = "dashboard" | "restaurants" | "payments" | "traffic" | "journal" | "security" | "blocked" | "qr" | "plans" | "messages" | "errors" | "backups" | "settings";
 
 const da = (n: number) => `${new Intl.NumberFormat("fr-DZ", { numberingSystem: "latn" }).format(n)} DA`;
 const day = (iso: string | null) => (iso ? new Intl.DateTimeFormat("fr-DZ", { day: "numeric", month: "short", year: "numeric", numberingSystem: "latn" }).format(new Date(iso)) : "—");
@@ -130,11 +130,19 @@ export default function PlatformAdminPage() {
   const [newR, setNewR] = useState({ name: "", ownerName: "", ownerEmail: "", planId: "", trialDays: "14" });
   const [creds, setCreds] = useState<Record<string, string | null> | null>(null);
   const [planEdit, setPlanEdit] = useState<Plan | "new" | null>(null);
-  const [pf, setPf] = useState({ name: "", description: "", normalPrice: "", promoPrice: "", maxTables: "10", maxWaiters: "2", features: "", tags: "", popular: false, customDomain: false });
+  const [pf, setPf] = useState({ name: "", description: "", normalPrice: "", promoPrice: "", maxTables: "10", maxWaiters: "2", features: "", tags: "", popular: false });
   const [del, setDel] = useState<Restaurant | null>(null);
   const [delText, setDelText] = useState("");
   const [pfInitial, setPfInitial] = useState("");
   const [busy, setBusy] = useState(false);
+  const [kits, setKits] = useState(0);
+  // restaurants that moved to a plan with more tables: kits to make (shown on the QR codes tab, checked every minute)
+  useEffect(() => {
+    const check = () => fetch("/api/admin-panel/kits", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((d) => d && setKits(d.open)).catch(() => {});
+    check();
+    const id = setInterval(check, 60_000);
+    return () => clearInterval(id);
+  }, []);
   const [unreadMsgs, setUnreadMsgs] = useState(0);
   const [recentErrors, setRecentErrors] = useState(0);
   interface Limits {
@@ -231,7 +239,7 @@ export default function PlatformAdminPage() {
   const openPlan = (p: Plan | "new") => {
     const next =
       p === "new"
-        ? { name: "", description: "", normalPrice: "", promoPrice: "", maxTables: "10", maxWaiters: "2", features: "", tags: "", popular: false, customDomain: false }
+        ? { name: "", description: "", normalPrice: "", promoPrice: "", maxTables: "10", maxWaiters: "2", features: "", tags: "", popular: false }
         : {
             name: p.name,
             description: p.description ?? "",
@@ -242,7 +250,6 @@ export default function PlatformAdminPage() {
             features: p.features.join("\n"),
             tags: p.tags.join(", "),
             popular: p.popular,
-            customDomain: !!p.customDomain,
           };
     setPf(next);
     setPfInitial(JSON.stringify(next));
@@ -323,6 +330,8 @@ export default function PlatformAdminPage() {
                   { value: "traffic", label: "Trafic" },
                   { value: "journal", label: "Journal" },
                   { value: "security", label: "Sécurité", count: sec.open || undefined },
+                  { value: "blocked", label: "Blocage" },
+                  { value: "qr", label: "QR codes", count: kits || undefined },
                   { value: "plans", label: "Offres", count: data.plans.length },
                   { value: "messages", label: "Messages", count: unreadMsgs || undefined },
                   { value: "errors", label: "Erreurs", count: recentErrors || undefined },
@@ -342,6 +351,7 @@ export default function PlatformAdminPage() {
 
             {tab === "restaurants" && (
               <section className="mt-5">
+                <AddressRequestsCard />
                 <div className="mb-4 flex flex-wrap items-center gap-3">
                   <label className="flex h-11 min-w-[240px] flex-1 items-center gap-2 rounded-[10px] border border-s-line bg-s-surface px-3 focus-within:border-s-line-strong">
                     <Icon name="search" size={20} className="text-s-ink-3" />
@@ -445,6 +455,8 @@ export default function PlatformAdminPage() {
 
             {tab === "traffic" && <TrafficTab />}
             {tab === "security" && <SecurityTab onCounts={setSec} />}
+            {tab === "blocked" && <BlockTab />}
+            {tab === "qr" && <QrIssueTab restaurants={data.restaurants.map((r) => ({ id: r.id, name: r.name }))} onKits={setKits} />}
             {tab === "journal" && <JournalTab restaurants={data.restaurants.map((r) => ({ id: r.id, name: r.name }))} />}
 
             {tab === "plans" && (
@@ -546,16 +558,6 @@ export default function PlatformAdminPage() {
                 </div>
               </div>
 
-              {open.customDomain && (
-                <div className="space-y-2 rounded-[12px] border border-s-line p-4">
-                  <p className="s-label text-s-ink-3">Domaine personnalisé</p>
-                  <p className="tabular text-[15px]" translate="no">{open.customDomain}</p>
-                  <p className={`text-[13px] ${open.customDomainStatus === "verified" ? "text-s-free" : "text-s-busy"}`}>{open.customDomainStatus === "verified" ? "● Vérifié et connecté" : "● À connecter (DNS)"}</p>
-                  <SButton disabled={busy} onClick={() => call(`/api/admin-panel/restaurants/${open.id}`, "PATCH", { customDomainStatus: open.customDomainStatus === "verified" ? "pending" : "verified" }, { title: open.customDomainStatus === "verified" ? "Repasser ce domaine « à connecter » ?" : "Marquer ce domaine comme vérifié ?", body: "Le restaurateur voit son statut changer.", confirmLabel: "Confirmer" })}>
-                    {open.customDomainStatus === "verified" ? "Repasser à connecter" : "Marquer vérifié"}
-                  </SButton>
-                </div>
-              )}
 
               <div className="space-y-3">
                 <p className="s-label text-s-ink-3">E-mail de facturation</p>
@@ -912,10 +914,6 @@ export default function PlatformAdminPage() {
             <label className="flex items-center gap-3 text-[14px]">
               <input type="checkbox" checked={pf.popular} onChange={(e) => setPf({ ...pf, popular: e.target.checked })} className="h-5 w-5 accent-[var(--color-s-accent)]" />
               Mettre en avant
-            </label>
-            <label className="mt-3 flex items-center gap-3 text-[14px]">
-              <input type="checkbox" checked={pf.customDomain} onChange={(e) => setPf({ ...pf, customDomain: e.target.checked })} className="h-5 w-5 accent-[var(--color-s-accent)]" />
-              Inclut le domaine personnalisé (réservé à la plus haute offre)
             </label>
           </div>
           <div className="flex items-center gap-2.5 border-t border-s-line px-6 py-4">

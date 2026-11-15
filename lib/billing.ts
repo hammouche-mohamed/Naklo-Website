@@ -7,6 +7,7 @@ import { sendMail } from "@/lib/mailer";
 import { invoiceEmail } from "@/lib/emails";
 import { billingRecipient } from "@/lib/reminders";
 import { getCheckout } from "@/lib/chargily";
+import { noteTablePlanChange } from "@/lib/kits";
 
 import type { Actor } from "@/lib/audit";
 export type Activation = { status: "ok"; endDate: Date; emailed: boolean } | { status: "handled" } | { status: "notfound" };
@@ -75,6 +76,7 @@ export async function activateInvoice(id: string, actor: Actor, from: string[] =
   if (!claimed) return { status: "handled" };
 
   clearLock(r.id);
+  await noteTablePlanChange(r, invoice.planId); // a bigger / smaller table allowance: to-do for the platform, message for the owner
   await audit(r.id, actor, "invoice.approve", `${invoice.billingCycle} ${invoice.planId} ${invoice.amount} DZD (${invoice.provider})`, id);
   await createNotification({
     restaurantId: r.id,

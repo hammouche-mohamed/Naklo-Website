@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useAdmin } from "@/components/admin/AdminShell";
 import { QrSvg, tableQrUrl, shareUrlFor } from "@/components/admin/Qr";
+import { qrKey } from "@/lib/qrCode";
 import { Icon, SButton } from "@/components/staff/ui";
 import type { StaffTable } from "@/components/staff/types";
 import { useAdminT } from "@/lib/admin/i18n";
@@ -29,7 +30,7 @@ export default function PrintQrPage() {
   }, []);
 
   const cards = [
-    ...(tables ?? []).map((tb) => ({ key: tb.id, label: `${t("table")} ${tb.number}`, big: tb.number, url: tableQrUrl(tb.id, qrBase) })),
+    ...(tables ?? []).filter((tb) => tb.activation !== "off").map((tb) => ({ key: tb.id, label: `${t("table")} ${tb.number}`, big: tb.number, url: tableQrUrl(qrKey(tb), qrBase) })),
     ...(slug ? [{ key: "takeaway", label: t("takeaway"), big: "", url: shareUrlFor(slug, qrBase) }] : []),
   ];
 

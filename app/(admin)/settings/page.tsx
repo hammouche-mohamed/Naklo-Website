@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Card, PageHeader, useAdmin } from "@/components/admin/AdminShell";
 import ImagePicker from "@/components/admin/ImagePicker";
 import StationsCard from "@/components/admin/StationsCard";
+import AddressCard from "@/components/admin/AddressCard";
 import { Icon, SButton, useStaffToast } from "@/components/staff/ui";
 import { resetStaffFlags } from "@/lib/staff/flags";
 import { useConfirm, useUnsavedChanges } from "@/lib/confirm";
@@ -85,7 +86,6 @@ export default function SettingsPage() {
       vatRate: String(s.vatRate ?? 19),
       serviceCharge: String(s.serviceCharge ?? 0),
       lateAfterMins: String(s.lateAfterMins ?? 15),
-      qrBaseUrl: restaurant.qrBaseUrl ?? "",
     };
     let fl: Filter[] = [];
     try {
@@ -132,7 +132,6 @@ export default function SettingsPage() {
           phone: form.phone,
           logo,
           coverPhoto: cover,
-          qrBaseUrl: form.qrBaseUrl,
           settings: {
             vatRate: form.vatRate,
             serviceCharge: form.serviceCharge,
@@ -355,13 +354,7 @@ export default function SettingsPage() {
           </div>
         </Card>
 
-        <Card title={t("advanced")}>
-          <label className="flex flex-col gap-1.5 p-5 text-[13px] text-s-ink-2">
-            {t("qrBaseUrl")}
-            <input name="qr-base" type="url" inputMode="url" autoComplete="off" spellCheck={false} value={form.qrBaseUrl ?? ""} onChange={set("qrBaseUrl")} placeholder="https://monrestaurant.com" className={field} />
-            <span className="text-[12px] text-s-ink-3">{t("qrBaseUrlHint")}</span>
-          </label>
-        </Card>
+        <AddressCard />
       </div>
 
       {/* Sticky save bar */}

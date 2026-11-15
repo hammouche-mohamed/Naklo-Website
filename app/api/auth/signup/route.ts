@@ -11,6 +11,7 @@ import { sendMail } from "@/lib/mailer";
 import { welcomeEmail } from "@/lib/emails";
 import { logAccess } from "@/lib/accessLog";
 import { createSession } from "@/lib/sessions";
+import { RESERVED_SLUGS } from "@/lib/hosts";
 
 const slugify = (s: string) =>
   s
@@ -19,7 +20,8 @@ const slugify = (s: string) =>
     .replace(/[̀-ͯ]/g, "")
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "")
-    .slice(0, 40) || "restaurant";
+    .slice(0, 30)
+    .replace(/-+$/, "") || "restaurant";
 
 const DEFAULT_HOURS = {
   Monday: { open: true, from: "10:00", to: "22:00" },
@@ -73,8 +75,12 @@ export async function POST(request: NextRequest) {
     const paid = await prisma.platformPlan.findMany({ where: { priceDzd: { gt: 0 } }, orderBy: { priceDzd: "asc" } });
     const plan = paid.find((p) => p.popular) ?? paid[0] ?? (await prisma.platformPlan.findFirst({ orderBy: { priceDzd: "desc" } }));
 
-    let slug = slugify(restaurantName);
-    for (let i = 2; await prisma.restaurant.findUnique({ where: { slug } }); i++) slug = `${slugify(restaurantName)}-${i}`;
+    // the slug is also the restaurant's address (slug.naklo.dz): never a reserved name, never taken (nor an old address of another restaurant)
+    let stem = slugify(restaurantName);
+    if (stem.length < 3 || RESERVED_SLUGS.has(stem)) stem = `${stem}-resto`.slice(0, 30);
+    const taken = async (x: string) => !!(await prisma.restaurant.findUnique({ where: { slug: x }, select: { id: true } })) || !!(await prisma.slugAlias.findUnique({ where: { slug: x } }));
+    let slug = stem;
+    for (let i = 2; await taken(slug); i++) slug = `${stem.slice(0, 26)}-${i}`;
     const code = async (field: "kitchenCode" | "waiterCode") => {
       for (let i = 0; i < 20; i++) {
         const c = randomCode();

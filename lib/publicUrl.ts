@@ -1,13 +1,13 @@
+import { restaurantOrigin } from "@/lib/hosts";
+
 /**
  * The public address that QR codes and share links point to.
- * Order: the restaurant's own domain (Settings › Public address),
- * then NEXT_PUBLIC_APP_URL from .env (set it once when you deploy),
- * then the address the page is currently opened on (fine while developing).
+ * Restaurants never bring their own domain: every address is under the Naklo domain.
+ * Order: NEXT_PUBLIC_APP_URL from .env (set it once when you deploy), then the address the page is currently opened on (fine while developing).
  */
 const clean = (u: string) => u.trim().replace(/\/+$/, "").replace(/\/scan$/, "");
 
-export function publicOrigin(custom?: string | null): string {
-  if (custom && custom.trim()) return clean(custom);
+export function publicOrigin(_unused?: string | null): string {
   const env = process.env.NEXT_PUBLIC_APP_URL;
   if (env && env.trim()) return clean(env);
   if (typeof window === "undefined") return "";
@@ -25,4 +25,5 @@ export function isLocalUrl(url: string): boolean {
 }
 
 export const tableUrl = (tableId: string, custom?: string | null) => `${publicOrigin(custom)}/scan/${tableId}`;
-export const takeawayUrl = (slug: string, custom?: string | null) => `${publicOrigin(custom)}/Rpublicsharelink/${slug}`;
+/** The takeaway link: the restaurant's own address (pizza.naklo.dz) when subdomains are on, else the share-link path. */
+export const takeawayUrl = (slug: string, _unused?: string | null) => restaurantOrigin(slug) || `${publicOrigin()}/Rpublicsharelink/${slug}`;
