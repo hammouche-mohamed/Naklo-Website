@@ -6,7 +6,7 @@ export async function GET(request: NextRequest) {
   try {
     const session = await getSessionFromRequest(request);
     if (!session || !session.restaurantId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "Unauthorized", code: "MNU-027" }, { status: 401 });
     }
 
     const categories = await prisma.category.findMany({
@@ -22,6 +22,6 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ success: true, categories });
   } catch (error) {
     console.error("[GET_ADMIN_MENU]", error);
-    return NextResponse.json({ error: "Server error" }, { status: 500 });
+    return NextResponse.json({ error: "Server error", code: "MNU-028" }, { status: 500 });
   }
 }

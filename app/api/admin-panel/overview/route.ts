@@ -7,7 +7,7 @@ import { publicPlan } from "@/lib/plans";
 /** Everything the platform admin home needs in one call. */
 export async function GET(request: NextRequest) {
   const session = await getSessionFromRequest(request);
-  if (session?.role !== "SUPER_ADMIN") return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (session?.role !== "SUPER_ADMIN") return NextResponse.json({ error: "Unauthorized", code: "PLT-007" }, { status: 401 });
 
   try {
     const since = new Date();
@@ -65,6 +65,6 @@ export async function GET(request: NextRequest) {
     });
   } catch (error) {
     console.error("[ADMIN_PANEL_OVERVIEW]", error);
-    return NextResponse.json({ error: "Server error" }, { status: 500 });
+    return NextResponse.json({ error: "Server error", code: "PLT-008" }, { status: 500 });
   }
 }

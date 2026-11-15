@@ -32,18 +32,18 @@ async function load(id: string) {
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await getSessionFromRequest(request);
-  if (session?.role !== "SUPER_ADMIN") return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (session?.role !== "SUPER_ADMIN") return NextResponse.json({ error: "Unauthorized", code: "RMG-011" }, { status: 401 });
   const out = await load((await params).id);
-  return out ? NextResponse.json(out.body) : NextResponse.json({ error: "Not found" }, { status: 404 });
+  return out ? NextResponse.json(out.body) : NextResponse.json({ error: "Not found", code: "RMG-012" }, { status: 404 });
 }
 
 /** { extraTables, extraWaiters } sets the extras (0 to 500 each); { reset: true } goes back to the plan's own limits. */
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await getSessionFromRequest(request);
-  if (session?.role !== "SUPER_ADMIN") return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (session?.role !== "SUPER_ADMIN") return NextResponse.json({ error: "Unauthorized", code: "RMG-013" }, { status: 401 });
   const { id } = await params;
   const cur = await load(id);
-  if (!cur) return NextResponse.json({ error: "Restaurant not found" }, { status: 404 });
+  if (!cur) return NextResponse.json({ error: "Restaurant not found", code: "RMG-014" }, { status: 404 });
   const b = await request.json().catch(() => ({}));
   const plan = cur.body.plan;
   const tell = (description: string) =>
@@ -56,8 +56,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     return NextResponse.json({ success: true, ...(await load(id))!.body });
   }
 
-  if (!plan) return NextResponse.json({ error: "This restaurant has no plan." }, { status: 400 });
-  if (plan.maxTables === 0 && plan.maxWaiters === 0) return NextResponse.json({ error: "This plan is already unlimited." }, { status: 400 });
+  if (!plan) return NextResponse.json({ error: "This restaurant has no plan.", code: "RMG-015" }, { status: 400 });
+  if (plan.maxTables === 0 && plan.maxWaiters === 0) return NextResponse.json({ error: "This plan is already unlimited.", code: "RMG-016" }, { status: 400 });
   const num = (v: unknown) => Math.min(500, Math.max(0, Math.round(Number(v) || 0)));
   const extraTables = plan.maxTables > 0 ? num(b.extraTables) : 0;
   const extraWaiters = plan.maxWaiters > 0 ? num(b.extraWaiters) : 0;

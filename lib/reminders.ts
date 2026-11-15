@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/db";
 import { sendMail } from "@/lib/mailer";
-import { expiredEmail, reminderEmail } from "@/lib/emails";
+import { expiredEmail, graceEmail, reminderEmail } from "@/lib/emails";
 import { getPlatformSettings, parseReminderDays } from "@/lib/platform";
 import { subscriptionState } from "@/lib/subscription";
 
@@ -41,7 +41,11 @@ export async function runReminders(baseUrl: string) {
         alsoLog = eligible.map((d) => `${d}d:${dayKey(end)}`);
         mail = reminderEmail({ restaurant: r.name, daysLeft: st.daysLeft, endDate: end, trial: r.isTrial, renewUrl });
       }
-    } else if (st.state === "GRACE_PERIOD" || st.state === "EXPIRED") {
+    } else if (st.state === "GRACE_PERIOD") {
+      // one e-mail per grace day: they keep hearing from us until they pay
+      key = `grace:${dayKey(end)}:${st.graceDaysLeft}`;
+      mail = graceEmail({ restaurant: r.name, renewUrl, daysLeft: st.graceDaysLeft ?? 0 });
+    } else if (st.state === "EXPIRED") {
       key = `expired:${dayKey(end)}`;
       mail = expiredEmail({ restaurant: r.name, renewUrl });
     }

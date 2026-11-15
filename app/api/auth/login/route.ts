@@ -1,24 +1,34 @@
 import { NextRequest, NextResponse } from "next/server";
+import { blockedResponse } from "@/lib/security";
 import { prisma } from "@/lib/db";
 import { signToken, COOKIE_NAME } from "@/lib/auth";
 import bcrypt from "bcryptjs";
 import { rateLimit, clientIp } from "@/lib/rateLimit";
 import { restaurantGuard } from "@/lib/lock";
+import { logAccess, countTraffic } from "@/lib/accessLog";
+import { createSession } from "@/lib/sessions";
 import { loginFailed, loginLockedFor, loginSucceeded, lockMessage } from "@/lib/loginGuard";
 
 const DUMMY_HASH = bcrypt.hashSync("naklo-timing-equaliser", 10);
 
 export async function POST(request: NextRequest) {
+  {
+    const blocked = await blockedResponse(request.headers);
+    if (blocked) {
+      logAccess({ kind: "locked", detail: "Try refused: this address is blocked", headers: request.headers });
+      return blocked;
+    }
+  }
   try {
     if (!rateLimit(`login:${clientIp(request.headers)}`, 30, 15 * 60_000)) {
-      return NextResponse.json({ error: "Too many attempts — try again in a few minutes." }, { status: 429 });
+      logAccess({ kind: "locked", detail: "Too many sign-in attempts from this address", headers: request.headers });
+      return NextResponse.json({ error: "Too many attempts — try again in a few minutes.", code: "AUT-002" }, { status: 429 });
     }
     const body = await request.json();
     const { email, password } = body;
 
     if (typeof email !== "string" || typeof password !== "string" || !email || !password) {
-      return NextResponse.json(
-        { error: "Email and password are required" },
+      return NextResponse.json({ error: "Email and password are required", code: "AUT-003" },
         { status: 400 }
       );
     }
@@ -27,7 +37,12 @@ export async function POST(request: NextRequest) {
 
     // per-account lock after repeated wrong passwords (same answer whether or not the account exists)
     const wait = loginLockedFor(normalizedEmail);
-    if (wait > 0) return NextResponse.json({ error: lockMessage(wait), locked: true, retryAfterMinutes: Math.ceil(wait / 60_000) }, { status: 429, headers: { "Retry-After": String(Math.ceil(wait / 1000)) } });
+    if (wait > 0) {
+      // attach the lock to the restaurant, so its owner sees that someone is guessing the password
+      const who = await prisma.user.findUnique({ where: { email: normalizedEmail }, select: { restaurantId: true, role: true, name: true } }).catch(() => null);
+      logAccess({ kind: "locked", email: normalizedEmail, restaurantId: who?.restaurantId, role: who ? (who.role === "SUPER_ADMIN" ? "SUPER_ADMIN" : "OWNER") : null, actorName: who?.name, detail: `Try refused: waiting ${Math.ceil(wait / 1000)} s after wrong passwords`, headers: request.headers });
+    }
+    if (wait > 0) return NextResponse.json({ error: lockMessage(wait), code: "AUT-023", locked: true, retryAfterSeconds: Math.ceil(wait / 1000), vars: { seconds: Math.ceil(wait / 1000) } }, { status: 429, headers: { "Retry-After": String(Math.ceil(wait / 1000)) } });
 
     const user = await prisma.user.findUnique({
       where: { email: normalizedEmail },
@@ -40,19 +55,21 @@ export async function POST(request: NextRequest) {
       // still do the (slow) hash work so the response time does not reveal that the e-mail does not exist
       await bcrypt.compare(String(password), DUMMY_HASH);
       loginFailed(normalizedEmail);
-      return NextResponse.json({ error: "Invalid credentials" }, { status: 401 });
+      logAccess({ kind: "login_failed", email: normalizedEmail, detail: "No account with this e-mail", headers: request.headers });
+      return NextResponse.json({ error: "Invalid credentials", code: "AUT-004" }, { status: 401 });
     }
 
     const valid = await bcrypt.compare(password, user.passwordHash);
     if (!valid) {
       loginFailed(normalizedEmail);
-      return NextResponse.json({ error: "Invalid credentials" }, { status: 401 });
+      logAccess({ kind: "login_failed", email: normalizedEmail, restaurantId: user.restaurantId, restaurantName: user.restaurant?.name, role: user.role === "SUPER_ADMIN" ? "SUPER_ADMIN" : "OWNER", actorName: user.name, detail: "Wrong password", headers: request.headers });
+      return NextResponse.json({ error: "Invalid credentials", code: "AUT-005" }, { status: 401 });
     }
     loginSucceeded(normalizedEmail);
 
     if (user.restaurant && !user.restaurant.active) {
-      return NextResponse.json(
-        { error: "Your restaurant account has been suspended. Please contact Naklo support." },
+      logAccess({ kind: "login_failed", email: normalizedEmail, restaurantId: user.restaurantId, restaurantName: user.restaurant.name, role: "OWNER", actorName: user.name, detail: "Restaurant suspended", headers: request.headers });
+      return NextResponse.json({ error: "Your restaurant account has been suspended. Please contact Naklo support.", code: "AUT-006" },
         { status: 403 }
       );
     }
@@ -61,7 +78,9 @@ export async function POST(request: NextRequest) {
     const guard = user.restaurantId ? await restaurantGuard(user.restaurantId) : null;
     const locked = guard?.lock ?? null;
 
+    const sid = await createSession({ userId: user.id, email: user.email, name: user.name, role: user.role === "SUPER_ADMIN" ? "SUPER_ADMIN" : "OWNER", restaurantId: user.restaurantId, restaurantName: user.restaurant?.name, headers: request.headers });
     const token = await signToken({
+      sid,
       locked: locked ?? undefined,
       epoch: guard?.epoch ?? 0,
       selectedRole: locked && user.role === "RESTAURANT_OWNER" ? "ADMIN" : undefined,
@@ -79,6 +98,9 @@ export async function POST(request: NextRequest) {
       RESTAURANT_OWNER: "/select-role",
     };
     const redirect = locked ? "/subscription" : redirectMap[user.role] ?? "/dashboard";
+
+    logAccess({ kind: "login", email: user.email, restaurantId: user.restaurantId, restaurantName: user.restaurant?.name, role: user.role === "SUPER_ADMIN" ? "SUPER_ADMIN" : "OWNER", actorName: user.name, detail: locked ? `Signed in, ${locked === "EXPIRED" ? "subscription ended" : "paused"}` : null, headers: request.headers });
+    countTraffic(user.restaurantId, "signIns");
 
     const response = NextResponse.json({
       success: true,
@@ -98,6 +120,6 @@ export async function POST(request: NextRequest) {
     return response;
   } catch (error) {
     console.error("[LOGIN]", error);
-    return NextResponse.json({ error: "Server error" }, { status: 500 });
+    return NextResponse.json({ error: "Server error", code: "AUT-007" }, { status: 500 });
   }
 }

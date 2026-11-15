@@ -1,15 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
+import { countTraffic } from "@/lib/accessLog";
 import { prisma } from "@/lib/db";
 import { withTranslations } from "@/lib/ingredientLibrary";
 import { rateLimit, clientIp } from "@/lib/rateLimit";
 import { subscriptionState } from "@/lib/subscription";
 import { isLive, matchesDish, amountOff } from "@/lib/promotions";
+import { parsePack } from "@/lib/packs";
 
 /** Public guest menu for a restaurant (QR scan or share link). */
 export async function GET(request: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
   try {
     // generous (a whole dining room shares one Wi-Fi address), but a flood is still stopped
-    if (!rateLimit(`menu:${clientIp(request.headers)}`, 400, 60_000)) return NextResponse.json({ error: "Too many requests" }, { status: 429 });
+    if (!rateLimit(`menu:${clientIp(request.headers)}`, 400, 60_000)) return NextResponse.json({ error: "Too many requests", code: "RST-001" }, { status: 429 });
     const { slug } = await params;
     const tableId = request.nextUrl.searchParams.get("tableId");
 
@@ -35,6 +37,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
                 tags: true,
                 ingredients: true,
                 sizes: true,
+                packItems: true,
               },
             },
           },
@@ -43,19 +46,27 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       },
     });
 
-    if (!restaurant) return NextResponse.json({ error: "Restaurant not found" }, { status: 404 });
+    if (!restaurant) return NextResponse.json({ error: "Restaurant not found", code: "RST-002" }, { status: 404 });
 
     // Unpaid / suspended restaurants stop serving their public menu
     if (!subscriptionState(restaurant).canOperate) {
-      return NextResponse.json({ error: "unavailable", restaurant: { name: restaurant.name } }, { status: 403 });
+      return NextResponse.json({ error: "unavailable", code: "RST-003", restaurant: { name: restaurant.name } }, { status: 403 });
     }
 
     // Automatic offers running right now, shown on the dishes they apply to (code offers stay hidden until typed)
+    countTraffic(restaurant.id, "menuViews");
     const promos = await prisma.promotion.findMany({ where: { restaurantId: restaurant.id, active: true } });
     const live = promos.filter((p) => isLive(p));
     const auto = live.filter((p) => !p.code);
     // ingredient names in Arabic / English come from the restaurant's library
     const lib = new Map((await prisma.ingredient.findMany({ where: { restaurantId: restaurant.id }, select: { id: true, nameAr: true, nameEn: true } })).map((r) => [r.id, r]));
+    // what is inside each pack, with names for the three languages
+    const inside = new Map(restaurant.categories.flatMap((c) => c.items).map((i) => [i.id, i]));
+    const packOf = (raw: string | null) =>
+      parsePack(raw).flatMap((l) => {
+        const d = inside.get(l.id);
+        return d ? [{ qty: l.qty, name: d.name, nameAr: d.nameAr, nameEn: d.nameEn }] : [];
+      });
     const categories = restaurant.categories.map((c) => ({
       ...c,
       items: c.items.map((it) => {
@@ -65,7 +76,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
           const a = amountOff(p, it.price);
           if (a > 0 && (!best || a > best.amount)) best = { name: p.name, kind: p.kind, value: p.value, amount: a };
         }
-        return { ...it, ingredients: withTranslations(it.ingredients, lib), promo: best };
+        const { packItems, ...rest } = it;
+        return { ...rest, ingredients: withTranslations(it.ingredients, lib), promo: best, pack: packItems ? packOf(packItems) : null };
       }),
     }));
 
@@ -94,6 +106,6 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     );
   } catch (error) {
     console.error("[GET_MENU]", error);
-    return NextResponse.json({ error: "Server error" }, { status: 500 });
+    return NextResponse.json({ error: "Server error", code: "RST-004" }, { status: 500 });
   }
 }

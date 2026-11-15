@@ -6,6 +6,7 @@
 // shared by every route in the process (routes are bundled separately: a module-level Map would give each route its own counters)
 const shared = globalThis as unknown as { __nakloHits?: Map<string, number[]> };
 const hits = (shared.__nakloHits ??= new Map<string, number[]>());
+let lastSweep = 0;
 
 export function rateLimit(key: string, limit: number, windowMs: number): boolean {
   const now = Date.now();
@@ -16,7 +17,9 @@ export function rateLimit(key: string, limit: number, windowMs: number): boolean
   }
   list.push(now);
   hits.set(key, list);
-  if (hits.size > 5000) {
+  // sweep dead keys at most every 30 s: sweeping on every call cost ~1 ms per request once tens of thousands of addresses were tracked
+  if (hits.size > 5000 && now - lastSweep > 30_000) {
+    lastSweep = now;
     for (const [k, v] of hits) if (!v.some((t) => now - t < windowMs)) hits.delete(k);
   }
   return true;

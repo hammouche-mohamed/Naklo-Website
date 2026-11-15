@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { countTraffic } from "@/lib/accessLog";
 import { prisma } from "@/lib/db";
 import { createNotification } from "@/lib/notifications";
 import { parseOpeningHours, isOpenNow } from "@/lib/openingHours";
@@ -7,6 +8,7 @@ import { subscriptionState } from "@/lib/subscription";
 import { rateLimit, clientIp } from "@/lib/rateLimit";
 import { parseIngredients } from "@/lib/ingredients";
 import { bestPromo, codeExists } from "@/lib/promotions";
+import { parsePack } from "@/lib/packs";
 
 const STAFF_ROLES = ["RESTAURANT_OWNER", "ADMIN", "WAITER", "KITCHEN"];
 
@@ -14,8 +16,8 @@ const STAFF_ROLES = ["RESTAURANT_OWNER", "ADMIN", "WAITER", "KITCHEN"];
 export async function GET(request: NextRequest) {
   try {
     const session = await getValidatedSession(request);
-    if (!session?.restaurantId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    if (!STAFF_ROLES.includes(session.selectedRole || session.role)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    if (!session?.restaurantId) return NextResponse.json({ error: "Unauthorized", code: "ORD-020" }, { status: 401 });
+    if (!STAFF_ROLES.includes(session.selectedRole || session.role)) return NextResponse.json({ error: "Forbidden", code: "ORD-021" }, { status: 403 });
 
     const sp = request.nextUrl.searchParams;
     const status = sp.get("status");
@@ -41,7 +43,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ success: true, orders });
   } catch (error) {
     console.error("[GET_ORDERS]", error);
-    return NextResponse.json({ error: "Server error" }, { status: 500 });
+    return NextResponse.json({ error: "Server error", code: "ORD-022" }, { status: 500 });
   }
 }
 
@@ -74,7 +76,7 @@ const parse = <T,>(raw: string | null): T[] => {
 export async function POST(request: NextRequest) {
   try {
     if (!rateLimit(`order:${clientIp(request.headers)}`, 12, 10 * 60_000)) {
-      return NextResponse.json({ error: "Too many orders — please wait a moment." }, { status: 429 });
+      return NextResponse.json({ error: "Too many orders — please wait a moment.", code: "ORD-023" }, { status: 429 });
     }
 
     const body = await request.json();
@@ -89,15 +91,15 @@ export async function POST(request: NextRequest) {
     const customerPhone = typeof body.customerPhone === "string" ? body.customerPhone.replace(/[^\d+]/g, "").slice(0, 20) || null : null;
     const clientRef = typeof body.clientRef === "string" && /^[\w-]{8,64}$/.test(body.clientRef) ? body.clientRef : null;
 
-    if (!restaurantId || lines.length === 0) return NextResponse.json({ error: "Invalid order data" }, { status: 400 });
+    if (!restaurantId || lines.length === 0) return NextResponse.json({ error: "Invalid order data", code: "ORD-024" }, { status: 400 });
 
     // Anyone who can read a table QR can order: besides the per-address limit, cap what anonymous guests can send to ONE restaurant or ONE table
     // (rotating addresses would otherwise let a prankster flood a kitchen). Signed-in staff are not limited this way.
     const isStaffOfThis = staffSession?.restaurantId === restaurantId;
     if (!isStaffOfThis && (!rateLimit(`order-rest:${restaurantId}`, 90, 10 * 60_000) || (tableId && !rateLimit(`order-table:${tableId}`, 10, 10 * 60_000)))) {
-      return NextResponse.json({ error: "Too many orders right now — please ask the staff." }, { status: 429 });
+      return NextResponse.json({ error: "Too many orders right now — please ask the staff.", code: "ORD-025" }, { status: 429 });
     }
-    if (orderType === "dine-in" && !tableId) return NextResponse.json({ error: "Table required for dine-in orders" }, { status: 400 });
+    if (orderType === "dine-in" && !tableId) return NextResponse.json({ error: "Table required for dine-in orders", code: "ORD-026" }, { status: 400 });
 
     // A retried offline order: hand back the one already created instead of making a duplicate
     if (clientRef) {
@@ -106,12 +108,12 @@ export async function POST(request: NextRequest) {
     }
 
     const restaurant = await prisma.restaurant.findUnique({ where: { id: restaurantId }, include: { settings: true } });
-    if (!restaurant) return NextResponse.json({ error: "Restaurant not found" }, { status: 404 });
+    if (!restaurant) return NextResponse.json({ error: "Restaurant not found", code: "ORD-027" }, { status: 404 });
     if (!subscriptionState(restaurant).canOperate) {
-      return NextResponse.json({ error: "Online ordering is unavailable for this restaurant right now." }, { status: 403 });
+      return NextResponse.json({ error: "Online ordering is unavailable for this restaurant right now.", code: "ORD-028" }, { status: 403 });
     }
     if (!isOpenNow(parseOpeningHours(restaurant.settings?.openingHours))) {
-      return NextResponse.json({ error: "The restaurant is currently closed." }, { status: 403 });
+      return NextResponse.json({ error: "The restaurant is currently closed.", code: "ORD-029" }, { status: 403 });
     }
 
     // A signed-in waiter account takes the order (and the table, if nobody looks after it yet)
@@ -122,20 +124,23 @@ export async function POST(request: NextRequest) {
       const found = await prisma.table.findFirst({ where: { id: tableId, restaurantId }, select: { id: true, number: true, waiterId: true } });
       table = found ? { id: found.id, number: found.number } : null;
       tableOwner = found?.waiterId ?? null;
-      if (!table) return NextResponse.json({ error: "Table not found" }, { status: 404 });
+      if (!table) return NextResponse.json({ error: "Table not found", code: "ORD-030" }, { status: 404 });
     }
 
     // Price every line from the database
     const ids = [...new Set(lines.map((l) => String(l.id ?? "")))];
     const dishes = await prisma.menuItem.findMany({ where: { id: { in: ids }, category: { restaurantId } } });
     const byId = new Map(dishes.map((d) => [d.id, d]));
+    // the dishes inside any pack being ordered (only this restaurant's own)
+    const packIds = [...new Set(dishes.flatMap((d) => parsePack(d.packItems).map((p) => p.id)))];
+    const inPack = new Map((packIds.length ? await prisma.menuItem.findMany({ where: { id: { in: packIds }, category: { restaurantId } } }) : []).map((d) => [d.id, d]));
 
     // Live promotions (automatic ones, plus the one the guest typed a code for)
     const promos = await prisma.promotion.findMany({ where: { restaurantId, active: true } });
     if (promoCode && !codeExists(promos, promoCode)) {
       // guessing codes: count wrong ones per restaurant too, so rotating addresses does not help
-      if (!rateLimit(`promo-fail:${restaurantId}`, 40, 10 * 60_000)) return NextResponse.json({ error: "Too many attempts" }, { status: 429 });
-      return NextResponse.json({ error: "This promo code is not valid." }, { status: 400 });
+      if (!rateLimit(`promo-fail:${restaurantId}`, 40, 10 * 60_000)) return NextResponse.json({ error: "Too many attempts", code: "ORD-031" }, { status: 429 });
+      return NextResponse.json({ error: "This promo code is not valid.", code: "ORD-032" }, { status: 400 });
     }
     let discountTotal = 0;
     const promoNames = new Set<string>();
@@ -143,13 +148,22 @@ export async function POST(request: NextRequest) {
     const orderItems: { menuItemId: string; name: string; price: number; qty: number; notes: string | null; stationId: string | null }[] = [];
     for (const l of lines) {
       const dish = byId.get(String(l.id ?? ""));
-      if (!dish) return NextResponse.json({ error: "A dish in your order no longer exists — please refresh the menu." }, { status: 409 });
-      if (!dish.available) return NextResponse.json({ error: `${dish.name} is sold out.` }, { status: 409 });
+      if (!dish) return NextResponse.json({ error: "A dish in your order no longer exists — please refresh the menu.", code: "ORD-033" }, { status: 409 });
+      if (!dish.available) return NextResponse.json({ error: `${dish.name} is sold out.`, code: "ORD-034" }, { status: 409 });
       const qty = Math.max(1, Math.min(99, Math.round(Number(l.qty) || 1)));
+
+      // a pack is sold at its own price; it can only be ordered while every dish inside is available
+      const packParts: string[] = [];
+      for (const pl of parsePack(dish.packItems)) {
+        const c = inPack.get(pl.id);
+        if (!c) return NextResponse.json({ error: `${dish.name} is no longer available — please refresh the menu.`, code: "ORD-035" }, { status: 409 });
+        if (!c.available) return NextResponse.json({ error: `${dish.name} is unavailable: ${c.name} is sold out.`, code: "ORD-036" }, { status: 409 });
+        packParts.push(`${pl.qty}× ${c.name}`);
+      }
 
       const sizes = parse<{ name: string; extraPrice?: number }>(dish.sizes);
       const size = l.size ? sizes.find((s) => s.name === l.size) : null;
-      if (l.size && !size) return NextResponse.json({ error: `Unknown size for ${dish.name}.` }, { status: 400 });
+      if (l.size && !size) return NextResponse.json({ error: `Unknown size for ${dish.name}.`, code: "ORD-037" }, { status: 400 });
 
       // Ingredient choices are checked against the dish: required ones can't be removed,
       // only real "extra" ingredients can be added (and priced from the menu, never from the client).
@@ -159,7 +173,7 @@ export async function POST(request: NextRequest) {
       for (const n of wanted(l.removed)) {
         const ing = ingredients.find((i) => i.name === n && i.kind !== "extra");
         if (!ing) continue;
-        if (ing.kind === "required") return NextResponse.json({ error: `${ing.name} can't be removed from ${dish.name}.` }, { status: 400 });
+        if (ing.kind === "required") return NextResponse.json({ error: `${ing.name} can't be removed from ${dish.name}.`, code: "ORD-038" }, { status: 400 });
         if (!removed.includes(ing.name)) removed.push(ing.name);
       }
       const extras = [...new Set(wanted(l.extras))].map((n) => ingredients.find((i) => i.name === n && i.kind === "extra")).filter((i): i is NonNullable<typeof i> => !!i);
@@ -173,7 +187,7 @@ export async function POST(request: NextRequest) {
       }
       const free = typeof l.notes === "string" ? l.notes.trim().slice(0, 200) : "";
       const notes =
-        [extras.length ? `+ ${extras.map((e) => e.name).join(", ")}` : "", removed.length ? `Sans: ${removed.join(", ")}` : "", free].filter(Boolean).join(" • ") || null;
+        [packParts.length ? `Contient: ${packParts.join(", ")}` : "", extras.length ? `+ ${extras.map((e) => e.name).join(", ")}` : "", removed.length ? `Sans: ${removed.join(", ")}` : "", free].filter(Boolean).join(" • ") || null;
       orderItems.push({ menuItemId: dish.id, name: size ? `${dish.name} (${size.name})` : dish.name, price: unit, qty, notes, stationId: restaurant.settings?.stationsEnabled ? dish.stationId : null });
     }
     const total = orderItems.reduce((s, i) => s + i.price * i.qty, 0);
@@ -204,11 +218,18 @@ export async function POST(request: NextRequest) {
     // Stock (optional module): decrement mapped inventory, alert when low (best effort, outside the order transaction)
     try {
       if (!restaurant.settings?.stockEnabled) throw new SkipStock();
-      const usages = await prisma.inventoryUsage.findMany({ where: { menuItemId: { in: orderItems.map((i) => i.menuItemId) } }, include: { inventoryItem: true } });
+      // a pack uses up the stock of every dish inside it
+      const take = new Map<string, number>();
+      for (const i of orderItems) {
+        const inside = parsePack(byId.get(i.menuItemId)?.packItems);
+        if (inside.length) for (const c of inside) take.set(c.id, (take.get(c.id) ?? 0) + c.qty * i.qty);
+        else take.set(i.menuItemId, (take.get(i.menuItemId) ?? 0) + i.qty);
+      }
+      const usages = await prisma.inventoryUsage.findMany({ where: { menuItemId: { in: [...take.keys()] } }, include: { inventoryItem: true } });
       const need = new Map<string, { item: (typeof usages)[number]["inventoryItem"]; qty: number }>();
       for (const u of usages) {
         if (u.inventoryItem.stock === null) continue;
-        const ordered = orderItems.filter((i) => i.menuItemId === u.menuItemId).reduce((s, i) => s + i.qty, 0);
+        const ordered = take.get(u.menuItemId) ?? 0;
         const cur = need.get(u.inventoryItemId) ?? { item: u.inventoryItem, qty: 0 };
         cur.qty += u.qtyPerItem * ordered;
         need.set(u.inventoryItemId, cur);
@@ -233,9 +254,10 @@ export async function POST(request: NextRequest) {
       description: `${table ? `Table ${table.number}` : "Takeaway"} — ${count} item${count !== 1 ? "s" : ""}`,
     });
 
+    countTraffic(restaurantId, "orders");
     return NextResponse.json({ success: true, order });
   } catch (error) {
     console.error("[CREATE_ORDER]", error);
-    return NextResponse.json({ error: "Server error" }, { status: 500 });
+    return NextResponse.json({ error: "Server error", code: "ORD-039" }, { status: 500 });
   }
 }

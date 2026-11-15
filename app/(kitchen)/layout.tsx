@@ -1,33 +1,9 @@
-"use client";
+// Server wrapper: this area is for signed-in people and talks to the API, so it is rendered on demand instead of being
+// pre-built into the ISR cache at every deploy (which is what used up the hosting plan's ISR write quota).
+import ClientLayout from "./layout-client";
 
-import StaffShell from "@/components/staff/StaffShell";
-import { AlertsProvider, useAlerts } from "@/lib/staff/alerts";
-import { useStaffT } from "@/lib/staff/i18n";
-import { useStaffFlags } from "@/lib/staff/flags";
+export const dynamic = "force-dynamic";
 
-function KitchenChrome({ children }: { children: React.ReactNode }) {
-  const { t } = useStaffT();
-  const { unread } = useAlerts();
-  const { stockEnabled } = useStaffFlags();
-  return (
-    <StaffShell
-      roleLabel={t("kitchen")}
-      nav={[
-        { href: "/kitchen/display", icon: "receipt_long", label: t("board") },
-        { href: "/kitchen/prep", icon: "checklist", label: t("prepNav") },
-        { href: "/kitchen/menu", icon: "menu_book", label: stockEnabled ? t("menuStock") : t("dishes") },
-        { href: "/kitchen/alerts", icon: "notifications", label: t("alerts"), badge: unread },
-      ]}
-    >
-      {children}
-    </StaffShell>
-  );
-}
-
-export default function KitchenLayout({ children }: { children: React.ReactNode }) {
-  return (
-    <AlertsProvider role="KITCHEN">
-      <KitchenChrome>{children}</KitchenChrome>
-    </AlertsProvider>
-  );
+export default function Layout({ children }: { children: React.ReactNode }) {
+  return <ClientLayout>{children}</ClientLayout>;
 }

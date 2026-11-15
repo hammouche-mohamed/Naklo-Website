@@ -6,7 +6,7 @@ export async function GET(request: NextRequest) {
   try {
     const session = await getValidatedSession(request);
     if (!session || !session.restaurantId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "Unauthorized", code: "DSH-006" }, { status: 401 });
     }
 
     const today = new Date();
@@ -59,6 +59,6 @@ export async function GET(request: NextRequest) {
     });
   } catch (error) {
     console.error("[GET_ADMIN_DASHBOARD]", error);
-    return NextResponse.json({ error: "Server error" }, { status: 500 });
+    return NextResponse.json({ error: "Server error", code: "DSH-007" }, { status: 500 });
   }
 }

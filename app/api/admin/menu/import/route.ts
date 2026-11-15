@@ -11,12 +11,12 @@ const clip = (v: unknown, n: number) => (typeof v === "string" ? v.trim().slice(
  */
 export async function POST(request: NextRequest) {
   const session = await getValidatedSession(request);
-  if (!session?.restaurantId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (!OWNER_ROLES.includes(session.selectedRole || session.role)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!session?.restaurantId) return NextResponse.json({ error: "Unauthorized", code: "MNU-009" }, { status: 401 });
+  if (!OWNER_ROLES.includes(session.selectedRole || session.role)) return NextResponse.json({ error: "Forbidden", code: "MNU-010" }, { status: 403 });
   const rid = session.restaurantId;
   const b = await request.json().catch(() => ({}));
   const rows = (Array.isArray(b.rows) ? b.rows : []).slice(0, 300) as Record<string, unknown>[];
-  if (!rows.length) return NextResponse.json({ error: "Nothing to import." }, { status: 400 });
+  if (!rows.length) return NextResponse.json({ error: "Nothing to import.", code: "MNU-011" }, { status: 400 });
 
   const cats = new Map((await prisma.category.findMany({ where: { restaurantId: rid } })).map((c) => [c.name.toLowerCase(), c]));
   let created = 0, skipped = 0, newCats = 0;

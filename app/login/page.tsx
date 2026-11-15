@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import AuthFrame from "@/components/site/AuthFrame";
 import { Icon, SButton } from "@/components/staff/ui";
 import { useAuthT } from "@/lib/site/auth-i18n";
+import { formatWait } from "@/lib/errorCodes";
 import { NAKLO, telHref } from "@/lib/brand";
 
 const field =
@@ -13,7 +14,7 @@ const field =
 
 export default function LoginPage() {
   const router = useRouter();
-  const { t } = useAuthT();
+  const { t, lang } = useAuthT();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
@@ -21,9 +22,17 @@ export default function LoginPage() {
   const [error, setError] = useState("");
   const [help, setHelp] = useState(false);
   const [locked, setLocked] = useState<"EXPIRED" | "PAUSED" | null>(null);
+  // too many wrong passwords: the wait (seconds) counts down on screen and the button stays off until it ends
+  const [wait, setWait] = useState(0);
+  useEffect(() => {
+    if (wait <= 0) return;
+    const id = setInterval(() => setWait((w) => Math.max(0, w - 1)), 1000);
+    return () => clearInterval(id);
+  }, [wait > 0]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (wait > 0) return;
     if (!email.trim() || !password) {
       setError(t("fillAll"));
       (document.getElementById(email.trim() ? "password" : "email") as HTMLInputElement | null)?.focus();
@@ -39,7 +48,12 @@ export default function LoginPage() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(res.status === 429 ? t("tooMany") : data.error || t("failed"));
+        if (res.status === 429 && typeof data.retryAfterSeconds === "number") {
+          setWait(data.retryAfterSeconds);
+          setError("");
+        } else {
+          setError(res.status === 429 ? t("tooMany") : data.error || t("failed"));
+        }
         setBusy(false);
         return;
       }
@@ -145,7 +159,13 @@ export default function LoginPage() {
           </p>
         )}
 
-        <SButton type="submit" variant="primary" size="lg" disabled={busy} className="mt-2 w-full">
+        {wait > 0 && (
+          <p role="alert" className="flex items-center gap-2 text-[14px] text-s-danger">
+            <Icon name="timer" size={18} />
+            <span className="tabular">{t("tooManyWait", { time: formatWait(wait, lang) })}</span>
+          </p>
+        )}
+        <SButton type="submit" variant="primary" size="lg" disabled={busy || wait > 0} className="mt-2 w-full">
           {busy ? (
             <>
               <Icon name="progress_activity" size={18} className="animate-spin" />

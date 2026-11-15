@@ -1,43 +1,59 @@
 import { NextRequest, NextResponse } from "next/server";
+import { blockedResponse } from "@/lib/security";
 import { getSession, signToken, COOKIE_NAME, sessionCookie } from "@/lib/auth";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/db";
 import { createNotification } from "@/lib/notifications";
 import bcrypt from "bcryptjs";
 import { rateLimit } from "@/lib/rateLimit";
+import { logAccess } from "@/lib/accessLog";
+import { setSessionRole } from "@/lib/sessions";
 import { loginFailed, loginLockedFor, loginSucceeded, lockMessage } from "@/lib/loginGuard";
 
 export async function POST(request: NextRequest) {
+  {
+    const blocked = await blockedResponse(request.headers);
+    if (blocked) {
+      logAccess({ kind: "locked", detail: "Try refused: this address is blocked", headers: request.headers });
+      return blocked;
+    }
+  }
   try {
     const session = await getSession();
     if (!session) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "Unauthorized", code: "AUT-008" }, { status: 401 });
     }
 
     // Codes and the admin password are short: cap guesses per account
     if (!rateLimit(`role:${session.userId}`, 12, 10 * 60_000)) {
-      return NextResponse.json({ error: "Too many attempts — try again in a few minutes." }, { status: 429 });
+      logAccess({ kind: "locked", email: session.email, restaurantId: session.restaurantId, detail: "Too many role / code attempts", headers: request.headers });
+      return NextResponse.json({ error: "Too many attempts — try again in a few minutes.", code: "AUT-009" }, { status: 429 });
     }
-    // Short codes are easy to guess: after 5 wrong ones the account is locked for 15 min, doubling each time (max 2 h)
+    // Short codes are easy to guess: 3 free tries, then a growing wait (15 s, 60 s, 3 min, 5 min ... see lib/loginGuard.ts)
     const guardKey = `role:${session.userId}`;
     const lockedMs = loginLockedFor(guardKey);
-    if (lockedMs) return NextResponse.json({ error: lockMessage(lockedMs) }, { status: 429 });
+    if (lockedMs) logAccess({ kind: "locked", email: session.email, restaurantId: session.restaurantId, path: "select-role", detail: `Try refused: waiting ${Math.ceil(lockedMs / 1000)} s after wrong codes`, headers: request.headers });
+    if (lockedMs) return NextResponse.json({ error: lockMessage(lockedMs), code: "AUT-024", retryAfterSeconds: Math.ceil(lockedMs / 1000), vars: { seconds: Math.ceil(lockedMs / 1000) } }, { status: 429 });
+    let attempt = "";
+    const ROLE_LABEL: Record<string, string> = { ADMIN: "OWNER", RESTAURANT_OWNER: "OWNER", KITCHEN: "KITCHEN", WAITER: "WAITER", CLIENT: "CLIENT" };
     const wrong = (error: string) => {
       loginFailed(guardKey);
-      return NextResponse.json({ error }, { status: 403 });
+      logAccess({ kind: "role_failed", email: session.email, restaurantId: session.restaurantId, role: ROLE_LABEL[attempt] ?? attempt, detail: error, headers: request.headers });
+      return NextResponse.json({ error, code: "AUT-025" }, { status: 403 });
     };
     const body = await request.json();
     const { role, adminPassword, staffCode, staffId } = body;
+    attempt = String(role ?? "");
 
     if (!role || !["RESTAURANT_OWNER", "ADMIN", "KITCHEN", "WAITER", "CLIENT"].includes(role)) {
-      return NextResponse.json({ error: "Invalid role" }, { status: 400 });
+      return NextResponse.json({ error: "Invalid role", code: "AUT-010" }, { status: 400 });
     }
 
     // Management (owner/admin) always requires the admin password: the restaurant
     // account is shared with kitchen and floor devices.
     if (role === "ADMIN" || role === "RESTAURANT_OWNER") {
       if (!adminPassword) {
-        return NextResponse.json({ error: "Admin password is required", passwordRequired: true }, { status: 400 });
+        return NextResponse.json({ error: "Admin password is required", code: "AUT-011", passwordRequired: true }, { status: 400 });
       }
 
       const restaurant = await prisma.restaurant.findUnique({
@@ -60,7 +76,7 @@ export async function POST(request: NextRequest) {
       });
 
       if (!restaurant) {
-        return NextResponse.json({ error: "Restaurant not found" }, { status: 404 });
+        return NextResponse.json({ error: "Restaurant not found", code: "AUT-012" }, { status: 404 });
       }
 
       // Waiters with personal accounts sign in with their own code
@@ -68,7 +84,7 @@ export async function POST(request: NextRequest) {
         const accounts = await prisma.staffMember.findMany({ where: { restaurantId: restaurant.id, active: true } });
         if (accounts.length) {
           if (!staffId || !staffCode) {
-            return NextResponse.json({ error: "Choose your account and enter your code", codeRequired: true, accounts: true }, { status: 400 });
+            return NextResponse.json({ error: "Choose your account and enter your code", code: "AUT-013", codeRequired: true, accounts: true }, { status: 400 });
           }
           const acc = accounts.find((a) => a.id === String(staffId));
           if (!acc || acc.code.trim().toUpperCase() !== String(staffCode).trim().toUpperCase()) {
@@ -83,7 +99,7 @@ export async function POST(request: NextRequest) {
 
         if (requiredCode && requiredCode.trim()) {
           if (!staffCode) {
-            return NextResponse.json({ error: `${role === "KITCHEN" ? "Kitchen" : "Waiter"} code is required`, codeRequired: true }, { status: 400 });
+            return NextResponse.json({ error: `${role === "KITCHEN" ? "Kitchen" : "Waiter"} code is required`, code: "AUT-014", codeRequired: true }, { status: 400 });
           }
 
           if (staffCode.trim() !== requiredCode.trim()) {
@@ -95,6 +111,9 @@ export async function POST(request: NextRequest) {
     }
 
     loginSucceeded(guardKey);
+    logAccess({ kind: "role", email: session.email, restaurantId: session.restaurantId, role: ROLE_LABEL[role] ?? role, actorName: staff?.name ?? session.name, detail: role === "WAITER" && !staff ? "Shared waiter code" : null, headers: request.headers });
+
+    await setSessionRole(session.sid, ROLE_LABEL[role] ?? role, staff?.name);
 
     // Update session with selected role
     const newSession = {
@@ -136,6 +155,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true, redirect });
   } catch (error: any) {
     console.error("[SELECT_ROLE]", error);
-    return NextResponse.json({ error: "Failed to select role" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to select role", code: "AUT-015" }, { status: 500 });
   }
 }

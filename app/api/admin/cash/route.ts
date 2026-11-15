@@ -7,8 +7,8 @@ const OWNER_ROLES = ["RESTAURANT_OWNER", "ADMIN"];
 
 async function guard(request: NextRequest) {
   const session = await getValidatedSession(request);
-  if (!session?.restaurantId) return { error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
-  if (!OWNER_ROLES.includes(session.selectedRole || session.role)) return { error: NextResponse.json({ error: "Forbidden" }, { status: 403 }) };
+  if (!session?.restaurantId) return { error: NextResponse.json({ error: "Unauthorized", code: "CSH-001" }, { status: 401 }) };
+  if (!OWNER_ROLES.includes(session.selectedRole || session.role)) return { error: NextResponse.json({ error: "Forbidden", code: "CSH-002" }, { status: 403 }) };
   return { restaurantId: session.restaurantId, name: session.name };
 }
 
@@ -41,7 +41,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const g = await guard(request);
   if (g.error) return g.error;
-  if (await prisma.cashSession.findFirst({ where: { restaurantId: g.restaurantId, closedAt: null } })) return NextResponse.json({ error: "The register is already open." }, { status: 409 });
+  if (await prisma.cashSession.findFirst({ where: { restaurantId: g.restaurantId, closedAt: null } })) return NextResponse.json({ error: "The register is already open.", code: "CSH-003" }, { status: 409 });
   const body = await request.json().catch(() => ({}));
   const openingFloat = Math.max(0, Math.round(Number(body.openingFloat) || 0));
   const s = await prisma.cashSession.create({ data: { restaurantId: g.restaurantId, openedBy: g.name, openingFloat } });
@@ -54,10 +54,10 @@ export async function PATCH(request: NextRequest) {
   const g = await guard(request);
   if (g.error) return g.error;
   const open = await prisma.cashSession.findFirst({ where: { restaurantId: g.restaurantId, closedAt: null }, orderBy: { openedAt: "desc" } });
-  if (!open) return NextResponse.json({ error: "No open register." }, { status: 409 });
+  if (!open) return NextResponse.json({ error: "No open register.", code: "CSH-004" }, { status: 409 });
   const body = await request.json().catch(() => ({}));
   const counted = Math.round(Number(body.countedCash));
-  if (!Number.isFinite(counted) || counted < 0) return NextResponse.json({ error: "Enter the cash you counted." }, { status: 400 });
+  if (!Number.isFinite(counted) || counted < 0) return NextResponse.json({ error: "Enter the cash you counted.", code: "CSH-005" }, { status: 400 });
   const closedAt = new Date();
   const t = await takings(g.restaurantId, open.openedAt, closedAt);
   const expected = open.openingFloat + t.cash;

@@ -18,23 +18,23 @@ async function superOnly(request: NextRequest) {
 
 /** The owner's e-mail and the waiter accounts (names only: codes are never shown). */
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  if (!(await superOnly(request))) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!(await superOnly(request))) return NextResponse.json({ error: "Unauthorized", code: "RMG-001" }, { status: 401 });
   const { id } = await params;
   const r = await prisma.restaurant.findUnique({
     where: { id },
     select: { users: { where: { role: "RESTAURANT_OWNER" }, select: { email: true }, take: 1 }, staff: { select: { id: true, name: true, active: true }, orderBy: { name: "asc" } } },
   });
-  if (!r) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (!r) return NextResponse.json({ error: "Not found", code: "RMG-002" }, { status: 404 });
   return NextResponse.json({ ownerEmail: r.users[0]?.email ?? null, staff: r.staff });
 }
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  if (!(await superOnly(request))) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!(await superOnly(request))) return NextResponse.json({ error: "Unauthorized", code: "RMG-003" }, { status: 401 });
   try {
     const { id } = await params;
     const b = await request.json().catch(() => ({}));
     const r = await prisma.restaurant.findUnique({ where: { id }, include: { users: { where: { role: "RESTAURANT_OWNER" }, take: 1 } } });
-    if (!r) return NextResponse.json({ error: "Restaurant not found" }, { status: 404 });
+    if (!r) return NextResponse.json({ error: "Restaurant not found", code: "RMG-004" }, { status: 404 });
     // a reset ends every session signed in before it (a leaked password or code stops working everywhere), and is journaled
     const endSessions = async (what: string) => {
       await prisma.restaurant.update({ where: { id }, data: { sessionEpoch: { increment: 1 } } });
@@ -77,7 +77,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     // a waiter's personal code
     if (b.action === "staffCode") {
       const s = await prisma.staffMember.findFirst({ where: { id: String(b.staffId ?? ""), restaurantId: id } });
-      if (!s) return NextResponse.json({ error: "Waiter not found" }, { status: 404 });
+      if (!s) return NextResponse.json({ error: "Waiter not found", code: "RMG-005" }, { status: 404 });
       let c = randomCode();
       while ((await prisma.staffMember.findFirst({ where: { restaurantId: id, code: c } })) || c === r.kitchenCode || c === r.waiterCode) c = randomCode();
       await prisma.staffMember.update({ where: { id: s.id }, data: { code: c } });
@@ -89,19 +89,19 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     // a new sign-in e-mail (lost mailbox, typo at sign-up)
     if (b.action === "ownerEmail") {
       const email = typeof b.email === "string" ? b.email.trim().toLowerCase() : "";
-      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return NextResponse.json({ error: "Invalid e-mail address" }, { status: 400 });
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return NextResponse.json({ error: "Invalid e-mail address", code: "RMG-006" }, { status: 400 });
       const owner = r.users[0];
-      if (!owner) return NextResponse.json({ error: "This restaurant has no owner account." }, { status: 404 });
-      if (await prisma.user.findFirst({ where: { email, NOT: { id: owner.id } } })) return NextResponse.json({ error: "This e-mail already has an account." }, { status: 409 });
+      if (!owner) return NextResponse.json({ error: "This restaurant has no owner account.", code: "RMG-007" }, { status: 404 });
+      if (await prisma.user.findFirst({ where: { email, NOT: { id: owner.id } } })) return NextResponse.json({ error: "This e-mail already has an account.", code: "RMG-008" }, { status: 409 });
       await prisma.user.update({ where: { id: owner.id }, data: { email } });
       await endSessions("Owner sign-in e-mail changed");
       await tell("L'adresse e-mail de connexion a été changée.");
       return NextResponse.json({ success: true, credentials: { "Nouvel e-mail": email } });
     }
 
-    return NextResponse.json({ error: "Invalid action" }, { status: 400 });
+    return NextResponse.json({ error: "Invalid action", code: "RMG-009" }, { status: 400 });
   } catch (error) {
     console.error("[RESTAURANT_ACCESS]", error);
-    return NextResponse.json({ error: "Server error" }, { status: 500 });
+    return NextResponse.json({ error: "Server error", code: "RMG-010" }, { status: 500 });
   }
 }

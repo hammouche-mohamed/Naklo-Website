@@ -151,6 +151,7 @@ model MenuItem {
   tags        String? // JSON array: halal, vegan, gluten-free, etc.
   ingredients String?  @db.Text // JSON array: [{ name, kind: "required" | "default" | "extra", price }]
   sizes       String?  @db.Text // JSON array: [{ name: string, extraPrice: number }]
+  packItems   String?  @db.Text // set when this is a pack (kids menu, collab, ...): JSON [{ id, qty }] of the dishes it contains; the pack has its own fixed price
   category    Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
   categoryId  String
   station     Station? @relation(fields: [stationId], references: [id], onDelete: SetNull)
@@ -286,11 +287,15 @@ model Invoice {
   amount        Int // in DZD
   planId        String // e.g. PRO, ENTERPRISE
   billingCycle  String // monthly, semi, yearly
-  status        String     @default("pending") // pending (awaiting payment confirmation) | paid | rejected
+  status        String     @default("pending") // pending (awaiting payment) | paid | rejected | failed | canceled | expired
   paymentMethod String? // cib | edahabia | transfer | cash
   reference     String? // payment reference given by the restaurant
   paidAt        DateTime?
   isUpgrade     Boolean    @default(false)
+  provider      String     @default("manual") // manual (approved by the platform admin) | chargily (paid online)
+  checkoutId    String?    @unique // the Chargily checkout of this invoice
+  checkoutUrl   String?    @db.Text // where the owner pays
+  failReason    String? // failed | canceled | expired (Chargily)
   createdAt     DateTime   @default(now())
 }
 
@@ -464,6 +469,7 @@ model PlatformSettings {
   fromEmail        String?
   supportName      String?
   supportEmail     String?
+  securityEmail    String? // where urgent security alerts go (falls back to supportEmail)
   supportPhone     String?
   supportHours     String?
   supportMessage   String? @db.Text
@@ -552,3 +558,88 @@ model AuditLog {
   @@index([restaurantId, createdAt])
 }
 
+
+/// Every sign-in, failed sign-in, role/code entry, logout and super-admin visit. Kept 90 days. restaurantName is a snapshot so the line stays readable if the restaurant is deleted.
+model AccessLog {
+  id             String   @id @default(cuid())
+  restaurantId   String?
+  restaurantName String?
+  kind           String // login | login_failed | role | role_failed | logout | signup | reset | locked | platform_access
+  email          String?
+  role           String? // OWNER | WAITER | KITCHEN | SUPER_ADMIN
+  actorName      String?
+  path           String?
+  ip             String?
+  device         String?
+  detail         String?  @db.Text
+  createdAt      DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([restaurantId, createdAt])
+  @@index([kind, createdAt])
+  @@index([ip])
+}
+
+/// Daily counters per restaurant (guest menu views, orders, sign-ins), for the platform's traffic view.
+model TrafficDay {
+  restaurantId String
+  day          String // YYYY-MM-DD
+  menuViews    Int    @default(0)
+  orders       Int    @default(0)
+  signIns      Int    @default(0)
+
+  @@id([restaurantId, day])
+  @@index([day])
+}
+
+/// One signed-in device. The cookie carries its id; revoking it signs that device out within seconds.
+model AuthSession {
+  id             String    @id @default(cuid())
+  userId         String
+  restaurantId   String?
+  restaurantName String?
+  email          String
+  name           String?
+  role           String? // OWNER | WAITER | KITCHEN | SUPER_ADMIN (set when the role is chosen)
+  staffName      String?
+  ip             String?
+  device         String?
+  createdAt      DateTime  @default(now())
+  lastSeenAt     DateTime  @default(now())
+  revokedAt      DateTime?
+  revokedBy      String? // self | owner | platform | security
+
+  @@index([restaurantId, revokedAt])
+  @@index([userId])
+  @@index([lastSeenAt])
+}
+
+/// What the attack detector found (one line per ongoing incident). status: open | ack.
+model SecurityAlert {
+  id               String   @id @default(cuid())
+  dedupeKey        String   @unique
+  rule             String
+  severity         String // low | medium | high | critical
+  ip               String?
+  device           String?
+  email            String?
+  restaurantId     String?
+  restaurantName   String?
+  count            Int      @default(1)
+  detail           String?  @db.Text
+  status           String   @default("open")
+  emailedSeverity  String?
+  emailedAt        DateTime?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@index([status, severity, updatedAt])
+}
+
+/// Addresses blocked from signing in / signing up / asking for a password reset, until a date.
+model BlockedIp {
+  ip        String   @id
+  reason    String?
+  until     DateTime
+  createdAt DateTime @default(now())
+}

@@ -16,10 +16,10 @@ async function own(id: string, restaurantId: string) {
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const session = await getValidatedSession(request);
-    if (!session?.restaurantId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!session?.restaurantId) return NextResponse.json({ error: "Unauthorized", code: "MNU-012" }, { status: 401 });
     const { id } = await params;
     const existing = await own(id, session.restaurantId);
-    if (!existing) return NextResponse.json({ error: "Item not found" }, { status: 404 });
+    if (!existing) return NextResponse.json({ error: "Item not found", code: "MNU-013" }, { status: 404 });
 
     const body = await request.json();
     const isOwner = OWNER_ROLES.includes(session.selectedRole || session.role);
@@ -32,10 +32,10 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
 
     if (data.categoryId) {
       const cat = await prisma.category.findFirst({ where: { id: data.categoryId as string, restaurantId: session.restaurantId } });
-      if (!cat) return NextResponse.json({ error: "Invalid category" }, { status: 403 });
+      if (!cat) return NextResponse.json({ error: "Invalid category", code: "MNU-014" }, { status: 403 });
     }
 
-    if (data.stationId && !(await prisma.station.findFirst({ where: { id: data.stationId as string, restaurantId: session.restaurantId } }))) return NextResponse.json({ error: "Invalid station" }, { status: 403 });
+    if (data.stationId && !(await prisma.station.findFirst({ where: { id: data.stationId as string, restaurantId: session.restaurantId } }))) return NextResponse.json({ error: "Invalid station", code: "MNU-015" }, { status: 403 });
 
     const updated = await prisma.menuItem.update({ where: { id }, data: data as never });
 
@@ -51,17 +51,17 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     return NextResponse.json({ success: true, item: updated });
   } catch (error) {
     console.error("[PATCH_MENU_ITEM]", error);
-    return NextResponse.json({ error: "Server error" }, { status: 500 });
+    return NextResponse.json({ error: "Server error", code: "MNU-016" }, { status: 500 });
   }
 }
 
 export async function DELETE(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const session = await getValidatedSession(request);
-    if (!session?.restaurantId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    if (!OWNER_ROLES.includes(session.selectedRole || session.role)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    if (!session?.restaurantId) return NextResponse.json({ error: "Unauthorized", code: "MNU-017" }, { status: 401 });
+    if (!OWNER_ROLES.includes(session.selectedRole || session.role)) return NextResponse.json({ error: "Forbidden", code: "MNU-018" }, { status: 403 });
     const { id } = await params;
-    if (!(await own(id, session.restaurantId))) return NextResponse.json({ error: "Item not found" }, { status: 404 });
+    if (!(await own(id, session.restaurantId))) return NextResponse.json({ error: "Item not found", code: "MNU-019" }, { status: 404 });
 
     // Order lines keep their name/price snapshot; detach them so history survives
     await prisma.$transaction([
@@ -71,6 +71,6 @@ export async function DELETE(request: NextRequest, { params }: { params: Promise
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("[DELETE_MENU_ITEM]", error);
-    return NextResponse.json({ error: "Server error" }, { status: 500 });
+    return NextResponse.json({ error: "Server error", code: "MNU-020" }, { status: 500 });
   }
 }

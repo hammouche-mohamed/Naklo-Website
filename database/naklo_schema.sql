@@ -28,6 +28,9 @@ CREATE TABLE `PasswordReset` (
 
 -- CreateTable
 CREATE TABLE `Restaurant` (
+    `extraTables` INTEGER NOT NULL DEFAULT 0,
+    `extraWaiters` INTEGER NOT NULL DEFAULT 0,
+    `extrasPlan` VARCHAR(191) NULL,
     `id` VARCHAR(191) NOT NULL,
     `name` VARCHAR(191) NOT NULL,
     `slug` VARCHAR(191) NOT NULL,
@@ -131,6 +134,7 @@ CREATE TABLE `MenuItem` (
     `tags` VARCHAR(191) NULL,
     `ingredients` TEXT NULL,
     `sizes` TEXT NULL,
+    `packItems` TEXT NULL,
     `categoryId` VARCHAR(191) NOT NULL,
     `stationId` VARCHAR(191) NULL,
     `sortOrder` INTEGER NOT NULL DEFAULT 0,
@@ -238,13 +242,13 @@ CREATE TABLE `PlatformPlan` (
     `id` VARCHAR(191) NOT NULL,
     `name` VARCHAR(191) NOT NULL,
     `priceDzd` INTEGER NOT NULL DEFAULT 0,
-    `priceSemiAnnual` INTEGER NULL,
-    `priceYearly` INTEGER NULL,
+    `listPriceDzd` INTEGER NULL,
     `description` VARCHAR(191) NULL,
     `tags` TEXT NULL,
     `features` TEXT NOT NULL,
     `popular` BOOLEAN NOT NULL DEFAULT false,
     `maxTables` INTEGER NOT NULL DEFAULT 10,
+    `maxWaiters` INTEGER NOT NULL DEFAULT 0,
     `customDomain` BOOLEAN NOT NULL DEFAULT false,
     `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     `updatedAt` DATETIME(3) NOT NULL,
@@ -264,8 +268,13 @@ CREATE TABLE `Invoice` (
     `reference` VARCHAR(191) NULL,
     `paidAt` DATETIME(3) NULL,
     `isUpgrade` BOOLEAN NOT NULL DEFAULT false,
+    `provider` VARCHAR(191) NOT NULL DEFAULT 'manual',
+    `checkoutId` VARCHAR(191) NULL,
+    `checkoutUrl` TEXT NULL,
+    `failReason` VARCHAR(191) NULL,
     `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
 
+    UNIQUE INDEX `Invoice_checkoutId_key`(`checkoutId`),
     PRIMARY KEY (`id`)
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
@@ -425,7 +434,7 @@ CREATE TABLE `CashSession` (
 -- CreateTable
 CREATE TABLE `PlatformSettings` (
     `id` VARCHAR(191) NOT NULL DEFAULT 'platform',
-    `defaultTrialDays` INTEGER NOT NULL DEFAULT 14,
+    `defaultTrialDays` INTEGER NOT NULL DEFAULT 30,
     `healthDays` INTEGER NOT NULL DEFAULT 7,
     `summaryMinOrders` INTEGER NOT NULL DEFAULT 10,
     `reminderDays` VARCHAR(191) NOT NULL DEFAULT '7,1',
@@ -438,6 +447,7 @@ CREATE TABLE `PlatformSettings` (
     `fromEmail` VARCHAR(191) NULL,
     `supportName` VARCHAR(191) NULL,
     `supportEmail` VARCHAR(191) NULL,
+    `securityEmail` VARCHAR(191) NULL,
     `supportPhone` VARCHAR(191) NULL,
     `supportHours` VARCHAR(191) NULL,
     `supportMessage` TEXT NULL,
@@ -530,6 +540,97 @@ CREATE TABLE `AuditLog` (
 
     INDEX `AuditLog_restaurantId_createdAt_idx`(`restaurantId`, `createdAt`),
     PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `AccessLog` (
+    `id` VARCHAR(191) NOT NULL,
+    `restaurantId` VARCHAR(191) NULL,
+    `restaurantName` VARCHAR(191) NULL,
+    `kind` VARCHAR(191) NOT NULL,
+    `email` VARCHAR(191) NULL,
+    `role` VARCHAR(191) NULL,
+    `actorName` VARCHAR(191) NULL,
+    `path` VARCHAR(191) NULL,
+    `ip` VARCHAR(191) NULL,
+    `device` VARCHAR(191) NULL,
+    `detail` TEXT NULL,
+    `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+
+    INDEX `AccessLog_createdAt_idx`(`createdAt`),
+    INDEX `AccessLog_restaurantId_createdAt_idx`(`restaurantId`, `createdAt`),
+    INDEX `AccessLog_kind_createdAt_idx`(`kind`, `createdAt`),
+    INDEX `AccessLog_ip_idx`(`ip`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `TrafficDay` (
+    `restaurantId` VARCHAR(191) NOT NULL,
+    `day` VARCHAR(191) NOT NULL,
+    `menuViews` INTEGER NOT NULL DEFAULT 0,
+    `orders` INTEGER NOT NULL DEFAULT 0,
+    `signIns` INTEGER NOT NULL DEFAULT 0,
+
+    INDEX `TrafficDay_day_idx`(`day`),
+    PRIMARY KEY (`restaurantId`, `day`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `AuthSession` (
+    `id` VARCHAR(191) NOT NULL,
+    `userId` VARCHAR(191) NOT NULL,
+    `restaurantId` VARCHAR(191) NULL,
+    `restaurantName` VARCHAR(191) NULL,
+    `email` VARCHAR(191) NOT NULL,
+    `name` VARCHAR(191) NULL,
+    `role` VARCHAR(191) NULL,
+    `staffName` VARCHAR(191) NULL,
+    `ip` VARCHAR(191) NULL,
+    `device` VARCHAR(191) NULL,
+    `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `lastSeenAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `revokedAt` DATETIME(3) NULL,
+    `revokedBy` VARCHAR(191) NULL,
+
+    INDEX `AuthSession_restaurantId_revokedAt_idx`(`restaurantId`, `revokedAt`),
+    INDEX `AuthSession_userId_idx`(`userId`),
+    INDEX `AuthSession_lastSeenAt_idx`(`lastSeenAt`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `SecurityAlert` (
+    `id` VARCHAR(191) NOT NULL,
+    `dedupeKey` VARCHAR(191) NOT NULL,
+    `rule` VARCHAR(191) NOT NULL,
+    `severity` VARCHAR(191) NOT NULL,
+    `ip` VARCHAR(191) NULL,
+    `device` VARCHAR(191) NULL,
+    `email` VARCHAR(191) NULL,
+    `restaurantId` VARCHAR(191) NULL,
+    `restaurantName` VARCHAR(191) NULL,
+    `count` INTEGER NOT NULL DEFAULT 1,
+    `detail` TEXT NULL,
+    `status` VARCHAR(191) NOT NULL DEFAULT 'open',
+    `emailedSeverity` VARCHAR(191) NULL,
+    `emailedAt` DATETIME(3) NULL,
+    `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `updatedAt` DATETIME(3) NOT NULL,
+
+    UNIQUE INDEX `SecurityAlert_dedupeKey_key`(`dedupeKey`),
+    INDEX `SecurityAlert_status_severity_updatedAt_idx`(`status`, `severity`, `updatedAt`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `BlockedIp` (
+    `ip` VARCHAR(191) NOT NULL,
+    `reason` VARCHAR(191) NULL,
+    `until` DATETIME(3) NOT NULL,
+    `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+
+    PRIMARY KEY (`ip`)
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
 -- AddForeignKey

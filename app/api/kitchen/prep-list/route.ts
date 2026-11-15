@@ -12,7 +12,7 @@ import { parseIngredients } from "@/lib/ingredients";
 export async function GET(request: NextRequest) {
   try {
     const session = await getSessionFromRequest(request);
-    if (!session?.restaurantId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!session?.restaurantId) return NextResponse.json({ error: "Unauthorized", code: "KIT-014" }, { status: 401 });
     const restaurantId = session.restaurantId;
 
     const now = new Date();
@@ -76,6 +76,6 @@ export async function GET(request: NextRequest) {
     });
   } catch (error) {
     console.error("[PREP_LIST]", error);
-    return NextResponse.json({ error: "Server error" }, { status: 500 });
+    return NextResponse.json({ error: "Server error", code: "KIT-015" }, { status: 500 });
   }
 }

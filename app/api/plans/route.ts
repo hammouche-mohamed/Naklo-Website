@@ -10,7 +10,7 @@ export async function GET() {
     return NextResponse.json({ plans: plans.map(publicPlan) });
   } catch (error) {
     console.error("[GET_PLANS]", error);
-    return NextResponse.json({ error: "Failed to fetch plans" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to fetch plans", code: "PLN-001" }, { status: 500 });
   }
 }
 
@@ -53,45 +53,45 @@ function planData(body: Record<string, unknown>) {
 }
 
 export async function POST(request: NextRequest) {
-  if (!(await superAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!(await superAdmin())) return NextResponse.json({ error: "Unauthorized", code: "PLN-002" }, { status: 401 });
   try {
     const body = await request.json();
     const data = planData(body);
-    if (!data.name) return NextResponse.json({ error: "Plan name is required" }, { status: 400 });
+    if (!data.name) return NextResponse.json({ error: "Plan name is required", code: "PLN-003" }, { status: 400 });
     let id = String(data.name).toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_|_$/g, "") || "PLAN";
     if (await prisma.platformPlan.findUnique({ where: { id } })) id = `${id}_${Date.now().toString(36).toUpperCase()}`;
     const plan = await prisma.platformPlan.create({ data: { id, features: "[]", ...data } as never });
     return NextResponse.json({ success: true, plan: publicPlan(plan) });
   } catch (error) {
     console.error("[POST_PLAN]", error);
-    return NextResponse.json({ error: "Failed to create plan" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to create plan", code: "PLN-004" }, { status: 500 });
   }
 }
 
 export async function PATCH(request: NextRequest) {
-  if (!(await superAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!(await superAdmin())) return NextResponse.json({ error: "Unauthorized", code: "PLN-005" }, { status: 401 });
   try {
     const body = await request.json();
-    if (!body.id) return NextResponse.json({ error: "Plan ID is required" }, { status: 400 });
+    if (!body.id) return NextResponse.json({ error: "Plan ID is required", code: "PLN-006" }, { status: 400 });
     const plan = await prisma.platformPlan.update({ where: { id: String(body.id) }, data: planData(body) as never });
     return NextResponse.json({ success: true, plan: publicPlan(plan) });
   } catch (error) {
     console.error("[PATCH_PLAN]", error);
-    return NextResponse.json({ error: "Failed to update plan" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to update plan", code: "PLN-007" }, { status: 500 });
   }
 }
 
 export async function DELETE(request: NextRequest) {
-  if (!(await superAdmin())) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!(await superAdmin())) return NextResponse.json({ error: "Unauthorized", code: "PLN-008" }, { status: 401 });
   try {
     const { id } = await request.json();
-    if (!id) return NextResponse.json({ error: "Plan ID is required" }, { status: 400 });
+    if (!id) return NextResponse.json({ error: "Plan ID is required", code: "PLN-009" }, { status: 400 });
     const inUse = await prisma.restaurant.count({ where: { plan: String(id) } });
-    if (inUse > 0) return NextResponse.json({ error: `${inUse} restaurant(s) are on this plan — move them first.` }, { status: 409 });
+    if (inUse > 0) return NextResponse.json({ error: `${inUse} restaurant(s) are on this plan — move them first.`, code: "PLN-010" }, { status: 409 });
     await prisma.platformPlan.delete({ where: { id: String(id) } });
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("[DELETE_PLAN]", error);
-    return NextResponse.json({ error: "Failed to delete plan" }, { status: 500 });
+    return NextResponse.json({ error: "Failed to delete plan", code: "PLN-011" }, { status: 500 });
   }
 }

@@ -11,7 +11,7 @@ export async function GET(
 ) {
   try {
     // public (the guest follows their order by its link): slow down anyone trying many ids
-    if (!rateLimit(`order-view:${clientIp(request.headers)}`, 240, 60_000)) return NextResponse.json({ error: "Too many requests" }, { status: 429 });
+    if (!rateLimit(`order-view:${clientIp(request.headers)}`, 240, 60_000)) return NextResponse.json({ error: "Too many requests", code: "ORD-007" }, { status: 429 });
     const { id } = await params;
 
     const order = await prisma.order.findUnique({
@@ -26,7 +26,7 @@ export async function GET(
     });
 
     if (!order) {
-      return NextResponse.json({ error: "Order not found" }, { status: 404 });
+      return NextResponse.json({ error: "Order not found", code: "ORD-008" }, { status: 404 });
     }
 
     // How long this restaurant usually takes (last 14 days), so the guest sees a real estimate
@@ -55,7 +55,7 @@ export async function GET(
     return NextResponse.json({ success: true, order: { ...(isStaff ? order : { ...safe, specialInstructions }), avgPrepMins, review } });
   } catch (error) {
     console.error("[GET_ORDER]", error);
-    return NextResponse.json({ error: "Server error" }, { status: 500 });
+    return NextResponse.json({ error: "Server error", code: "ORD-009" }, { status: 500 });
   }
 }
 
@@ -64,7 +64,7 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    if (!rateLimit(`order-act:${clientIp(request.headers)}`, 60, 60_000)) return NextResponse.json({ error: "Too many requests" }, { status: 429 });
+    if (!rateLimit(`order-act:${clientIp(request.headers)}`, 60, 60_000)) return NextResponse.json({ error: "Too many requests", code: "ORD-010" }, { status: 429 });
     const { id } = await params;
     const body = await request.json();
     const { action } = body;
@@ -75,15 +75,14 @@ export async function PATCH(
     });
 
     if (!order) {
-      return NextResponse.json({ error: "Order not found" }, { status: 404 });
+      return NextResponse.json({ error: "Order not found", code: "ORD-011" }, { status: 404 });
     }
 
     const orderRef = order.id.slice(-4).toUpperCase();
 
     if (action === "cancel") {
       if (order.status !== "new") {
-        return NextResponse.json(
-          { error: "Order can only be cancelled before kitchen starts preparing" },
+        return NextResponse.json({ error: "Order can only be cancelled before kitchen starts preparing", code: "ORD-012" },
           { status: 400 }
         );
       }
@@ -138,26 +137,26 @@ export async function PATCH(
       const session = await getValidatedSession(request);
       const role = session?.selectedRole || session?.role || "";
       if (!session || session.restaurantId !== order.restaurantId || !["RESTAURANT_OWNER", "ADMIN", "WAITER"].includes(role)) {
-        return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+        return NextResponse.json({ error: "Unauthorized", code: "ORD-013" }, { status: 401 });
       }
       if (role === "WAITER") {
         // The owner decides whether waiters may record payments (Settings › Features)
         const settings = await prisma.restaurantSettings.findUnique({ where: { restaurantId: order.restaurantId }, select: { waiterCanPay: true } });
         if (settings && !settings.waiterCanPay) {
-          return NextResponse.json({ error: "Payments are handled by management." }, { status: 403 });
+          return NextResponse.json({ error: "Payments are handled by management.", code: "ORD-014" }, { status: 403 });
         }
       }
       if (order.paidAt) {
-        return NextResponse.json({ error: "Order already paid" }, { status: 400 });
+        return NextResponse.json({ error: "Order already paid", code: "ORD-015" }, { status: 400 });
       }
       if (!["ready", "completed"].includes(order.status)) {
-        return NextResponse.json({ error: "Order is not ready for payment yet" }, { status: 400 });
+        return NextResponse.json({ error: "Order is not ready for payment yet", code: "ORD-016" }, { status: 400 });
       }
 
       const paidAt = new Date();
       // atomic: two staff pressing "pay" at once record ONE payment (the second one finds it already paid)
       const claimed = await prisma.order.updateMany({ where: { id, paidAt: null }, data: { paidAt } });
-      if (claimed.count === 0) return NextResponse.json({ error: "Order already paid" }, { status: 400 });
+      if (claimed.count === 0) return NextResponse.json({ error: "Order already paid", code: "ORD-017" }, { status: 400 });
       await audit(order.restaurantId, actorOf(session), "order.pay", `#${orderRef} ${order.total} DZD (${["cash", "card", "other"].includes(body.method) ? body.method : "cash"})`, order.id);
       const updated = await prisma.order.update({
         where: { id },
@@ -198,9 +197,9 @@ export async function PATCH(
       return NextResponse.json({ success: true, order: updated });
     }
 
-    return NextResponse.json({ error: "Invalid action" }, { status: 400 });
+    return NextResponse.json({ error: "Invalid action", code: "ORD-018" }, { status: 400 });
   } catch (error) {
     console.error("[PATCH_ORDER]", error);
-    return NextResponse.json({ error: "Server error" }, { status: 500 });
+    return NextResponse.json({ error: "Server error", code: "ORD-019" }, { status: 500 });
   }
 }

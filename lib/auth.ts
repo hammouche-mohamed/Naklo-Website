@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 import { restaurantGuard, openWhenLocked } from "@/lib/lock";
+import { sessionValid } from "@/lib/sessions";
 
 function jwtSecret(): string {
   const s = process.env.JWT_SECRET;
@@ -33,6 +34,8 @@ export interface SessionPayload {
   locked?: "EXPIRED" | "PAUSED";
   /** the restaurant's session epoch when this session was issued; a password / code reset bumps it and ends older sessions */
   epoch?: number;
+  /** the server-side session record of this device (revoking it signs the device out) */
+  sid?: string;
   /** issued-at / expiry (seconds), added by the JWT library */
   iat?: number;
   exp?: number;
@@ -73,7 +76,8 @@ export async function getSession(): Promise<SessionPayload | null> {
   const cookieStore = await cookies();
   const token = cookieStore.get(COOKIE_NAME)?.value;
   if (!token) return null;
-  return verifyToken(token);
+  const p = await verifyToken(token);
+  return p && p.sid && !(await sessionValid(p.sid)) ? null : p;
 }
 
 /** Get the session from a NextRequest (used in middleware) */
@@ -82,7 +86,8 @@ export async function getSessionFromRequest(
 ): Promise<SessionPayload | null> {
   const token = request.cookies.get(COOKIE_NAME)?.value;
   if (!token) return null;
-  return verifyToken(token);
+  const p = await verifyToken(token);
+  return p && p.sid && !(await sessionValid(p.sid)) ? null : p;
 }
 
 /** Resolve a valid restaurant-backed session using either restaurantId or slug */

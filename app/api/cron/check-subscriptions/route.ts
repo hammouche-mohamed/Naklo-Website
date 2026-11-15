@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { runReminders } from "@/lib/reminders";
+import { reconcilePending } from "@/lib/billing";
 import { runSummaries } from "@/lib/summaries";
 import { pruneErrors } from "@/lib/errorLog";
+import { pruneAccessLogs } from "@/lib/accessLog";
+import { pruneSessions } from "@/lib/sessions";
 import { GRACE_DAYS } from "@/lib/subscription";
 
 // This endpoint should be called by a cron job (e.g., EasyCron, AWS Lambda, etc.)
@@ -15,7 +18,7 @@ export async function POST(request: NextRequest) {
     const expectedToken = process.env.CRON_SECRET_TOKEN;
 
     if (!expectedToken || expectedToken.length < 16 || !authHeader?.startsWith("Bearer ") || authHeader.slice(7) !== expectedToken) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "Unauthorized", code: "CRN-001" }, { status: 401 });
     }
 
     const now = new Date();
@@ -64,12 +67,16 @@ export async function POST(request: NextRequest) {
 
     // E-mail reminders (7 / 1 day before the end, and when it expires)
     await pruneErrors().catch(() => null);
+    await pruneAccessLogs().catch(() => null);
+    await pruneSessions().catch(() => null);
     const reminders = await runReminders(process.env.NEXT_PUBLIC_APP_URL?.replace(/\/+$/, "") || request.nextUrl.origin);
+    const online = await reconcilePending().catch(() => null); // online payments whose webhook never arrived
     const summaries = await runSummaries(process.env.NEXT_PUBLIC_APP_URL?.replace(/\/+$/, "") || request.nextUrl.origin).catch(() => null);
 
     return NextResponse.json({
       success: true,
       reminders,
+      online,
       message: "Subscription check completed",
       graceCount,
       suspendCount,
@@ -77,6 +84,6 @@ export async function POST(request: NextRequest) {
     });
   } catch (error) {
     console.error("[POST_CHECK_SUBSCRIPTIONS]", error);
-    return NextResponse.json({ error: "Server error" }, { status: 500 });
+    return NextResponse.json({ error: "Server error", code: "CRN-002" }, { status: 500 });
   }
 }

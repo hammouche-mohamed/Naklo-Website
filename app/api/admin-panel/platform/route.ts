@@ -14,13 +14,13 @@ const str = (v: unknown, n = 200) => (typeof v === "string" ? v.trim().slice(0, 
 
 /** Platform settings. The SMTP password is write-only: it is never sent back. */
 export async function GET(request: NextRequest) {
-  if (!(await isSuper(request))) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!(await isSuper(request))) return NextResponse.json({ error: "Unauthorized", code: "PLT-009" }, { status: 401 });
   const { smtpPass, ...s } = await getPlatformSettings();
   return NextResponse.json({ settings: { ...s, smtpPassSet: !!smtpPass } });
 }
 
 export async function PATCH(request: NextRequest) {
-  if (!(await isSuper(request))) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!(await isSuper(request))) return NextResponse.json({ error: "Unauthorized", code: "PLT-010" }, { status: 401 });
   const b = await request.json().catch(() => ({}));
   const d: Record<string, unknown> = {};
   if (b.defaultTrialDays !== undefined) d.defaultTrialDays = Math.max(0, Math.min(365, Math.round(Number(b.defaultTrialDays) || 0)));
@@ -41,13 +41,13 @@ export async function PATCH(request: NextRequest) {
 
 /** { action: "test", to } sends a test e-mail; { action: "reminders" } runs the reminder check now. */
 export async function POST(request: NextRequest) {
-  if (!(await isSuper(request))) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!(await isSuper(request))) return NextResponse.json({ error: "Unauthorized", code: "PLT-011" }, { status: 401 });
   const b = await request.json().catch(() => ({}));
   if (b.action === "test") {
     const to = str(b.to, 200);
-    if (!to || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) return NextResponse.json({ error: "Enter a valid e-mail address" }, { status: 400 });
+    if (!to || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(to)) return NextResponse.json({ error: "Enter a valid e-mail address", code: "PLT-012" }, { status: 400 });
     const res = await sendMail({ to, ...testEmail() });
-    return res.ok ? NextResponse.json({ success: true }) : NextResponse.json({ error: res.error || "Send failed" }, { status: 502 });
+    return res.ok ? NextResponse.json({ success: true }) : NextResponse.json({ error: res.error || "Send failed", code: "PLT-014" }, { status: 502 });
   }
   if (b.action === "reminders") {
     const origin = request.nextUrl.origin;
@@ -56,5 +56,5 @@ export async function POST(request: NextRequest) {
     const summaries = await runSummaries(base);
     return NextResponse.json({ success: true, ...reminders, summariesSent: summaries.sent + summaries.nudges, notConfigured: reminders.notConfigured || summaries.notConfigured });
   }
-  return NextResponse.json({ error: "Invalid action" }, { status: 400 });
+  return NextResponse.json({ error: "Invalid action", code: "PLT-013" }, { status: 400 });
 }

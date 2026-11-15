@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Cormorant, Jost, IBM_Plex_Sans_Arabic, Noto_Naskh_Arabic } from "next/font/google";
 import "./globals.css";
+import ErrorCodes from "@/components/shared/ErrorCodes";
 import { LanguageProvider } from "@/lib/LanguageContext";
 import { ConfirmProvider } from "@/lib/confirm";
 import PwaRegister from "@/components/shared/PwaRegister";
@@ -76,6 +77,7 @@ export default function RootLayout({
         </LanguageProvider>
         <PwaRegister />
         <ErrorReporter />
+        <ErrorCodes />
       </body>
     </html>
   );

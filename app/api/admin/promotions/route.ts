@@ -9,8 +9,8 @@ const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 async function guard(request: NextRequest) {
   const session = await getValidatedSession(request);
-  if (!session?.restaurantId) return { error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
-  if (!OWNER_ROLES.includes(session.selectedRole || session.role)) return { error: NextResponse.json({ error: "Forbidden" }, { status: 403 }) };
+  if (!session?.restaurantId) return { error: NextResponse.json({ error: "Unauthorized", code: "PRM-001" }, { status: 401 }) };
+  if (!OWNER_ROLES.includes(session.selectedRole || session.role)) return { error: NextResponse.json({ error: "Forbidden", code: "PRM-002" }, { status: 403 }) };
   return { restaurantId: session.restaurantId };
 }
 
@@ -99,7 +99,7 @@ export async function POST(request: NextRequest) {
   const g = await guard(request);
   if (g.error) return g.error;
   const c = await clean(await request.json().catch(() => ({})), g.restaurantId, false);
-  if (c.error) return NextResponse.json({ error: c.error }, { status: 400 });
+  if (c.error) return NextResponse.json({ error: c.error, code: "PRM-005" }, { status: 400 });
   const promo = await prisma.promotion.create({ data: { restaurantId: g.restaurantId, ...(c.data as object) } as never });
   await audit(g.restaurantId, { name: "Owner", role: "OWNER" as const }, "promo.create", `${promo.name} (${promo.kind} ${promo.value}${promo.code ? ", code" : ""})`, promo.id);
   return NextResponse.json({ success: true, promotion: promo });
@@ -110,9 +110,9 @@ export async function PATCH(request: NextRequest) {
   if (g.error) return g.error;
   const body = await request.json().catch(() => ({}));
   const id = String(body.id ?? "");
-  if (!(await prisma.promotion.findFirst({ where: { id, restaurantId: g.restaurantId } }))) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (!(await prisma.promotion.findFirst({ where: { id, restaurantId: g.restaurantId } }))) return NextResponse.json({ error: "Not found", code: "PRM-003" }, { status: 404 });
   const c = await clean(body, g.restaurantId, true);
-  if (c.error) return NextResponse.json({ error: c.error }, { status: 400 });
+  if (c.error) return NextResponse.json({ error: c.error, code: "PRM-006" }, { status: 400 });
   const promo = await prisma.promotion.update({ where: { id }, data: c.data as never });
   await audit(g.restaurantId, { name: "Owner", role: "OWNER" as const }, "promo.update", `${promo.name} (${promo.kind} ${promo.value}, ${promo.active ? "on" : "off"})`, promo.id);
   return NextResponse.json({ success: true, promotion: promo });
@@ -123,5 +123,5 @@ export async function DELETE(request: NextRequest) {
   if (g.error) return g.error;
   const r = await prisma.promotion.deleteMany({ where: { id: request.nextUrl.searchParams.get("id") ?? "", restaurantId: g.restaurantId } });
   if (r.count) await audit(g.restaurantId, { name: "Owner", role: "OWNER" as const }, "promo.delete", "promotion deleted", request.nextUrl.searchParams.get("id"));
-  return r.count ? NextResponse.json({ success: true }) : NextResponse.json({ error: "Not found" }, { status: 404 });
+  return r.count ? NextResponse.json({ success: true }) : NextResponse.json({ error: "Not found", code: "PRM-004" }, { status: 404 });
 }

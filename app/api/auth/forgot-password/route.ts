@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { blockedResponse } from "@/lib/security";
+import { logAccess } from "@/lib/accessLog";
 import { rateLimit, clientIp } from "@/lib/rateLimit";
 
 /**
@@ -8,8 +10,15 @@ import { rateLimit, clientIp } from "@/lib/rateLimit";
  * password from the admin panel. Same answer whether or not the email exists.
  */
 export async function POST(request: NextRequest) {
+  {
+    const blocked = await blockedResponse(request.headers);
+    if (blocked) {
+      logAccess({ kind: "locked", detail: "Try refused: this address is blocked", headers: request.headers });
+      return blocked;
+    }
+  }
   if (!rateLimit(`forgot:${clientIp(request.headers)}`, 5, 15 * 60_000)) {
-    return NextResponse.json({ error: "Too many requests — try again later." }, { status: 429 });
+    return NextResponse.json({ error: "Too many requests — try again later.", code: "AUT-001" }, { status: 429 });
   }
   return NextResponse.json({
     success: true,

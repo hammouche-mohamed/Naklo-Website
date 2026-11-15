@@ -1,0 +1,614 @@
+# Naklo error codes
+
+Every error the app shows ends with its code, for example `(SUB-004)`. Ask the user for the code, find it here.
+
+Regenerate this file with `npm run errors:list`. Codes are never reused.
+
+
+## ACC
+
+| Code | HTTP | Where | What the user sees | What it means / what to do |
+|---|---|---|---|---|
+| `ACC-001` | 401 | admin/access | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `ACC-002` | 403 | admin/access | Forbidden | Signed in but not allowed (wrong role, or the restaurant is locked). |
+
+## ADD
+
+| Code | HTTP | Where | What the user sees | What it means / what to do |
+|---|---|---|---|---|
+| `ADD-001` | 401 | admin/addons | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `ADD-002` | 403 | admin/addons | Forbidden | Signed in but not allowed (wrong role, or the restaurant is locked). |
+| `ADD-003` | 403 | admin/addons | A custom domain is included in the top plan only, once you subscribe (not during the free trial). | Signed in but not allowed (wrong role, or the restaurant is locked). |
+| `ADD-004` | 400 | admin/addons | Enter a valid address like menu.myrestaurant.dz | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `ADD-005` | 400 | admin/addons | This address is reserved. | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `ADD-006` | 409 | admin/addons | This address is already used by another restaurant. | A conflict: it was already done, already used, or the state changed meanwhile. |
+| `ADD-007` | 429 | admin/addons | Too many requests. | Too many tries from the same person/IP. Wait a few minutes. |
+| `ADD-008` | 400 | admin/addons | Invalid request | The request was incomplete or invalid. Ask what they typed; fix the data. |
+
+## AUD
+
+| Code | HTTP | Where | What the user sees | What it means / what to do |
+|---|---|---|---|---|
+| `AUD-001` | 401 | admin/audit | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `AUD-002` | 403 | admin/audit | Forbidden | Signed in but not allowed (wrong role, or the restaurant is locked). |
+
+## AUT
+
+| Code | HTTP | Where | What the user sees | What it means / what to do |
+|---|---|---|---|---|
+| `AUT-001` | 429 | auth/forgot-password | Too many requests — try again later. | Too many tries from the same person/IP. Wait a few minutes. |
+| `AUT-002` | 429 | auth/login | Too many attempts — try again in a few minutes. | Too many tries from the same person/IP. Wait a few minutes. |
+| `AUT-003` | 400 | auth/login | Email and password are required | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `AUT-004` | 401 | auth/login | Invalid credentials | Not signed in, or the session ended. Ask them to sign in again. |
+| `AUT-005` | 401 | auth/login | Invalid credentials | Wrong password. 3 free tries, then a growing wait: 15 s, 60 s, 3 min, 5 min, 10 min, 15 min, 20 min, then +5 min each time (max 12 h). See lib/loginGuard.ts. |
+| `AUT-006` | 403 | auth/login | Your restaurant account has been suspended. Please contact Naklo support. | Signed in but not allowed (wrong role, or the restaurant is locked). |
+| `AUT-007` | 500 | auth/login | Server error | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
+| `AUT-008` | 401 | auth/select-role | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `AUT-009` | 429 | auth/select-role | Too many attempts — try again in a few minutes. | Too many tries from the same person/IP. Wait a few minutes. |
+| `AUT-010` | 400 | auth/select-role | Invalid role | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `AUT-011` | 400 | auth/select-role | Admin password is required | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `AUT-012` | 404 | auth/select-role | Restaurant not found | The thing no longer exists (deleted, or wrong restaurant). |
+| `AUT-013` | 400 | auth/select-role | Choose your account and enter your code | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `AUT-014` | 400 | auth/select-role | … code is required | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `AUT-015` | 500 | auth/select-role | Failed to select role | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
+| `AUT-016` | 429 | auth/signup | Too many attempts — try again later. | Too many tries from the same person/IP. Wait a few minutes. |
+| `AUT-017` | 400 | auth/signup | Please fill in your restaurant and your name. | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `AUT-018` | 400 | auth/signup | Enter a valid e-mail address. | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `AUT-019` | 400 | auth/signup | Password: at least 8 characters. | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `AUT-020` | 409 | auth/signup | This e-mail already has an account. | A conflict: it was already done, already used, or the state changed meanwhile. |
+| `AUT-021` | 500 | auth/signup | Something went wrong. Please try again. | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
+| `AUT-022` | 401 | auth/waiters | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `AUT-023` | 429 | auth/login | lockMessage(wait) | The account is waiting after wrong passwords (15 s, 60 s, 3 min ... ). Even the right password is refused until the wait ends. The user sees a live countdown. The wait lives in memory: restarting the server clears it. |
+| `AUT-024` | 429 | auth/select-role | lockMessage(lockedMs) | Same wait, for the role / staff-code step (kitchen code, waiter code, admin password). |
+
+## BKP
+
+| Code | HTTP | Where | What the user sees | What it means / what to do |
+|---|---|---|---|---|
+| `BKP-001` | 401 | admin-panel/backups/[kind]/[name] | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `BKP-002` | 429 | admin-panel/backups/[kind]/[name] | Too many downloads, try again later. | Too many tries from the same person/IP. Wait a few minutes. |
+| `BKP-003` | 404 | admin-panel/backups/[kind]/[name] | Not found | The thing no longer exists (deleted, or wrong restaurant). |
+| `BKP-004` | 401 | admin-panel/backups | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `BKP-005` | 401 | admin-panel/backups | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `BKP-006` | 429 | admin-panel/backups | Too many backups requested, try again later. | Too many tries from the same person/IP. Wait a few minutes. |
+| `BKP-007` | 500 | admin-panel/backups | r.error ?? "Backup failed | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
+
+## BRN
+
+| Code | HTTP | Where | What the user sees | What it means / what to do |
+|---|---|---|---|---|
+| `BRN-001` | 401 | admin/branches | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `BRN-002` | 403 | admin/branches | Forbidden | Signed in but not allowed (wrong role, or the restaurant is locked). |
+| `BRN-003` | 404 | admin/branches | Not found | The thing no longer exists (deleted, or wrong restaurant). |
+| `BRN-004` | 400 | admin/branches | Name required | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `BRN-005` | 404 | admin/branches | Not found | The thing no longer exists (deleted, or wrong restaurant). |
+| `BRN-006` | 401 | admin/branches/switch | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `BRN-007` | 403 | admin/branches/switch | Forbidden | Signed in but not allowed (wrong role, or the restaurant is locked). |
+| `BRN-008` | 403 | admin/branches/switch | This branch does not belong to your business. | Signed in but not allowed (wrong role, or the restaurant is locked). |
+
+## CRN
+
+| Code | HTTP | Where | What the user sees | What it means / what to do |
+|---|---|---|---|---|
+| `CRN-001` | 401 | cron/check-subscriptions | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `CRN-002` | 500 | cron/check-subscriptions | Server error | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
+
+## CSH
+
+| Code | HTTP | Where | What the user sees | What it means / what to do |
+|---|---|---|---|---|
+| `CSH-001` | 401 | admin/cash | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `CSH-002` | 403 | admin/cash | Forbidden | Signed in but not allowed (wrong role, or the restaurant is locked). |
+| `CSH-003` | 409 | admin/cash | The register is already open. | A conflict: it was already done, already used, or the state changed meanwhile. |
+| `CSH-004` | 409 | admin/cash | No open register. | A conflict: it was already done, already used, or the state changed meanwhile. |
+| `CSH-005` | 400 | admin/cash | Enter the cash you counted. | The request was incomplete or invalid. Ask what they typed; fix the data. |
+
+## CUS
+
+| Code | HTTP | Where | What the user sees | What it means / what to do |
+|---|---|---|---|---|
+| `CUS-001` | 401 | admin/customers | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `CUS-002` | 403 | admin/customers | Forbidden | Signed in but not allowed (wrong role, or the restaurant is locked). |
+| `CUS-003` | 404 | admin/customers | Not found | The thing no longer exists (deleted, or wrong restaurant). |
+
+## DSH
+
+| Code | HTTP | Where | What the user sees | What it means / what to do |
+|---|---|---|---|---|
+| `DSH-001` | 401 | admin/dashboard/analytics/export | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `DSH-002` | 403 | admin/dashboard/analytics/export | Forbidden | Signed in but not allowed (wrong role, or the restaurant is locked). |
+| `DSH-003` | 500 | admin/dashboard/analytics/export | Server error | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
+| `DSH-004` | 401 | admin/dashboard/analytics | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `DSH-005` | 500 | admin/dashboard/analytics | Server error | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
+| `DSH-006` | 401 | admin/dashboard | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `DSH-007` | 500 | admin/dashboard | Server error | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
+
+## GWY
+
+| Code | HTTP | Where | What the user sees | What it means / what to do |
+|---|---|---|---|---|
+| `GWY-001` | 429 | proxy.ts (gateway) | Too many requests — slow down. | One IP sent too many requests in a minute. Wait; if it is a restaurant behind one router, raise the limit in proxy.ts. |
+| `GWY-002` | 403 | proxy.ts (gateway) | Forbidden | A request came from another website (cross-site). Normal for attackers; for a user it means an extension/proxy changed the Origin header. |
+| `GWY-003` | 413 | proxy.ts (gateway) | Payload too large | A request body was too large (more than the size allowed for that route). |
+| `GWY-004` | 401 | proxy.ts (gateway) | Unauthorized | No session on a protected API: signed out or the cookie expired. |
+| `GWY-005` | 401 | proxy.ts (gateway) | Session expired, please sign in again. | The session is no longer valid (password changed, restaurant removed, or token expired). Sign in again. |
+| `GWY-006` | 402 | proxy.ts (gateway) | Subscription ended or paused | The restaurant is locked: subscription not paid after the 5-day grace period, or paused. Only the payment page works. Pay (or approve their payment) to unlock. |
+| `GWY-007` | 403 | proxy.ts (gateway) | Select a role first | Signed in but no role chosen yet (after an unlock the owner must pick a role and type the admin password again). |
+| `GWY-008` | 403 | proxy.ts (gateway) | Forbidden | This role is not allowed on this area (e.g. a waiter on an owner page). |
+
+## HOK
+
+| Code | HTTP | Where | What the user sees | What it means / what to do |
+|---|---|---|---|---|
+| `HOK-001` | 403 | webhooks/chargily | Invalid signature | A request to the Chargily webhook had a wrong or missing signature. Either someone is probing the URL, or CHARGILY_SECRET_KEY in .env is not the key of the account that sends the events (test key vs live key). Real payments are NOT lost: the owner's return page and the daily job settle them anyway. |
+| `HOK-002` | 400 | webhooks/chargily | Invalid payload | The webhook body was not valid JSON. |
+| `HOK-003` | 500 | webhooks/chargily | Server error | The webhook failed on our side (database or Chargily API unreachable). Chargily will retry. Look for [CHARGILY_WEBHOOK] in the log. |
+
+## ING
+
+| Code | HTTP | Where | What the user sees | What it means / what to do |
+|---|---|---|---|---|
+| `ING-001` | 401 | admin/ingredients | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `ING-002` | 403 | admin/ingredients | Forbidden | Signed in but not allowed (wrong role, or the restaurant is locked). |
+| `ING-003` | 403 | admin/ingredients | Forbidden | Signed in but not allowed (wrong role, or the restaurant is locked). |
+| `ING-004` | 400 | admin/ingredients | Name is required | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `ING-005` | 409 | admin/ingredients | This ingredient already exists. | A conflict: it was already done, already used, or the state changed meanwhile. |
+| `ING-006` | 403 | admin/ingredients | Forbidden | Signed in but not allowed (wrong role, or the restaurant is locked). |
+| `ING-007` | 404 | admin/ingredients | Not found | The thing no longer exists (deleted, or wrong restaurant). |
+| `ING-008` | 400 | admin/ingredients | Name is required | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `ING-009` | 409 | admin/ingredients | This ingredient already exists. | A conflict: it was already done, already used, or the state changed meanwhile. |
+| `ING-010` | 403 | admin/ingredients | Forbidden | Signed in but not allowed (wrong role, or the restaurant is locked). |
+| `ING-011` | 404 | admin/ingredients | Not found | The thing no longer exists (deleted, or wrong restaurant). |
+| `ING-012` | 409 | admin/ingredients | Used in … dish(es). Remove it from them first. | A conflict: it was already done, already used, or the state changed meanwhile. |
+
+## INV
+
+| Code | HTTP | Where | What the user sees | What it means / what to do |
+|---|---|---|---|---|
+| `INV-001` | 401 | admin/inventory-usage | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `INV-002` | 401 | admin/inventory-usage | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `INV-003` | 403 | admin/inventory-usage | Only management can do this. | Signed in but not allowed (wrong role, or the restaurant is locked). |
+| `INV-004` | 400 | admin/inventory-usage | Missing ids | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `INV-005` | 404 | admin/inventory-usage | Invalid mapping or not found | The thing no longer exists (deleted, or wrong restaurant). |
+| `INV-006` | 401 | admin/inventory-usage | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `INV-007` | 403 | admin/inventory-usage | Only management can do this. | Signed in but not allowed (wrong role, or the restaurant is locked). |
+| `INV-008` | 404 | admin/inventory-usage | Not found | The thing no longer exists (deleted, or wrong restaurant). |
+| `INV-009` | 401 | admin/inventory/[id] | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `INV-010` | 404 | admin/inventory/[id] | Not found | The thing no longer exists (deleted, or wrong restaurant). |
+| `INV-011` | 401 | admin/inventory/[id] | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `INV-012` | 403 | admin/inventory/[id] | Only management can do this. | Signed in but not allowed (wrong role, or the restaurant is locked). |
+| `INV-013` | 404 | admin/inventory/[id] | Not found | The thing no longer exists (deleted, or wrong restaurant). |
+| `INV-014` | 401 | admin/inventory | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `INV-015` | 401 | admin/inventory | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `INV-016` | 403 | admin/inventory | Only management can do this. | Signed in but not allowed (wrong role, or the restaurant is locked). |
+| `INV-017` | 400 | admin/inventory | Name required | The request was incomplete or invalid. Ask what they typed; fix the data. |
+
+## KIT
+
+| Code | HTTP | Where | What the user sees | What it means / what to do |
+|---|---|---|---|---|
+| `KIT-001` | 400 | kitchen/notifications | Invalid request | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `KIT-002` | 400 | kitchen/notifications | Restaurant ID required | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `KIT-003` | 404 | kitchen/notifications | Table not found | The thing no longer exists (deleted, or wrong restaurant). |
+| `KIT-004` | 500 | kitchen/notifications | Server error | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
+| `KIT-005` | 401 | kitchen/orders/[id] | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `KIT-006` | 400 | kitchen/orders/[id] | Invalid status | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `KIT-007` | 404 | kitchen/orders/[id] | Order not found | The thing no longer exists (deleted, or wrong restaurant). |
+| `KIT-008` | 400 | kitchen/orders/[id] | This order is not being prepared. | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `KIT-009` | 403 | kitchen/orders/[id] | Only management can change a paid or prepared order. | Signed in but not allowed (wrong role, or the restaurant is locked). |
+| `KIT-010` | 400 | kitchen/orders/[id] | Cannot change order from "…" to "…" | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `KIT-011` | 500 | kitchen/orders/[id] | Server error | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
+| `KIT-012` | 401 | kitchen/orders | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `KIT-013` | 500 | kitchen/orders | Server error | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
+| `KIT-014` | 401 | kitchen/prep-list | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `KIT-015` | 500 | kitchen/prep-list | Server error | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
+| `KIT-016` | 401 | kitchen/stations | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+
+## LOG
+
+| Code | HTTP | Where | What the user sees | What it means / what to do |
+|---|---|---|---|---|
+| `LOG-001` | 401 | admin-panel/logs | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+
+## MNU
+
+| Code | HTTP | Where | What the user sees | What it means / what to do |
+|---|---|---|---|---|
+| `MNU-001` | 401 | admin/menu/categories | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `MNU-002` | 403 | admin/menu/categories | Forbidden | Signed in but not allowed (wrong role, or the restaurant is locked). |
+| `MNU-003` | 400 | admin/menu/categories | Name is required | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `MNU-004` | 500 | admin/menu/categories | Server error | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
+| `MNU-005` | 404 | admin/menu/categories | Category not found | The thing no longer exists (deleted, or wrong restaurant). |
+| `MNU-006` | 500 | admin/menu/categories | Server error | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
+| `MNU-007` | 404 | admin/menu/categories | Category not found | The thing no longer exists (deleted, or wrong restaurant). |
+| `MNU-008` | 500 | admin/menu/categories | Server error | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
+| `MNU-009` | 401 | admin/menu/import | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `MNU-010` | 403 | admin/menu/import | Forbidden | Signed in but not allowed (wrong role, or the restaurant is locked). |
+| `MNU-011` | 400 | admin/menu/import | Nothing to import. | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `MNU-012` | 401 | admin/menu/items/[id] | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `MNU-013` | 404 | admin/menu/items/[id] | Item not found | The thing no longer exists (deleted, or wrong restaurant). |
+| `MNU-014` | 403 | admin/menu/items/[id] | Invalid category | Signed in but not allowed (wrong role, or the restaurant is locked). |
+| `MNU-015` | 403 | admin/menu/items/[id] | Invalid station | Signed in but not allowed (wrong role, or the restaurant is locked). |
+| `MNU-016` | 500 | admin/menu/items/[id] | Server error | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
+| `MNU-017` | 401 | admin/menu/items/[id] | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `MNU-018` | 403 | admin/menu/items/[id] | Forbidden | Signed in but not allowed (wrong role, or the restaurant is locked). |
+| `MNU-019` | 404 | admin/menu/items/[id] | Item not found | The thing no longer exists (deleted, or wrong restaurant). |
+| `MNU-020` | 500 | admin/menu/items/[id] | Server error | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
+| `MNU-021` | 401 | admin/menu/items | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `MNU-022` | 403 | admin/menu/items | Forbidden | Signed in but not allowed (wrong role, or the restaurant is locked). |
+| `MNU-023` | 400 | admin/menu/items | Name and category are required | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `MNU-024` | 403 | admin/menu/items | Invalid category | Signed in but not allowed (wrong role, or the restaurant is locked). |
+| `MNU-025` | 403 | admin/menu/items | Invalid station | Signed in but not allowed (wrong role, or the restaurant is locked). |
+| `MNU-026` | 500 | admin/menu/items | Server error | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
+| `MNU-027` | 401 | admin/menu | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `MNU-028` | 500 | admin/menu | Server error | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
+
+## MNY
+
+| Code | HTTP | Where | What the user sees | What it means / what to do |
+|---|---|---|---|---|
+| `MNY-001` | 401 | admin-panel/money | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+
+## NTF
+
+| Code | HTTP | Where | What the user sees | What it means / what to do |
+|---|---|---|---|---|
+| `NTF-001` | 401 | admin/notifications | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `NTF-002` | 500 | admin/notifications | Server error | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
+| `NTF-003` | 401 | admin/notifications | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `NTF-004` | 400 | admin/notifications | Sign in with your waiter account to take this. | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `NTF-005` | 404 | admin/notifications | Not found | The thing no longer exists (deleted, or wrong restaurant). |
+| `NTF-006` | 409 | admin/notifications | A colleague already took this. | A conflict: it was already done, already used, or the state changed meanwhile. |
+| `NTF-007` | 400 | admin/notifications | Invalid request | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `NTF-008` | 500 | admin/notifications | Server error | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
+| `NTF-009` | 401 | admin/notifications | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `NTF-010` | 401 | admin/notifications | Invalid session restaurant | Not signed in, or the session ended. Ask them to sign in again. |
+| `NTF-011` | 400 | admin/notifications | Invalid announcement payload | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `NTF-012` | 500 | admin/notifications | Failed to create announcement. Restaurant not found or invalid notification configuration. | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
+| `NTF-013` | 401 | admin/notifications | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `NTF-014` | 500 | admin/notifications | Server error | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
+| `NTF-015` | 500 | admin/notifications | message | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
+
+## ONB
+
+| Code | HTTP | Where | What the user sees | What it means / what to do |
+|---|---|---|---|---|
+| `ONB-001` | 401 | admin/onboarding | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `ONB-002` | 403 | admin/onboarding | Forbidden | Signed in but not allowed (wrong role, or the restaurant is locked). |
+
+## ORD
+
+| Code | HTTP | Where | What the user sees | What it means / what to do |
+|---|---|---|---|---|
+| `ORD-001` | 429 | orders/[id]/review | Too many attempts — try again later. | Too many tries from the same person/IP. Wait a few minutes. |
+| `ORD-002` | 400 | orders/[id]/review | Rating must be 1 to 5 | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `ORD-003` | 404 | orders/[id]/review | Order not found | The thing no longer exists (deleted, or wrong restaurant). |
+| `ORD-004` | 409 | orders/[id]/review | You can rate once your order has been served. | A conflict: it was already done, already used, or the state changed meanwhile. |
+| `ORD-005` | 409 | orders/[id]/review | Already rated | A conflict: it was already done, already used, or the state changed meanwhile. |
+| `ORD-006` | 500 | orders/[id]/review | Server error | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
+| `ORD-007` | 429 | orders/[id] | Too many requests | Too many tries from the same person/IP. Wait a few minutes. |
+| `ORD-008` | 404 | orders/[id] | Order not found | The thing no longer exists (deleted, or wrong restaurant). |
+| `ORD-009` | 500 | orders/[id] | Server error | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
+| `ORD-010` | 429 | orders/[id] | Too many requests | Too many tries from the same person/IP. Wait a few minutes. |
+| `ORD-011` | 404 | orders/[id] | Order not found | The thing no longer exists (deleted, or wrong restaurant). |
+| `ORD-012` | 400 | orders/[id] | Order can only be cancelled before kitchen starts preparing | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `ORD-013` | 401 | orders/[id] | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `ORD-014` | 403 | orders/[id] | Payments are handled by management. | Signed in but not allowed (wrong role, or the restaurant is locked). |
+| `ORD-015` | 400 | orders/[id] | Order already paid | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `ORD-016` | 400 | orders/[id] | Order is not ready for payment yet | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `ORD-017` | 400 | orders/[id] | Order already paid | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `ORD-018` | 400 | orders/[id] | Invalid action | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `ORD-019` | 500 | orders/[id] | Server error | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
+| `ORD-020` | 401 | orders | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `ORD-021` | 403 | orders | Forbidden | Signed in but not allowed (wrong role, or the restaurant is locked). |
+| `ORD-022` | 500 | orders | Server error | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
+| `ORD-023` | 429 | orders | Too many orders — please wait a moment. | Too many tries from the same person/IP. Wait a few minutes. |
+| `ORD-024` | 400 | orders | Invalid order data | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `ORD-025` | 429 | orders | Too many orders right now — please ask the staff. | Too many tries from the same person/IP. Wait a few minutes. |
+| `ORD-026` | 400 | orders | Table required for dine-in orders | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `ORD-027` | 404 | orders | Restaurant not found | The thing no longer exists (deleted, or wrong restaurant). |
+| `ORD-028` | 403 | orders | Online ordering is unavailable for this restaurant right now. | Signed in but not allowed (wrong role, or the restaurant is locked). |
+| `ORD-029` | 403 | orders | The restaurant is currently closed. | Signed in but not allowed (wrong role, or the restaurant is locked). |
+| `ORD-030` | 404 | orders | Table not found | The thing no longer exists (deleted, or wrong restaurant). |
+| `ORD-031` | 429 | orders | Too many attempts | Too many tries from the same person/IP. Wait a few minutes. |
+| `ORD-032` | 400 | orders | This promo code is not valid. | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `ORD-033` | 409 | orders | A dish in your order no longer exists — please refresh the menu. | A conflict: it was already done, already used, or the state changed meanwhile. |
+| `ORD-034` | 409 | orders | … is sold out. | A conflict: it was already done, already used, or the state changed meanwhile. |
+| `ORD-035` | 409 | orders | … is no longer available — please refresh the menu. | A conflict: it was already done, already used, or the state changed meanwhile. |
+| `ORD-036` | 409 | orders | … is unavailable: … is sold out. | A conflict: it was already done, already used, or the state changed meanwhile. |
+| `ORD-037` | 400 | orders | Unknown size for …. | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `ORD-038` | 400 | orders | … can't be removed from …. | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `ORD-039` | 500 | orders | Server error | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
+
+## PAY
+
+| Code | HTTP | Where | What the user sees | What it means / what to do |
+|---|---|---|---|---|
+| `PAY-001` | 401 | admin-panel/invoices/[id] | Unauthorized | Not signed in as super admin while approving/rejecting an invoice. |
+| `PAY-002` | 404 | admin-panel/invoices/[id] | Invoice not found | The invoice does not exist (deleted restaurant?). |
+| `PAY-003` | 409 | admin-panel/invoices/[id] | This request was already handled. | Approve/reject on a request that was already approved/rejected (second admin or double click). Nothing changed; refresh the list. |
+| `PAY-004` | 409 | admin-panel/invoices/[id] | This request was already handled. | Reject on a request already handled. Nothing changed. |
+| `PAY-005` | 400 | admin-panel/invoices/[id] | Invalid action | Bad action sent (not approve/reject). A bug in the panel if you see it. |
+| `PAY-006` | 409 | admin-panel/invoices/[id] | This request was already handled. | Two approvals at the same moment: only the first counted. The subscription was extended once. Safe. |
+| `PAY-007` | 500 | admin-panel/invoices/[id] | Server error | Approving failed in the database. NOTHING was saved (all-or-nothing); the request is still pending. Look for [APPROVE_INVOICE] in the log, then approve again, or set plan/days by hand. |
+| `PAY-008` | 404 | admin-panel/invoices/[id] | Invoice not found | The invoice disappeared while approving it. |
+
+## PCK
+
+| Code | HTTP | Where | What the user sees | What it means / what to do |
+|---|---|---|---|---|
+| `PCK-001` | 401 | admin/packs | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `PCK-002` | 403 | admin/packs | Forbidden | Signed in but not allowed (wrong role, or the restaurant is locked). |
+| `PCK-003` | 404 | admin/packs | Pack not found | The thing no longer exists (deleted, or wrong restaurant). |
+| `PCK-004` | 404 | admin/packs | Pack not found | The thing no longer exists (deleted, or wrong restaurant). |
+| `PCK-005` | 400 | admin/packs | c.error | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `PCK-006` | 400 | admin/packs | c.error | The request was incomplete or invalid. Ask what they typed; fix the data. |
+
+## PLN
+
+| Code | HTTP | Where | What the user sees | What it means / what to do |
+|---|---|---|---|---|
+| `PLN-001` | 500 | plans | Failed to fetch plans | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
+| `PLN-002` | 401 | plans | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `PLN-003` | 400 | plans | Plan name is required | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `PLN-004` | 500 | plans | Failed to create plan | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
+| `PLN-005` | 401 | plans | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `PLN-006` | 400 | plans | Plan ID is required | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `PLN-007` | 500 | plans | Failed to update plan | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
+| `PLN-008` | 401 | plans | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `PLN-009` | 400 | plans | Plan ID is required | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `PLN-010` | 409 | plans | … restaurant(s) are on this plan — move them first. | A conflict: it was already done, already used, or the state changed meanwhile. |
+| `PLN-011` | 500 | plans | Failed to delete plan | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
+
+## PLT
+
+| Code | HTTP | Where | What the user sees | What it means / what to do |
+|---|---|---|---|---|
+| `PLT-001` | 401 | admin-panel/dashboard | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `PLT-002` | 500 | admin-panel/dashboard | Server error | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
+| `PLT-003` | 401 | admin-panel/errors | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `PLT-004` | 401 | admin-panel/errors | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `PLT-005` | 404 | admin-panel/errors | Not found | The thing no longer exists (deleted, or wrong restaurant). |
+| `PLT-006` | 401 | admin-panel/errors | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `PLT-007` | 401 | admin-panel/overview | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `PLT-008` | 500 | admin-panel/overview | Server error | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
+| `PLT-009` | 401 | admin-panel/platform | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `PLT-010` | 401 | admin-panel/platform | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `PLT-011` | 401 | admin-panel/platform | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `PLT-012` | 400 | admin-panel/platform | Enter a valid e-mail address | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `PLT-013` | 400 | admin-panel/platform | Invalid action | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `PLT-014` | 502 | admin-panel/platform | res.error \|\| "Send failed |  |
+
+## PRM
+
+| Code | HTTP | Where | What the user sees | What it means / what to do |
+|---|---|---|---|---|
+| `PRM-001` | 401 | admin/promotions | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `PRM-002` | 403 | admin/promotions | Forbidden | Signed in but not allowed (wrong role, or the restaurant is locked). |
+| `PRM-003` | 404 | admin/promotions | Not found | The thing no longer exists (deleted, or wrong restaurant). |
+| `PRM-004` | 404 | admin/promotions | Not found | The thing no longer exists (deleted, or wrong restaurant). |
+| `PRM-005` | 400 | admin/promotions | c.error | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `PRM-006` | 400 | admin/promotions | c.error | The request was incomplete or invalid. Ask what they typed; fix the data. |
+
+## REV
+
+| Code | HTTP | Where | What the user sees | What it means / what to do |
+|---|---|---|---|---|
+| `REV-001` | 401 | admin/reviews | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `REV-002` | 403 | admin/reviews | Forbidden | Signed in but not allowed (wrong role, or the restaurant is locked). |
+| `REV-003` | 404 | admin/reviews | Not found | The thing no longer exists (deleted, or wrong restaurant). |
+
+## RMG
+
+| Code | HTTP | Where | What the user sees | What it means / what to do |
+|---|---|---|---|---|
+| `RMG-001` | 401 | admin-panel/restaurants/[id]/access | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `RMG-002` | 404 | admin-panel/restaurants/[id]/access | Not found | The thing no longer exists (deleted, or wrong restaurant). |
+| `RMG-003` | 401 | admin-panel/restaurants/[id]/access | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `RMG-004` | 404 | admin-panel/restaurants/[id]/access | Restaurant not found | The thing no longer exists (deleted, or wrong restaurant). |
+| `RMG-005` | 404 | admin-panel/restaurants/[id]/access | Waiter not found | The thing no longer exists (deleted, or wrong restaurant). |
+| `RMG-006` | 400 | admin-panel/restaurants/[id]/access | Invalid e-mail address | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `RMG-007` | 404 | admin-panel/restaurants/[id]/access | This restaurant has no owner account. | The thing no longer exists (deleted, or wrong restaurant). |
+| `RMG-008` | 409 | admin-panel/restaurants/[id]/access | This e-mail already has an account. | A conflict: it was already done, already used, or the state changed meanwhile. |
+| `RMG-009` | 400 | admin-panel/restaurants/[id]/access | Invalid action | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `RMG-010` | 500 | admin-panel/restaurants/[id]/access | Server error | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
+| `RMG-011` | 401 | admin-panel/restaurants/[id]/limits | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `RMG-012` | 404 | admin-panel/restaurants/[id]/limits | Not found | The thing no longer exists (deleted, or wrong restaurant). |
+| `RMG-013` | 401 | admin-panel/restaurants/[id]/limits | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `RMG-014` | 404 | admin-panel/restaurants/[id]/limits | Restaurant not found | The thing no longer exists (deleted, or wrong restaurant). |
+| `RMG-015` | 400 | admin-panel/restaurants/[id]/limits | This restaurant has no plan. | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `RMG-016` | 400 | admin-panel/restaurants/[id]/limits | This plan is already unlimited. | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `RMG-017` | 401 | admin-panel/restaurants/[id] | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `RMG-018` | 404 | admin-panel/restaurants/[id] | Restaurant not found | The thing no longer exists (deleted, or wrong restaurant). |
+| `RMG-019` | 404 | admin-panel/restaurants/[id] | Plan not found | The thing no longer exists (deleted, or wrong restaurant). |
+| `RMG-020` | 400 | admin-panel/restaurants/[id] | Invalid billing e-mail | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `RMG-021` | 500 | admin-panel/restaurants/[id] | Server error | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
+| `RMG-022` | 401 | admin-panel/restaurants/[id] | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `RMG-023` | 404 | admin-panel/restaurants/[id] | Restaurant not found | The thing no longer exists (deleted, or wrong restaurant). |
+| `RMG-024` | 400 | admin-panel/restaurants/[id] | Confirmation does not match. | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `RMG-025` | 500 | admin-panel/restaurants/[id] | Server error | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
+| `RMG-026` | 401 | admin-panel/restaurants | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `RMG-027` | 401 | admin-panel/restaurants | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `RMG-028` | 400 | admin-panel/restaurants | Name, owner name and a valid email are required. | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `RMG-029` | 400 | admin-panel/restaurants | This email already has an account. | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `RMG-030` | 400 | admin-panel/restaurants | Create a plan first. | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `RMG-031` | 500 | admin-panel/restaurants | Server error | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
+
+## RST
+
+| Code | HTTP | Where | What the user sees | What it means / what to do |
+|---|---|---|---|---|
+| `RST-001` | 429 | restaurants/[slug]/menu | Too many requests | Too many tries from the same person/IP. Wait a few minutes. |
+| `RST-002` | 404 | restaurants/[slug]/menu | Restaurant not found | The thing no longer exists (deleted, or wrong restaurant). |
+| `RST-003` | 403 | restaurants/[slug]/menu | unavailable | Signed in but not allowed (wrong role, or the restaurant is locked). |
+| `RST-004` | 500 | restaurants/[slug]/menu | Server error | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
+| `RST-005` | 429 | restaurants/[slug]/promo | Too many attempts | Too many tries from the same person/IP. Wait a few minutes. |
+| `RST-006` | 429 | restaurants/[slug]/promo | Too many attempts | Too many tries from the same person/IP. Wait a few minutes. |
+
+## RSV
+
+| Code | HTTP | Where | What the user sees | What it means / what to do |
+|---|---|---|---|---|
+| `RSV-001` | 401 | admin/reservations | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `RSV-002` | 401 | admin/reservations | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `RSV-003` | 400 | admin/reservations | Name and date/time are required | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `RSV-004` | 404 | admin/reservations | Table not found | The thing no longer exists (deleted, or wrong restaurant). |
+| `RSV-005` | 401 | admin/reservations | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `RSV-006` | 404 | admin/reservations | Not found | The thing no longer exists (deleted, or wrong restaurant). |
+| `RSV-007` | 404 | admin/reservations | Table not found | The thing no longer exists (deleted, or wrong restaurant). |
+| `RSV-008` | 401 | admin/reservations | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `RSV-009` | 404 | admin/reservations | Not found | The thing no longer exists (deleted, or wrong restaurant). |
+
+## SEC
+
+| Code | HTTP | Where | What the user sees | What it means / what to do |
+|---|---|---|---|---|
+| `SEC-001` | 401 | admin-panel/security | Unauthorized | Not signed in as super admin (reading the security page). |
+| `SEC-002` | 401 | admin-panel/security | Unauthorized | Not signed in as super admin (security action). |
+| `SEC-003` | 400 | admin-panel/security | Enter an address to block. | No address given to block (or the address is empty / 'local'). |
+| `SEC-004` | 409 | admin-panel/security | That is YOUR current address: blocking it would lock you out. | You tried to block YOUR OWN current address, which would lock you out. |
+| `SEC-005` | 400 | admin-panel/security | Enter a valid e-mail address. | The security alert e-mail address is not valid. |
+| `SEC-007` | 400 | admin-panel/security | Invalid action | Unknown action sent to the security API (a bug if you see it). |
+| `SEC-008` | 500 | admin-panel/security | Server error | Server error in the security API (database). Look for [SECURITY_API] in the log. |
+
+## SES
+
+| Code | HTTP | Where | What the user sees | What it means / what to do |
+|---|---|---|---|---|
+| `SES-001` | 401 | admin/sessions | Unauthorized | Not signed in (device list). |
+| `SES-002` | 403 | admin/sessions | Forbidden | Only the owner can see the connected devices. |
+| `SES-003` | 401 | admin/sessions | Unauthorized | Not signed in (sign-out of a device). |
+| `SES-004` | 403 | admin/sessions | Forbidden | Only the owner can sign devices out. |
+| `SES-005` | 404 | admin/sessions | Not found | That device is not in this restaurant (or was already signed out). |
+
+## SET
+
+| Code | HTTP | Where | What the user sees | What it means / what to do |
+|---|---|---|---|---|
+| `SET-001` | 401 | admin/settings | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `SET-002` | 404 | admin/settings | Restaurant not found | The thing no longer exists (deleted, or wrong restaurant). |
+| `SET-003` | 500 | admin/settings | Server error | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
+| `SET-004` | 401 | admin/settings | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `SET-005` | 403 | admin/settings | Forbidden | Signed in but not allowed (wrong role, or the restaurant is locked). |
+| `SET-006` | 400 | admin/settings | A code is 4 to 12 letters or digits. | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `SET-007` | 400 | admin/settings | A code is 4 to 12 letters or digits. | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `SET-008` | 400 | admin/settings | Password must be at least 8 characters. | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `SET-009` | 409 | admin/settings | This code is already used. Choose another one. | A conflict: it was already done, already used, or the state changed meanwhile. |
+| `SET-010` | 400 | admin/settings | This access code is already used by another restaurant — choose another one. | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `SET-011` | 500 | admin/settings | Server error | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
+
+## STF
+
+| Code | HTTP | Where | What the user sees | What it means / what to do |
+|---|---|---|---|---|
+| `STF-001` | 403 | admin/waiters | Your plan allows … waiter account(s). Upgrade your plan to add more. | Signed in but not allowed (wrong role, or the restaurant is locked). |
+| `STF-002` | 401 | admin/waiters | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `STF-003` | 403 | admin/waiters | Forbidden | Signed in but not allowed (wrong role, or the restaurant is locked). |
+| `STF-004` | 400 | admin/waiters | Name required | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `STF-005` | 400 | admin/waiters | Code must be 4 to 12 characters | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `STF-006` | 400 | admin/waiters | This code is already used by another waiter | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `STF-007` | 404 | admin/waiters | Not found | The thing no longer exists (deleted, or wrong restaurant). |
+| `STF-008` | 400 | admin/waiters | Code must be 4 to 12 characters | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `STF-009` | 400 | admin/waiters | This code is already used by another waiter | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `STF-010` | 404 | admin/waiters | Not found | The thing no longer exists (deleted, or wrong restaurant). |
+
+## STN
+
+| Code | HTTP | Where | What the user sees | What it means / what to do |
+|---|---|---|---|---|
+| `STN-001` | 401 | admin/stations | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `STN-002` | 403 | admin/stations | Forbidden | Signed in but not allowed (wrong role, or the restaurant is locked). |
+| `STN-003` | 400 | admin/stations | Name required | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `STN-004` | 400 | admin/stations | A station with this name already exists | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `STN-005` | 400 | admin/stations | Name required | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `STN-006` | 404 | admin/stations | Not found | The thing no longer exists (deleted, or wrong restaurant). |
+| `STN-007` | 404 | admin/stations | Not found | The thing no longer exists (deleted, or wrong restaurant). |
+
+## SUB
+
+| Code | HTTP | Where | What the user sees | What it means / what to do |
+|---|---|---|---|---|
+| `SUB-001` | 401 | admin/subscription | Unauthorized | Owner's session ended while opening Subscription. Sign in again. |
+| `SUB-002` | 404 | admin/subscription | Restaurant not found | The restaurant of this session was deleted. Check it in the platform panel. |
+| `SUB-003` | 500 | admin/subscription | Server error | Loading the subscription page failed (database). Look for [GET_SUBSCRIPTION] in the server log; check /api/health. |
+| `SUB-004` | 401 | admin/subscription | Unauthorized | Owner's session ended while sending a payment request. Sign in again. |
+| `SUB-005` | 403 | admin/subscription | Forbidden | A manager/waiter tried to pay or pause. Only the owner can. |
+| `SUB-006` | 404 | admin/subscription | Not found | Pause/resume: the restaurant record is missing. |
+| `SUB-007` | 400 | admin/subscription | Not paused. | Resume was pressed but the subscription is not paused (already resumed in another tab). |
+| `SUB-008` | 404 | admin/subscription | Plan not found | The plan the owner chose was deleted or renamed meanwhile. Ask them to reload. |
+| `SUB-009` | 409 | admin/subscription | You use … table(s) and … waiter account(s); … allows … and …. Choose a bigger plan or remove some first. | The chosen plan is smaller than what the restaurant uses (tables / waiters). They must remove some, or pick a bigger plan. You can also raise their limits in the platform panel. |
+| `SUB-010` | 409 | admin/subscription | Your subscription is active for … more day(s). You can renew in the last … days, or upgrade to a bigger plan now. | The owner tried to pay too early (outside the renewal window) or to take a smaller plan. Normal; they can renew in the last 7 days or upgrade now. To help them anyway, change the plan/days by hand in the platform panel. |
+| `SUB-011` | 409 | admin/subscription | A payment was already confirmed today. A second payment on the same day is not possible; an upgrade to a bigger plan is. | A second payment on the same day (not an upgrade). Check Invoices: the first one is probably fine. |
+| `SUB-013` | 500 | admin/subscription | Server error | Sending the payment request failed (database). Look for [POST_SUBSCRIPTION] in the server log. The client can retry; nothing was activated. |
+| `SUB-014` | 400 | admin/subscription | r.isTrial ? "A free trial can't be paused." : "Only an active | Pause pressed during the free trial. Not allowed. |
+| `SUB-016` | 503 | admin/subscription | Online payment is not available yet. Please contact us. | CHARGILY_SECRET_KEY is missing in .env, so the Pay button cannot open Chargily. Add the key and restart the server. |
+| `SUB-017` | 502 | admin/subscription | The payment page could not be opened. Nothing was charged. Please try again in a moment. | Chargily did not answer or refused to create the payment page (wrong key, Chargily down, amount refused). Nothing was charged and the invoice is marked failed. Look for [CHARGILY_CREATE] in the server log. |
+| `SUB-101` | 401 | admin/subscription/checkout | Unauthorized | Not signed in while checking a payment after coming back from Chargily. |
+| `SUB-102` | 404 | admin/subscription/checkout | Not found | That payment does not belong to this restaurant (or does not exist). |
+
+## SUP
+
+| Code | HTTP | Where | What the user sees | What it means / what to do |
+|---|---|---|---|---|
+| `SUP-001` | 401 | admin-panel/support | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `SUP-002` | 404 | admin-panel/support | Not found | The thing no longer exists (deleted, or wrong restaurant). |
+| `SUP-003` | 401 | admin-panel/support | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `SUP-004` | 400 | admin-panel/support | Write your reply first. | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `SUP-005` | 401 | admin-panel/support | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `SUP-006` | 404 | admin-panel/support | Not found | The thing no longer exists (deleted, or wrong restaurant). |
+| `SUP-007` | 401 | admin/support | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `SUP-008` | 403 | admin/support | Forbidden | Signed in but not allowed (wrong role, or the restaurant is locked). |
+| `SUP-009` | 404 | admin/support | Not found | The thing no longer exists (deleted, or wrong restaurant). |
+| `SUP-010` | 400 | admin/support | Write your message first. | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `SUP-011` | 404 | admin/support | Not found | The thing no longer exists (deleted, or wrong restaurant). |
+| `SUP-012` | 400 | admin/support | Give your message a subject. | The request was incomplete or invalid. Ask what they typed; fix the data. |
+
+## TBL
+
+| Code | HTTP | Where | What the user sees | What it means / what to do |
+|---|---|---|---|---|
+| `TBL-001` | 401 | admin/tables/[id] | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `TBL-002` | 400 | admin/tables/[id] | Invalid status | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `TBL-003` | 403 | admin/tables/[id] | Only management can do this. | Signed in but not allowed (wrong role, or the restaurant is locked). |
+| `TBL-004` | 400 | admin/tables/[id] | Invalid seats | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `TBL-005` | 400 | admin/tables/[id] | Invalid table number | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `TBL-006` | 404 | admin/tables/[id] | Table not found | The thing no longer exists (deleted, or wrong restaurant). |
+| `TBL-007` | 500 | admin/tables/[id] | Server error | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
+| `TBL-008` | 401 | admin/tables/[id] | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `TBL-009` | 403 | admin/tables/[id] | Only management can do this. | Signed in but not allowed (wrong role, or the restaurant is locked). |
+| `TBL-010` | 404 | admin/tables/[id] | Table not found | The thing no longer exists (deleted, or wrong restaurant). |
+| `TBL-011` | 409 | admin/tables/[id] | This table still has open orders. | A conflict: it was already done, already used, or the state changed meanwhile. |
+| `TBL-012` | 500 | admin/tables/[id] | Server error | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
+| `TBL-013` | 401 | admin/tables | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `TBL-014` | 404 | admin/tables | Restaurant not found | The thing no longer exists (deleted, or wrong restaurant). |
+| `TBL-015` | 500 | admin/tables | Server error | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
+| `TBL-016` | 401 | admin/tables | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `TBL-017` | 403 | admin/tables | Only management can do this. | Signed in but not allowed (wrong role, or the restaurant is locked). |
+| `TBL-018` | 400 | admin/tables | Table number required | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `TBL-019` | 404 | admin/tables | Restaurant not found | The thing no longer exists (deleted, or wrong restaurant). |
+| `TBL-020` | 403 | admin/tables | You have reached your plan limit of … tables. Upgrade your plan to add more. | Signed in but not allowed (wrong role, or the restaurant is locked). |
+| `TBL-021` | 500 | admin/tables | Server error | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
+| `TBL-022` | 401 | admin/tables/transfer | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `TBL-023` | 400 | admin/tables/transfer | Choose two different tables | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `TBL-024` | 404 | admin/tables/transfer | Table not found | The thing no longer exists (deleted, or wrong restaurant). |
+| `TBL-025` | 409 | admin/tables/transfer | That table is being cleaned. | A conflict: it was already done, already used, or the state changed meanwhile. |
+| `TBL-026` | 400 | admin/tables/transfer | Nothing to move: this table has no open order. | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `TBL-027` | 500 | admin/tables/transfer | Server error | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
+
+## TRF
+
+| Code | HTTP | Where | What the user sees | What it means / what to do |
+|---|---|---|---|---|
+| `TRF-001` | 401 | admin-panel/traffic | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+
+## UPL
+
+| Code | HTTP | Where | What the user sees | What it means / what to do |
+|---|---|---|---|---|
+| `UPL-001` | 401 | admin/upload | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `UPL-002` | 403 | admin/upload | Forbidden | Signed in but not allowed (wrong role, or the restaurant is locked). |
+| `UPL-003` | 400 | admin/upload | No file | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `UPL-004` | 415 | admin/upload | Use a JPG, PNG or WebP image. |  |
+| `UPL-005` | 413 | admin/upload | Image too large (3 MB max). | File or request too large. |
+| `UPL-006` | 415 | admin/upload | Invalid image file. |  |
+| `UPL-007` | 500 | admin/upload | Upload failed | Server or database problem. Look for this code in the server log (and /admin-panel errors). |

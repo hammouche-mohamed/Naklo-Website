@@ -13,11 +13,11 @@ async function isSuper(request: NextRequest) {
 
 /** Inbox: every restaurant's conversations, unread first (?id=... opens one conversation). */
 export async function GET(request: NextRequest) {
-  if (!(await isSuper(request))) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!(await isSuper(request))) return NextResponse.json({ error: "Unauthorized", code: "SUP-001" }, { status: 401 });
   const id = request.nextUrl.searchParams.get("id");
   if (id) {
     const thread = await prisma.supportThread.findUnique({ where: { id }, include: { messages: { orderBy: { createdAt: "asc" } }, restaurant: { select: { name: true, slug: true } } } });
-    if (!thread) return NextResponse.json({ error: "Not found" }, { status: 404 });
+    if (!thread) return NextResponse.json({ error: "Not found", code: "SUP-002" }, { status: 404 });
     await prisma.supportMessage.updateMany({ where: { threadId: id, sender: "OWNER", readByAdmin: false }, data: { readByAdmin: true } });
     return NextResponse.json({ thread });
   }
@@ -36,11 +36,11 @@ export async function GET(request: NextRequest) {
 
 /** Reply to a restaurant: they get an in-app alert, and an e-mail when e-mail is set up. */
 export async function POST(request: NextRequest) {
-  if (!(await isSuper(request))) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!(await isSuper(request))) return NextResponse.json({ error: "Unauthorized", code: "SUP-003" }, { status: 401 });
   const b = await request.json().catch(() => ({}));
   const body = typeof b.body === "string" ? b.body.trim().slice(0, 4000) : "";
   const thread = await prisma.supportThread.findUnique({ where: { id: String(b.threadId ?? "") }, include: { restaurant: { select: { id: true, name: true } } } });
-  if (!thread || !body) return NextResponse.json({ error: "Write your reply first." }, { status: 400 });
+  if (!thread || !body) return NextResponse.json({ error: "Write your reply first.", code: "SUP-004" }, { status: 400 });
   await prisma.$transaction([
     prisma.supportMessage.create({ data: { threadId: thread.id, sender: "ADMIN", body, readByAdmin: true } }),
     prisma.supportThread.update({ where: { id: thread.id }, data: { lastMessageAt: new Date() } }),
@@ -59,8 +59,8 @@ export async function POST(request: NextRequest) {
 
 /** Close or reopen a conversation. */
 export async function PATCH(request: NextRequest) {
-  if (!(await isSuper(request))) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!(await isSuper(request))) return NextResponse.json({ error: "Unauthorized", code: "SUP-005" }, { status: 401 });
   const b = await request.json().catch(() => ({}));
   const r = await prisma.supportThread.updateMany({ where: { id: String(b.id ?? "") }, data: { status: b.status === "closed" ? "closed" : "open" } });
-  return r.count ? NextResponse.json({ success: true }) : NextResponse.json({ error: "Not found" }, { status: 404 });
+  return r.count ? NextResponse.json({ success: true }) : NextResponse.json({ error: "Not found", code: "SUP-006" }, { status: 404 });
 }

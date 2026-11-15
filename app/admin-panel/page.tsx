@@ -12,6 +12,10 @@ import PlatformSettingsTab from "@/components/admin-panel/PlatformSettingsTab";
 import MessagesTab from "@/components/admin-panel/MessagesTab";
 import ErrorsTab from "@/components/admin-panel/ErrorsTab";
 import BackupsTab from "@/components/admin-panel/BackupsTab";
+import MoneyTab from "@/components/admin-panel/MoneyTab";
+import JournalTab from "@/components/admin-panel/JournalTab";
+import TrafficTab from "@/components/admin-panel/TrafficTab";
+import SecurityTab from "@/components/admin-panel/SecurityTab";
 
 /* Platform admin (you): every restaurant, every payment, every plan. French UI. */
 
@@ -64,7 +68,7 @@ interface Overview {
   plans: Plan[];
   invoices: Invoice[];
 }
-type Tab = "dashboard" | "restaurants" | "payments" | "plans" | "messages" | "errors" | "backups" | "settings";
+type Tab = "dashboard" | "restaurants" | "payments" | "traffic" | "journal" | "security" | "plans" | "messages" | "errors" | "backups" | "settings";
 
 const da = (n: number) => `${new Intl.NumberFormat("fr-DZ", { numberingSystem: "latn" }).format(n)} DA`;
 const day = (iso: string | null) => (iso ? new Intl.DateTimeFormat("fr-DZ", { day: "numeric", month: "short", year: "numeric", numberingSystem: "latn" }).format(new Date(iso)) : "—");
@@ -108,6 +112,17 @@ export default function PlatformAdminPage() {
   const toast = useStaffToast();
   const [data, setData] = useState<Overview | null>(null);
   const [tab, setTab] = useState<Tab>("dashboard");
+  const [sec, setSec] = useState({ open: 0, critical: 0, high: 0 });
+  useEffect(() => {
+    const load = () =>
+      fetch("/api/admin-panel/security?summary=1", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => d?.counts && setSec(d.counts))
+        .catch(() => {});
+    load();
+    const id = setInterval(load, 60_000);
+    return () => clearInterval(id);
+  }, []);
   const [query, setQuery] = useState("");
   const [stateFilter, setStateFilter] = useState<"all" | State>("all");
   const [open, setOpen] = useState<Restaurant | null>(null);
@@ -278,6 +293,17 @@ export default function PlatformAdminPage() {
           </div>
         ) : (
           <>
+            {sec.critical + sec.high > 0 && (
+              <button type="button" onClick={() => setTab("security")} className="mb-4 flex w-full items-center gap-3 rounded-[14px] border border-s-danger/50 bg-s-danger-soft p-4 text-start text-s-danger">
+                <Icon name="gpp_maybe" size={24} className="shrink-0" />
+                <span className="flex-1 text-[14px] font-medium">
+                  Alerte de sécurité : {sec.critical > 0 ? `${sec.critical} critique(s)` : ""}
+                  {sec.critical > 0 && sec.high > 0 ? " et " : ""}
+                  {sec.high > 0 ? `${sec.high} élevée(s)` : ""} à traiter
+                </span>
+                <span className="text-[13px] underline">Voir</span>
+              </button>
+            )}
             <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
               <StatTile label="Revenu mensuel récurrent" value={da(data.stats.mrr)} hint={`${data.stats.active} actifs`} />
               <StatTile label="Restaurants" value={String(data.stats.restaurants)} hint={`${data.stats.grace} en grâce · ${data.stats.blocked} bloqués`} />
@@ -293,7 +319,10 @@ export default function PlatformAdminPage() {
                 options={[
                   { value: "dashboard", label: "Tableau de bord" },
                   { value: "restaurants", label: "Restaurants", count: data.restaurants.length },
-                  { value: "payments", label: "Paiements", count: pending.length || undefined },
+                  { value: "payments", label: "Argent", count: pending.length || undefined },
+                  { value: "traffic", label: "Trafic" },
+                  { value: "journal", label: "Journal" },
+                  { value: "security", label: "Sécurité", count: sec.open || undefined },
                   { value: "plans", label: "Offres", count: data.plans.length },
                   { value: "messages", label: "Messages", count: unreadMsgs || undefined },
                   { value: "errors", label: "Erreurs", count: recentErrors || undefined },
@@ -410,26 +439,13 @@ export default function PlatformAdminPage() {
                     </ul>
                   )}
                 </div>
-                <div className="rounded-[16px] border border-s-line bg-s-surface">
-                  <h2 className="s-label border-b border-s-line px-5 py-3.5 text-s-ink-2">Historique</h2>
-                  <ul className="divide-y divide-s-line">
-                    {data.invoices
-                      .filter((i) => i.status !== "pending")
-                      .slice(0, 40)
-                      .map((i) => (
-                        <li key={i.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3 text-[14px]">
-                          <span className="tabular w-28 text-s-ink-3">{day(i.createdAt)}</span>
-                          <span className="min-w-0 flex-1">
-                            {i.restaurant.name} <span className="text-s-ink-3">· {planName(i.planId)}</span>
-                          </span>
-                          <span className={i.status === "paid" ? "text-s-free" : "text-s-ink-3"}>{i.status === "paid" ? "Payée" : "Refusée"}</span>
-                          <span className="tabular w-28 text-end">{da(i.amount)}</span>
-                        </li>
-                      ))}
-                  </ul>
-                </div>
+                <MoneyTab />
               </section>
             )}
+
+            {tab === "traffic" && <TrafficTab />}
+            {tab === "security" && <SecurityTab onCounts={setSec} />}
+            {tab === "journal" && <JournalTab restaurants={data.restaurants.map((r) => ({ id: r.id, name: r.name }))} />}
 
             {tab === "plans" && (
               <section className="mt-5">

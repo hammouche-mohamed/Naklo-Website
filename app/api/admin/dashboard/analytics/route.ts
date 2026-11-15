@@ -11,7 +11,7 @@ import { addDays, dayKey, parseRange } from "@/lib/reportRange";
 export async function GET(request: NextRequest) {
   try {
     const session = await getValidatedSession(request);
-    if (!session?.restaurantId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!session?.restaurantId) return NextResponse.json({ error: "Unauthorized", code: "DSH-004" }, { status: 401 });
     const restaurantId = session.restaurantId;
 
     const { start, end, days, prevStart, custom } = parseRange(request.nextUrl.searchParams);
@@ -155,6 +155,6 @@ export async function GET(request: NextRequest) {
     });
   } catch (error) {
     console.error("[GET_ADMIN_ANALYTICS]", error);
-    return NextResponse.json({ error: "Server error" }, { status: 500 });
+    return NextResponse.json({ error: "Server error", code: "DSH-005" }, { status: 500 });
   }
 }

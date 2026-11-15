@@ -6,8 +6,8 @@ const OWNER_ROLES = ["RESTAURANT_OWNER", "ADMIN"];
 
 async function guard(request: NextRequest) {
   const session = await getValidatedSession(request);
-  if (!session?.restaurantId) return { error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
-  if (!OWNER_ROLES.includes(session.selectedRole || session.role)) return { error: NextResponse.json({ error: "Forbidden" }, { status: 403 }) };
+  if (!session?.restaurantId) return { error: NextResponse.json({ error: "Unauthorized", code: "MNU-001" }, { status: 401 }) };
+  if (!OWNER_ROLES.includes(session.selectedRole || session.role)) return { error: NextResponse.json({ error: "Forbidden", code: "MNU-002" }, { status: 403 }) };
   return { restaurantId: session.restaurantId };
 }
 
@@ -33,7 +33,7 @@ export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
     const name = clean(body.name);
-    if (!name) return NextResponse.json({ error: "Name is required" }, { status: 400 });
+    if (!name) return NextResponse.json({ error: "Name is required", code: "MNU-003" }, { status: 400 });
     const last = await prisma.category.findFirst({ where: { restaurantId: g.restaurantId }, orderBy: { sortOrder: "desc" }, select: { sortOrder: true } });
     const category = await prisma.category.create({
       data: { name, nameAr: clean(body.nameAr), nameEn: clean(body.nameEn), restaurantId: g.restaurantId!, sortOrder: (last?.sortOrder ?? 0) + 1 },
@@ -43,7 +43,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true, category });
   } catch (error) {
     console.error("[POST_CATEGORY]", error);
-    return NextResponse.json({ error: "Server error" }, { status: 500 });
+    return NextResponse.json({ error: "Server error", code: "MNU-004" }, { status: 500 });
   }
 }
 
@@ -61,7 +61,7 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ success: true });
     }
     const cat = await prisma.category.findFirst({ where: { id: String(body.id ?? ""), restaurantId: g.restaurantId } });
-    if (!cat) return NextResponse.json({ error: "Category not found" }, { status: 404 });
+    if (!cat) return NextResponse.json({ error: "Category not found", code: "MNU-005" }, { status: 404 });
     const data: Record<string, string | null> = {};
     if ("name" in body && clean(body.name)) data.name = clean(body.name);
     if ("nameAr" in body) data.nameAr = clean(body.nameAr);
@@ -71,7 +71,7 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ success: true, category });
   } catch (error) {
     console.error("[PATCH_CATEGORY]", error);
-    return NextResponse.json({ error: "Server error" }, { status: 500 });
+    return NextResponse.json({ error: "Server error", code: "MNU-006" }, { status: 500 });
   }
 }
 
@@ -81,7 +81,7 @@ export async function DELETE(request: NextRequest) {
   try {
     const id = request.nextUrl.searchParams.get("id") ?? "";
     const cat = await prisma.category.findFirst({ where: { id, restaurantId: g.restaurantId }, include: { items: { select: { id: true } } } });
-    if (!cat) return NextResponse.json({ error: "Category not found" }, { status: 404 });
+    if (!cat) return NextResponse.json({ error: "Category not found", code: "MNU-007" }, { status: 404 });
     const itemIds = cat.items.map((i) => i.id);
     // Keep order history: detach order lines before the cascade removes the dishes
     await prisma.$transaction([
@@ -91,6 +91,6 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("[DELETE_CATEGORY]", error);
-    return NextResponse.json({ error: "Server error" }, { status: 500 });
+    return NextResponse.json({ error: "Server error", code: "MNU-008" }, { status: 500 });
   }
 }

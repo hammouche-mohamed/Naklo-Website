@@ -9,7 +9,7 @@ const phone = (v: unknown) => (typeof v === "string" ? v.replace(/[^\d+]/g, "").
 /** Reservation list for the waiters and the owner. ?from=YYYY-MM-DD&to=YYYY-MM-DD (default: today). */
 export async function GET(request: NextRequest) {
   const session = await getSessionFromRequest(request);
-  if (!session?.restaurantId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!session?.restaurantId) return NextResponse.json({ error: "Unauthorized", code: "RSV-001" }, { status: 401 });
   const sp = request.nextUrl.searchParams;
   const day = (v: string | null, fallback: Date) => (v && /^\d{4}-\d{2}-\d{2}$/.test(v) ? new Date(`${v}T00:00:00`) : fallback);
   const today = new Date();
@@ -26,15 +26,15 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   const session = await getSessionFromRequest(request);
-  if (!session?.restaurantId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!session?.restaurantId) return NextResponse.json({ error: "Unauthorized", code: "RSV-002" }, { status: 401 });
   const b = await request.json().catch(() => ({}));
   const name = clean(b.name, 80);
   const at = new Date(b.at);
-  if (!name || Number.isNaN(at.getTime())) return NextResponse.json({ error: "Name and date/time are required" }, { status: 400 });
+  if (!name || Number.isNaN(at.getTime())) return NextResponse.json({ error: "Name and date/time are required", code: "RSV-003" }, { status: 400 });
   let tableId: string | null = null;
   if (b.tableId) {
     const t = await prisma.table.findFirst({ where: { id: String(b.tableId), restaurantId: session.restaurantId } });
-    if (!t) return NextResponse.json({ error: "Table not found" }, { status: 404 });
+    if (!t) return NextResponse.json({ error: "Table not found", code: "RSV-004" }, { status: 404 });
     tableId = t.id;
   }
   const r = await prisma.reservation.create({
@@ -53,10 +53,10 @@ export async function POST(request: NextRequest) {
 
 export async function PATCH(request: NextRequest) {
   const session = await getSessionFromRequest(request);
-  if (!session?.restaurantId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!session?.restaurantId) return NextResponse.json({ error: "Unauthorized", code: "RSV-005" }, { status: 401 });
   const b = await request.json().catch(() => ({}));
   const cur = await prisma.reservation.findFirst({ where: { id: String(b.id ?? ""), restaurantId: session.restaurantId } });
-  if (!cur) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (!cur) return NextResponse.json({ error: "Not found", code: "RSV-006" }, { status: 404 });
   const data: Record<string, unknown> = {};
   if (typeof b.name === "string" && b.name.trim()) data.name = b.name.trim().slice(0, 80);
   if (b.phone !== undefined) data.phone = phone(b.phone);
@@ -70,7 +70,7 @@ export async function PATCH(request: NextRequest) {
     if (!b.tableId) data.tableId = null;
     else {
       const t = await prisma.table.findFirst({ where: { id: String(b.tableId), restaurantId: session.restaurantId } });
-      if (!t) return NextResponse.json({ error: "Table not found" }, { status: 404 });
+      if (!t) return NextResponse.json({ error: "Table not found", code: "RSV-007" }, { status: 404 });
       data.tableId = t.id;
     }
   }
@@ -87,10 +87,10 @@ export async function PATCH(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
   const session = await getSessionFromRequest(request);
-  if (!session?.restaurantId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!session?.restaurantId) return NextResponse.json({ error: "Unauthorized", code: "RSV-008" }, { status: 401 });
   const id = request.nextUrl.searchParams.get("id") ?? "";
   const cur = await prisma.reservation.findFirst({ where: { id, restaurantId: session.restaurantId } });
-  if (!cur) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (!cur) return NextResponse.json({ error: "Not found", code: "RSV-009" }, { status: 404 });
   await prisma.reservation.delete({ where: { id } });
   return NextResponse.json({ success: true });
 }

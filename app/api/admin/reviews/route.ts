@@ -6,8 +6,8 @@ const OWNER_ROLES = ["RESTAURANT_OWNER", "ADMIN"];
 
 async function guard(request: NextRequest) {
   const session = await getValidatedSession(request);
-  if (!session?.restaurantId) return { error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
-  if (!OWNER_ROLES.includes(session.selectedRole || session.role)) return { error: NextResponse.json({ error: "Forbidden" }, { status: 403 }) };
+  if (!session?.restaurantId) return { error: NextResponse.json({ error: "Unauthorized", code: "REV-001" }, { status: 401 }) };
+  if (!OWNER_ROLES.includes(session.selectedRole || session.role)) return { error: NextResponse.json({ error: "Forbidden", code: "REV-002" }, { status: 403 }) };
   return { restaurantId: session.restaurantId };
 }
 
@@ -50,5 +50,5 @@ export async function PATCH(request: NextRequest) {
   if (g.error) return g.error;
   const body = await request.json().catch(() => ({}));
   const r = await prisma.review.updateMany({ where: { id: String(body.id ?? ""), restaurantId: g.restaurantId }, data: { handled: !!body.handled } });
-  return r.count ? NextResponse.json({ success: true }) : NextResponse.json({ error: "Not found" }, { status: 404 });
+  return r.count ? NextResponse.json({ success: true }) : NextResponse.json({ error: "Not found", code: "REV-003" }, { status: 404 });
 }

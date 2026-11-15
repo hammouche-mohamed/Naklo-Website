@@ -7,8 +7,8 @@ const OWNER_ROLES = ["RESTAURANT_OWNER", "ADMIN"];
 /** The owner's "get started" checklist, computed from what exists in their restaurant. */
 export async function GET(request: NextRequest) {
   const session = await getValidatedSession(request);
-  if (!session?.restaurantId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  if (!OWNER_ROLES.includes(session.selectedRole || session.role)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!session?.restaurantId) return NextResponse.json({ error: "Unauthorized", code: "ONB-001" }, { status: 401 });
+  if (!OWNER_ROLES.includes(session.selectedRole || session.role)) return NextResponse.json({ error: "Forbidden", code: "ONB-002" }, { status: 403 });
   const rid = session.restaurantId;
 
   const [restaurant, categories, dishes, withPhoto, tables, staff, orders] = await Promise.all([

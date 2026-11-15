@@ -3,6 +3,7 @@ import type { NextRequest } from "next/server";
 import { getSessionFromRequest, signToken, sessionCookie, COOKIE_NAME, type SessionPayload } from "@/lib/auth";
 import { openWhenLocked, restaurantGuard } from "@/lib/lock";
 import { rateLimit, clientIp } from "@/lib/rateLimit";
+import { logAccess } from "@/lib/accessLog";
 
 const PUBLIC_PATHS = [
   "/",
@@ -19,6 +20,8 @@ const PUBLIC_PATHS = [
   "/api/auth/select-role",
   "/api/auth/session",
   "/api/plans",
+  "/api/webhooks/chargily",
+  "/api/health",
   "/api/log-error",
   // Diners (no session) call a waiter from the menu; the route only accepts type "waiter"
   "/api/kitchen/notifications",
@@ -30,6 +33,7 @@ const OWNER_PAGES = [
   "/menu-manager",
   "/ingredients",
   "/audit",
+  "/logins",
   "/table-manager",
   "/settings",
   "/orders",
@@ -44,6 +48,7 @@ const OWNER_PAGES = [
   "/customers",
   "/reviews",
   "/promotions",
+  "/packs",
   "/cash",
   "/support",
   "/branches",
@@ -89,7 +94,7 @@ export async function proxy(request: NextRequest) {
   if (pathname.startsWith("/api/") && !pathname.startsWith("/api/cron/")) {
     const ip = clientIp(request.headers);
     const tooMany = pathname.startsWith("/api/auth/") && pathname !== "/api/auth/session" ? !rateLimit(`flood-auth:${ip}`, 60, 60_000) : !rateLimit(`flood-api:${ip}`, 1500, 60_000);
-    if (tooMany) return NextResponse.json({ error: "Too many requests — slow down." }, { status: 429, headers: { "Retry-After": "60" } });
+    if (tooMany) return NextResponse.json({ error: "Too many requests — slow down.", code: "GWY-001" }, { status: 429, headers: { "Retry-After": "60" } });
   }
 
   // ── cross-site request forgery + oversized bodies, for every state-changing API call ──
@@ -101,11 +106,11 @@ export async function proxy(request: NextRequest) {
       try {
         sameSite = new URL(origin).host === request.headers.get("host");
       } catch {}
-      if (!sameSite) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      if (!sameSite) return NextResponse.json({ error: "Forbidden", code: "GWY-002" }, { status: 403 });
     }
     // JSON bodies are small; uploads (photos) get a bigger allowance
     const max = pathname.startsWith("/api/admin/upload") ? 6_000_000 : 1_000_000;
-    if (Number(request.headers.get("content-length") ?? 0) > max) return NextResponse.json({ error: "Payload too large" }, { status: 413 });
+    if (Number(request.headers.get("content-length") ?? 0) > max) return NextResponse.json({ error: "Payload too large", code: "GWY-003" }, { status: 413 });
   }
 
   // Allow public paths and static assets
@@ -137,7 +142,7 @@ export async function proxy(request: NextRequest) {
   // No session — return JSON for API requests, redirect for page requests
   if (!session) {
     if (isApiRoute) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "Unauthorized", code: "GWY-004" }, { status: 401 });
     }
 
     const loginUrl = new URL("/login", request.url);
@@ -147,6 +152,19 @@ export async function proxy(request: NextRequest) {
 
   // Super admin can access everything
   if (session.role === "SUPER_ADMIN") {
+    // Journal of the platform area: every page opened and every change made there (a repeat within a minute counts once)
+    const isPlatformPage = !isApiRoute && pathname.startsWith("/admin-panel");
+    const isPlatformChange = isApiRoute && pathname.startsWith("/api/admin-panel") && !["GET", "HEAD", "OPTIONS"].includes(request.method);
+    const isDownload = isApiRoute && pathname.startsWith("/api/admin-panel/backups/");
+    if (isPlatformPage || isPlatformChange || isDownload) {
+      const seen = ((globalThis as unknown as { __nakloPlat?: Map<string, number> }).__nakloPlat ??= new Map());
+      const key = `${session.userId}|${request.method}|${pathname}`;
+      if (Date.now() - (seen.get(key) ?? 0) > 60_000) {
+        seen.set(key, Date.now());
+        if (seen.size > 2000) seen.clear();
+        logAccess({ kind: "platform_access", email: session.email, role: "SUPER_ADMIN", actorName: session.name, path: `${request.method} ${pathname}`, headers: request.headers });
+      }
+    }
     return slide(session);
   }
 
@@ -155,11 +173,11 @@ export async function proxy(request: NextRequest) {
   if (session.restaurantId) {
     const g = await restaurantGuard(session.restaurantId);
     if ((session.epoch ?? 0) < g.epoch) {
-      if (isApiRoute) return NextResponse.json({ error: "Session expired, please sign in again." }, { status: 401 });
+      if (isApiRoute) return NextResponse.json({ error: "Session expired, please sign in again.", code: "GWY-005" }, { status: 401 });
       return NextResponse.redirect(new URL("/login", request.url));
     }
     if (g.lock && !openWhenLocked(pathname, request.method)) {
-      if (isApiRoute) return NextResponse.json({ error: "Subscription ended or paused", locked: g.lock }, { status: 402 });
+      if (isApiRoute) return NextResponse.json({ error: "Subscription ended or paused", code: "GWY-006", locked: g.lock }, { status: 402 });
       return NextResponse.redirect(new URL("/subscription", request.url));
     }
   }
@@ -167,7 +185,7 @@ export async function proxy(request: NextRequest) {
   // A restaurant account must pick a station first (admin needs the admin
   // password there) — until then it can't reach any protected page or API.
   if (session.role === "RESTAURANT_OWNER" && !session.selectedRole) {
-    if (isApiRoute) return NextResponse.json({ error: "Select a role first" }, { status: 403 });
+    if (isApiRoute) return NextResponse.json({ error: "Select a role first", code: "GWY-007" }, { status: 403 });
     return NextResponse.redirect(new URL("/select-role", request.url));
   }
 
@@ -180,7 +198,7 @@ export async function proxy(request: NextRequest) {
 
   if (!isAllowed) {
     if (isApiRoute) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      return NextResponse.json({ error: "Forbidden", code: "GWY-008" }, { status: 403 });
     }
 
     // Redirect to their home based on selected role

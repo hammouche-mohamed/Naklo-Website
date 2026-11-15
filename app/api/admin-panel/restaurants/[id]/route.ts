@@ -15,26 +15,26 @@ import { tempPassword } from "@/lib/credentials";
  */
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await getSessionFromRequest(request);
-  if (session?.role !== "SUPER_ADMIN") return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (session?.role !== "SUPER_ADMIN") return NextResponse.json({ error: "Unauthorized", code: "RMG-017" }, { status: 401 });
 
   try {
     const { id } = await params;
     const body = await request.json();
     const r = await prisma.restaurant.findUnique({ where: { id }, include: { users: { where: { role: "RESTAURANT_OWNER" } } } });
-    if (!r) return NextResponse.json({ error: "Restaurant not found" }, { status: 404 });
+    if (!r) return NextResponse.json({ error: "Restaurant not found", code: "RMG-018" }, { status: 404 });
 
     const data: Record<string, unknown> = {};
     if (typeof body.name === "string" && body.name.trim()) data.name = body.name.trim().slice(0, 80);
     if (typeof body.active === "boolean") data.active = body.active;
     if (typeof body.plan === "string" && body.plan) {
-      if (!(await prisma.platformPlan.findUnique({ where: { id: body.plan } }))) return NextResponse.json({ error: "Plan not found" }, { status: 404 });
+      if (!(await prisma.platformPlan.findUnique({ where: { id: body.plan } }))) return NextResponse.json({ error: "Plan not found", code: "RMG-019" }, { status: 404 });
       data.plan = body.plan;
     }
 
     const mail = (v: unknown) => (typeof v === "string" && v.trim() && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.trim()) ? v.trim().slice(0, 150) : null);
     if ((body.customDomainStatus === "verified" || body.customDomainStatus === "pending") && r.customDomain) data.customDomainStatus = body.customDomainStatus;
     if (body.billingEmail !== undefined) {
-      if (body.billingEmail && !mail(body.billingEmail)) return NextResponse.json({ error: "Invalid billing e-mail" }, { status: 400 });
+      if (body.billingEmail && !mail(body.billingEmail)) return NextResponse.json({ error: "Invalid billing e-mail", code: "RMG-020" }, { status: 400 });
       data.billingEmail = mail(body.billingEmail);
     }
 
@@ -93,24 +93,24 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     return NextResponse.json({ success: true, restaurant: safe, credentials });
   } catch (error) {
     console.error("[PATCH_RESTAURANT]", error);
-    return NextResponse.json({ error: "Server error" }, { status: 500 });
+    return NextResponse.json({ error: "Server error", code: "RMG-021" }, { status: 500 });
   }
 }
 
 export async function DELETE(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const session = await getSessionFromRequest(request);
-  if (session?.role !== "SUPER_ADMIN") return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (session?.role !== "SUPER_ADMIN") return NextResponse.json({ error: "Unauthorized", code: "RMG-022" }, { status: 401 });
   try {
     const { id } = await params;
     const body = await request.json().catch(() => ({}));
     const r = await prisma.restaurant.findUnique({ where: { id } });
-    if (!r) return NextResponse.json({ error: "Restaurant not found" }, { status: 404 });
+    if (!r) return NextResponse.json({ error: "Restaurant not found", code: "RMG-023" }, { status: 404 });
     // Deleting wipes all of the restaurant's data: require the slug as confirmation
-    if (body.confirm !== r.slug) return NextResponse.json({ error: "Confirmation does not match." }, { status: 400 });
+    if (body.confirm !== r.slug) return NextResponse.json({ error: "Confirmation does not match.", code: "RMG-024" }, { status: 400 });
     await prisma.restaurant.delete({ where: { id } });
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error("[DELETE_RESTAURANT]", error);
-    return NextResponse.json({ error: "Server error" }, { status: 500 });
+    return NextResponse.json({ error: "Server error", code: "RMG-025" }, { status: 500 });
   }
 }

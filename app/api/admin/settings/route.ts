@@ -12,13 +12,13 @@ const HEX = /^#[0-9a-fA-F]{6}$/;
 export async function GET(request: NextRequest) {
   try {
     const session = await getValidatedSession(request);
-    if (!session?.restaurantId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!session?.restaurantId) return NextResponse.json({ error: "Unauthorized", code: "SET-001" }, { status: 401 });
 
     const restaurant = await prisma.restaurant.findUnique({
       where: { id: session.restaurantId },
       include: { settings: true },
     });
-    if (!restaurant) return NextResponse.json({ error: "Restaurant not found" }, { status: 404 });
+    if (!restaurant) return NextResponse.json({ error: "Restaurant not found", code: "SET-002" }, { status: 404 });
 
     // The admin password hash and the station codes never go to the browser (codes only to the owner).
     const { adminPassword, kitchenCode, waiterCode, ...safe } = restaurant;
@@ -35,16 +35,16 @@ export async function GET(request: NextRequest) {
     });
   } catch (error) {
     console.error("[GET_SETTINGS]", error);
-    return NextResponse.json({ error: "Server error" }, { status: 500 });
+    return NextResponse.json({ error: "Server error", code: "SET-003" }, { status: 500 });
   }
 }
 
 export async function PATCH(request: NextRequest) {
   try {
     const session = await getValidatedSession(request);
-    if (!session?.restaurantId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    if (!session?.restaurantId) return NextResponse.json({ error: "Unauthorized", code: "SET-004" }, { status: 401 });
     if (!OWNER_ROLES.includes(session.selectedRole || session.role)) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      return NextResponse.json({ error: "Forbidden", code: "SET-005" }, { status: 403 });
     }
 
     const body = await request.json();
@@ -58,15 +58,15 @@ export async function PATCH(request: NextRequest) {
     if (qrBaseUrl !== undefined) data.qrBaseUrl = qrBaseUrl ? String(qrBaseUrl).trim().replace(/\/$/, "") : null;
     const CODE = /^[A-Za-z0-9]{4,12}$/;
     if (kitchenCode !== undefined) {
-      if (kitchenCode && !CODE.test(String(kitchenCode).trim())) return NextResponse.json({ error: "A code is 4 to 12 letters or digits." }, { status: 400 });
+      if (kitchenCode && !CODE.test(String(kitchenCode).trim())) return NextResponse.json({ error: "A code is 4 to 12 letters or digits.", code: "SET-006" }, { status: 400 });
       data.kitchenCode = kitchenCode ? String(kitchenCode).trim() : null;
     }
     if (waiterCode !== undefined) {
-      if (waiterCode && !CODE.test(String(waiterCode).trim())) return NextResponse.json({ error: "A code is 4 to 12 letters or digits." }, { status: 400 });
+      if (waiterCode && !CODE.test(String(waiterCode).trim())) return NextResponse.json({ error: "A code is 4 to 12 letters or digits.", code: "SET-007" }, { status: 400 });
       data.waiterCode = waiterCode ? String(waiterCode).trim() : null;
     }
     if (typeof adminPassword === "string" && adminPassword.length > 0) {
-      if (adminPassword.length < 8) return NextResponse.json({ error: "Password must be at least 8 characters." }, { status: 400 });
+      if (adminPassword.length < 8) return NextResponse.json({ error: "Password must be at least 8 characters.", code: "SET-008" }, { status: 400 });
       data.adminPassword = await bcrypt.hash(adminPassword, 10);
     }
 
@@ -90,7 +90,7 @@ export async function PATCH(request: NextRequest) {
     try {
       restaurant = await prisma.restaurant.update({ where: { id: session.restaurantId }, data, include: { settings: true } });
     } catch (e) {
-      if ((e as { code?: string })?.code === "P2002") return NextResponse.json({ error: "This code is already used. Choose another one." }, { status: 409 });
+      if ((e as { code?: string })?.code === "P2002") return NextResponse.json({ error: "This code is already used. Choose another one.", code: "SET-009" }, { status: 409 });
       throw e;
     }
     // journal what touches money or access (values of secrets are never written down)
@@ -112,8 +112,8 @@ export async function PATCH(request: NextRequest) {
   } catch (error: unknown) {
     console.error("[PATCH_SETTINGS]", error);
     if ((error as { code?: string }).code === "P2002") {
-      return NextResponse.json({ error: "This access code is already used by another restaurant — choose another one." }, { status: 400 });
+      return NextResponse.json({ error: "This access code is already used by another restaurant — choose another one.", code: "SET-010" }, { status: 400 });
     }
-    return NextResponse.json({ error: "Server error" }, { status: 500 });
+    return NextResponse.json({ error: "Server error", code: "SET-011" }, { status: 500 });
   }
 }

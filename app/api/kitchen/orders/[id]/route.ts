@@ -19,7 +19,7 @@ export async function PATCH(
   try {
     const session = await getSessionFromRequest(request);
     if (!session || !session.restaurantId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "Unauthorized", code: "KIT-005" }, { status: 401 });
     }
 
     const { id } = await params;
@@ -29,7 +29,7 @@ export async function PATCH(
     const role = session.selectedRole || session.role;
     const isOwner = role === "RESTAURANT_OWNER" || role === "ADMIN";
     if (status !== undefined && !(typeof status === "string" && ["new", "preparing", "ready", "completed", "cancelled", "delayed"].includes(status))) {
-      return NextResponse.json({ error: "Invalid status" }, { status: 400 });
+      return NextResponse.json({ error: "Invalid status", code: "KIT-006" }, { status: 400 });
     }
     const stationDone: string | undefined = reqBody.stationDone;
 
@@ -39,7 +39,7 @@ export async function PATCH(
     });
 
     if (!order || order.restaurantId !== session.restaurantId) {
-      return NextResponse.json({ error: "Order not found" }, { status: 404 });
+      return NextResponse.json({ error: "Order not found", code: "KIT-007" }, { status: 404 });
     }
 
     const orderRef = order.id.slice(-4).toUpperCase();
@@ -50,7 +50,7 @@ export async function PATCH(
         await prisma.order.update({ where: { id }, data: { status: "preparing", startedAt: order.startedAt ?? new Date() } });
         order.status = "preparing";
       }
-      if (order.status !== "preparing") return NextResponse.json({ error: "This order is not being prepared." }, { status: 400 });
+      if (order.status !== "preparing") return NextResponse.json({ error: "This order is not being prepared.", code: "KIT-008" }, { status: 400 });
       await prisma.orderItem.updateMany({
         where: { orderId: id, readyAt: null, ...(stationDone === "none" ? { stationId: null } : { stationId: String(stationDone) }) },
         data: { readyAt: new Date() },
@@ -64,12 +64,11 @@ export async function PATCH(
       // money integrity: once an order is paid or prepared, only management can undo it (cancelling a sale after the cash is taken is the classic skim)
       if (!isOwner && (order.paidAt || (status === "cancelled" && ["ready", "completed"].includes(order.status)))) {
         await audit(session.restaurantId, actorOf(session), "order.change.refused", `#${orderRef} ${order.status} -> ${status}${order.paidAt ? " (paid)" : ""}`, order.id);
-        return NextResponse.json({ error: "Only management can change a paid or prepared order." }, { status: 403 });
+        return NextResponse.json({ error: "Only management can change a paid or prepared order.", code: "KIT-009" }, { status: 403 });
       }
       const allowed = VALID_TRANSITIONS[order.status] ?? [];
       if (!allowed.includes(status)) {
-        return NextResponse.json(
-          { error: `Cannot change order from "${order.status}" to "${status}"` },
+        return NextResponse.json({ error: `Cannot change order from "${order.status}" to "${status}"`, code: "KIT-010" },
           { status: 400 }
         );
       }
@@ -174,6 +173,6 @@ export async function PATCH(
     return NextResponse.json({ success: true, order: updated });
   } catch (error) {
     console.error("[PATCH_KITCHEN_ORDER]", error);
-    return NextResponse.json({ error: "Server error" }, { status: 500 });
+    return NextResponse.json({ error: "Server error", code: "KIT-011" }, { status: 500 });
   }
 }

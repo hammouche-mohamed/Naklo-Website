@@ -28,8 +28,8 @@ const pad = (n: number) => String(n).padStart(2, "0");
 export async function GET(request: NextRequest) {
   try {
     const session = await getValidatedSession(request);
-    if (!session?.restaurantId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    if (!OWNER_ROLES.includes(session.selectedRole || session.role)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    if (!session?.restaurantId) return NextResponse.json({ error: "Unauthorized", code: "DSH-001" }, { status: 401 });
+    if (!OWNER_ROLES.includes(session.selectedRole || session.role)) return NextResponse.json({ error: "Forbidden", code: "DSH-002" }, { status: 403 });
 
     const sp = request.nextUrl.searchParams;
     const lang = (["fr", "en", "ar"].includes(sp.get("lang") ?? "") ? sp.get("lang") : "fr") as "fr" | "en" | "ar";
@@ -76,6 +76,6 @@ export async function GET(request: NextRequest) {
     });
   } catch (error) {
     console.error("[EXPORT_ANALYTICS]", error);
-    return NextResponse.json({ error: "Server error" }, { status: 500 });
+    return NextResponse.json({ error: "Server error", code: "DSH-003" }, { status: 500 });
   }
 }

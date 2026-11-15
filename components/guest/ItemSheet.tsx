@@ -103,13 +103,14 @@ export default function ItemSheet({ item, lang, t, canOrder, filters, onClose, o
   const rowCls = "flex min-h-14 cursor-pointer items-center gap-4 py-3 has-[input:focus-visible]:outline has-[input:focus-visible]:outline-1 has-[input:focus-visible]:outline-offset-2";
 
   return (
-    <Sheet open={!!item} onClose={onClose} label={name} maxWidth={item.image ? 940 : 560}>
+    <Sheet open={!!item} onClose={onClose} label={name} maxWidth={item.image ? 940 : 560} dark={!!item.image}>
       <div className={`relative min-h-0 flex-1 overflow-y-auto ${item.image ? "md:grid md:grid-cols-[minmax(0,0.85fr)_minmax(0,1fr)]" : ""}`} style={{ overscrollBehavior: "contain" }}>
         {item.image ? (
-          <div className="md:bg-g-sunken">
+          <div className="-mt-px overflow-hidden bg-g-sunken md:-ms-px">
             {/* on a computer the whole dish is shown, uncropped, with a few pairing ideas underneath; it stays in view while the details scroll */}
             <div className="md:sticky md:top-0">
-              <img src={item.image} alt="" width={560} height={420} className="aspect-[4/3] w-full object-cover md:aspect-auto md:max-h-[60dvh] md:h-auto md:object-contain" />
+              {/* block + a 1px bleed on the top and left edges: no hairline gap at the rounded corner of the sheet */}
+              <img src={item.image} alt="" width={560} height={420} className="block aspect-[4/3] w-full scale-[1.01] object-cover md:aspect-auto md:max-h-[60dvh] md:h-auto md:origin-top-left md:object-cover" />
               <div className="hidden space-y-5 px-5 pb-5 pt-4 md:block">
                 {sizes.length > 0 && (
                   <fieldset>
@@ -161,7 +162,7 @@ export default function ItemSheet({ item, lang, t, canOrder, filters, onClose, o
           <Icon name="close" size={20} weight={400} />
         </button>
 
-        <div className="px-6 pb-8 pt-7">
+        <div className="bg-g-surface px-6 pb-12 pt-7">
           {badge && <p className="g-label text-g-brand">{badge}</p>}
           <h2 className="font-dish mt-1.5 text-[38px] leading-[1.02] text-balance">{name}</h2>
           {item.description && (
@@ -183,6 +184,20 @@ export default function ItemSheet({ item, lang, t, canOrder, filters, onClose, o
               <span className="text-[13px] font-light text-g-ink-3">{tags.map((tag) => tagLabel(tag, filters)).join(" · ")}</span>
             )}
           </div>
+
+          {item.pack && item.pack.length > 0 && (
+            <section className="mt-9">
+              <p className="g-label text-g-ink">{t("packContains")}</p>
+              <ul className="mt-2 divide-y divide-g-line border-t border-g-line">
+                {item.pack.map((p, i) => (
+                  <li key={i} className="flex min-h-12 items-center gap-3 py-2.5 text-[16px]">
+                    <span className="tabular w-8 shrink-0 text-[14px] text-g-ink-3">{p.qty}×</span>
+                    <span>{localName(p, lang)}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
           {sizes.length > 0 && (
             <fieldset className={`mt-9 ${item.image ? "md:hidden" : ""}`}>
@@ -253,7 +268,7 @@ export default function ItemSheet({ item, lang, t, canOrder, filters, onClose, o
       </div>
 
       {canOrder && !soldOut ? (
-        <div className="pb-safe flex shrink-0 items-center gap-4 border-t border-g-line bg-g-surface px-6 py-4">
+        <div className="flex shrink-0 items-center gap-4 border-t border-g-line bg-g-surface px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-4">
           <Stepper
             value={qty}
             onInc={() => setQty((q) => q + 1)}
@@ -267,7 +282,7 @@ export default function ItemSheet({ item, lang, t, canOrder, filters, onClose, o
           </PrimaryButton>
         </div>
       ) : (
-        <p className="pb-safe g-label shrink-0 border-t border-g-line px-6 py-5 text-center text-g-ink-2">
+        <p className="g-label shrink-0 border-t border-g-line bg-g-surface px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-5 text-center text-g-ink-2">
           {soldOut ? t("soldOut") : t("closedNow")}
         </p>
       )}

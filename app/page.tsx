@@ -2,6 +2,7 @@
 
 import { LogoFull } from "@/components/shared/Logo";
 import Link from "next/link";
+import { planText } from "@/lib/planText";
 import { useEffect, useRef, useState } from "react";
 import ThemeToggle from "@/components/shared/ThemeToggle";
 import { Icon } from "@/components/staff/ui";
@@ -200,11 +201,16 @@ export default function LandingPage() {
     <div dir={dir} className="staff overflow-x-clip">
       {/* Nav */}
       <header className="sticky top-0 z-40 border-b border-s-line/70 bg-s-bg/85 backdrop-blur-xl">
-        <nav aria-label="Naklo" className={`${wrap} flex h-16 items-center gap-6`}>
-          <Link href="/" aria-label="Naklo" className="block">
-            <LogoFull height={56} taglineFromSm />
+        <nav aria-label="Naklo" className={`${wrap} flex h-16 items-center gap-1 sm:gap-6`}>
+          <Link href="/" aria-label="Naklo" className="block shrink-0">
+            <span className="block sm:hidden">
+              <LogoFull height={38} taglineFromSm />
+            </span>
+            <span className="hidden sm:block">
+              <LogoFull height={56} taglineFromSm />
+            </span>
           </Link>
-          <ul className="hidden items-center gap-6 text-[14px] text-s-ink-2 md:flex">
+          <ul className="hidden items-center gap-6 whitespace-nowrap text-[14px] text-s-ink-2 lg:flex">
             <li>
               <a href="#how" className="hover:text-s-ink">{t("navHow")}</a>
             </li>
@@ -215,14 +221,14 @@ export default function LandingPage() {
               <a href="#faq" className="hover:text-s-ink">{t("navFaq")}</a>
             </li>
           </ul>
-          <div className="ms-auto flex items-center gap-1">
+          <div className="ms-auto flex shrink-0 items-center gap-1 whitespace-nowrap">
             <ThemeToggle className="hidden h-10 w-10 place-items-center rounded-full text-s-ink-3 hover:bg-s-hover hover:text-s-ink sm:grid" labels={{ toLight: "Light", toDark: "Dark" }} />
             <label className="relative">
               <span className="sr-only">Langue</span>
               <select
                 value={lang}
                 onChange={(e) => setLang(e.target.value as StaffLang)}
-                className="h-10 cursor-pointer appearance-none rounded-full bg-transparent ps-3 pe-7 text-[13px] font-medium tracking-[0.08em] text-s-ink-2 hover:bg-s-hover"
+                className="h-10 cursor-pointer appearance-none rounded-full bg-transparent ps-2 pe-6 text-[13px] sm:ps-3 sm:pe-7 font-medium tracking-[0.08em] text-s-ink-2 hover:bg-s-hover"
               >
                 <option value="fr">FR</option>
                 <option value="en">EN</option>
@@ -230,11 +236,12 @@ export default function LandingPage() {
               </select>
               <Icon name="expand_more" size={14} className="pointer-events-none absolute end-2 top-1/2 -translate-y-1/2 text-s-ink-3" />
             </label>
-            <Link href="/login" className="hidden min-h-10 items-center rounded-full px-4 text-[14px] text-s-ink-2 hover:bg-s-hover hover:text-s-ink sm:inline-flex">
+            <Link href="/login" className="hidden min-h-10 items-center whitespace-nowrap rounded-full px-3 text-[14px] text-s-ink-2 hover:bg-s-hover hover:text-s-ink sm:inline-flex md:px-4">
               {t("signIn")}
             </Link>
-            <Link href="/signup" className="inline-flex min-h-10 items-center rounded-full bg-s-ink px-4 text-[14px] font-medium text-s-bg transition-opacity hover:opacity-90">
-              {t("trialCta")}
+            <Link href="/signup" className="inline-flex min-h-10 items-center whitespace-nowrap rounded-full bg-s-ink px-3.5 text-[13px] font-medium text-s-bg transition-opacity hover:opacity-90 sm:px-4 sm:text-[14px]">
+              <span className="md:hidden">{t("trialCtaShort")}</span>
+              <span className="hidden md:inline">{t("trialCta")}</span>
             </Link>
           </div>
         </nav>
@@ -494,7 +501,7 @@ export default function LandingPage() {
                       {p.features.map((f) => (
                         <li key={f} className="flex gap-2.5 text-s-ink-2">
                           <Icon name="check" size={18} className="shrink-0 text-s-accent" />
-                          {f}
+                          {planText(f, lang)}
                         </li>
                       ))}
                     </ul>

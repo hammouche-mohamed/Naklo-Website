@@ -19,7 +19,7 @@ function slugify(s: string) {
 
 export async function GET(request: NextRequest) {
   const session = await getSessionFromRequest(request);
-  if (session?.role !== "SUPER_ADMIN") return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (session?.role !== "SUPER_ADMIN") return NextResponse.json({ error: "Unauthorized", code: "RMG-026" }, { status: 401 });
   const restaurants = await prisma.restaurant.findMany({
     orderBy: { createdAt: "desc" },
     select: { id: true, name: true, slug: true, plan: true, active: true, subscriptionEndDate: true, createdAt: true },
@@ -30,7 +30,7 @@ export async function GET(request: NextRequest) {
 /** Create a restaurant + owner account, optionally with a trial. Returns one-time credentials. */
 export async function POST(request: NextRequest) {
   const session = await getSessionFromRequest(request);
-  if (session?.role !== "SUPER_ADMIN") return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (session?.role !== "SUPER_ADMIN") return NextResponse.json({ error: "Unauthorized", code: "RMG-027" }, { status: 401 });
 
   try {
     const body = await request.json();
@@ -41,13 +41,13 @@ export async function POST(request: NextRequest) {
     const trialDays = Math.max(0, Math.min(90, Math.round(Number(body.trialDays) || 0)));
 
     if (!name || !ownerName || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(ownerEmail)) {
-      return NextResponse.json({ error: "Name, owner name and a valid email are required." }, { status: 400 });
+      return NextResponse.json({ error: "Name, owner name and a valid email are required.", code: "RMG-028" }, { status: 400 });
     }
     if (await prisma.user.findUnique({ where: { email: ownerEmail } })) {
-      return NextResponse.json({ error: "This email already has an account." }, { status: 400 });
+      return NextResponse.json({ error: "This email already has an account.", code: "RMG-029" }, { status: 400 });
     }
     const plan = planId ? await prisma.platformPlan.findUnique({ where: { id: planId } }) : await prisma.platformPlan.findFirst({ orderBy: { priceDzd: "asc" } });
-    if (!plan) return NextResponse.json({ error: "Create a plan first." }, { status: 400 });
+    if (!plan) return NextResponse.json({ error: "Create a plan first.", code: "RMG-030" }, { status: 400 });
 
     let slug = slugify(body.slug || name);
     if (await prisma.restaurant.findUnique({ where: { slug } })) slug = `${slug}-${randomBytes(2).toString("hex")}`;
@@ -84,6 +84,6 @@ export async function POST(request: NextRequest) {
     });
   } catch (error) {
     console.error("[POST_RESTAURANT]", error);
-    return NextResponse.json({ error: "Server error" }, { status: 500 });
+    return NextResponse.json({ error: "Server error", code: "RMG-031" }, { status: 500 });
   }
 }

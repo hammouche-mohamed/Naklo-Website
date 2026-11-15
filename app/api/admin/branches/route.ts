@@ -8,8 +8,8 @@ const OWNER_ROLES = ["RESTAURANT_OWNER", "ADMIN"];
 
 async function guard(request: NextRequest) {
   const session = await getValidatedSession(request);
-  if (!session?.restaurantId) return { error: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
-  if (!OWNER_ROLES.includes(session.selectedRole || session.role)) return { error: NextResponse.json({ error: "Forbidden" }, { status: 403 }) };
+  if (!session?.restaurantId) return { error: NextResponse.json({ error: "Unauthorized", code: "BRN-001" }, { status: 401 }) };
+  if (!OWNER_ROLES.includes(session.selectedRole || session.role)) return { error: NextResponse.json({ error: "Forbidden", code: "BRN-002" }, { status: 403 }) };
   return { restaurantId: session.restaurantId };
 }
 
@@ -27,7 +27,7 @@ export async function GET(request: NextRequest) {
   const g = await guard(request);
   if (g.error) return g.error;
   const current = await prisma.restaurant.findUnique({ where: { id: g.restaurantId }, include: { organization: true } });
-  if (!current) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (!current) return NextResponse.json({ error: "Not found", code: "BRN-003" }, { status: 404 });
   const list = current.organizationId
     ? await prisma.restaurant.findMany({ where: { organizationId: current.organizationId }, orderBy: { createdAt: "asc" } })
     : [current];
@@ -46,10 +46,10 @@ export async function POST(request: NextRequest) {
   if (g.error) return g.error;
   const body = await request.json().catch(() => ({}));
   const name = typeof body.name === "string" ? body.name.trim().slice(0, 80) : "";
-  if (!name) return NextResponse.json({ error: "Name required" }, { status: 400 });
+  if (!name) return NextResponse.json({ error: "Name required", code: "BRN-004" }, { status: 400 });
 
   const cur = await prisma.restaurant.findUnique({ where: { id: g.restaurantId }, include: { settings: true } });
-  if (!cur) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  if (!cur) return NextResponse.json({ error: "Not found", code: "BRN-005" }, { status: 404 });
 
   // the first branch turns a single restaurant into a business; the trial counts as used
   let orgId = cur.organizationId;

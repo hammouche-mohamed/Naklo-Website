@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import { planText } from "@/lib/planText";
 import { Card, PageHeader, useAdmin } from "@/components/admin/AdminShell";
 import { Drawer, Icon, SButton, Tabs, useStaffToast } from "@/components/staff/ui";
 import { useAdminT, type AdminKey } from "@/lib/admin/i18n";
-import { useConfirm, useGuardedClose } from "@/lib/confirm";
+import { useConfirm } from "@/lib/confirm";
 import { useStaffT } from "@/lib/staff/i18n";
 import AddonsCard from "@/components/admin/AddonsCard";
 
@@ -34,6 +35,8 @@ interface Invoice {
   createdAt: string;
   paymentMethod?: string | null;
   reference?: string | null;
+  provider?: string;
+  checkoutUrl?: string | null;
 }
 interface Sub {
   planId: string;
@@ -60,17 +63,18 @@ const INV: Record<string, { key: AdminKey; cls: string }> = {
   pending: { key: "invoicePending", cls: "text-s-busy" },
   paid: { key: "invoicePaid", cls: "text-s-free" },
   rejected: { key: "invoiceRejected", cls: "text-s-ink-3" },
+  failed: { key: "invoiceFailed", cls: "text-s-danger" },
+  canceled: { key: "invoiceCanceled", cls: "text-s-ink-3" },
+  expired: { key: "invoiceExpired", cls: "text-s-ink-3" },
 };
 const CYCLE_KEY: Record<Cycle | "monthly", AdminKey> = { monthly: "monthly", quarter: "cycle3", semi: "cycle6", yearly: "cycle12" };
 const METHODS = [
-  { v: "cib", l: "CIB" },
   { v: "edahabia", l: "Edahabia" },
-  { v: "transfer", l: "Virement / Transfer" },
-  { v: "cash", l: "Espèces / Cash" },
+  { v: "cib", l: "CIB" },
 ];
 
 export default function SubscriptionPage() {
-  const { t, price, date } = useAdminT();
+  const { t, price, date, lang } = useAdminT();
   const { reload } = useAdmin();
   const toast = useStaffToast();
   const { t: ts } = useStaffT();
@@ -79,8 +83,8 @@ export default function SubscriptionPage() {
   const [sub, setSub] = useState<Sub | null>(null);
   const [cycle, setCycle] = useState<Cycle>("yearly");
   const [chosen, setChosen] = useState<Plan | null>(null);
-  const [method, setMethod] = useState("cib");
-  const [ref, setRef] = useState("");
+  const [method, setMethod] = useState("edahabia");
+  const [returning, setReturning] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -113,7 +117,7 @@ export default function SubscriptionPage() {
     }
   };
 
-  const closeRequest = useGuardedClose(!!chosen && ref.trim() !== "", () => setChosen(null));
+  const closeRequest = () => setChosen(null);
 
   const request = async () => {
     if (!chosen) return;
@@ -123,12 +127,18 @@ export default function SubscriptionPage() {
       const res = await fetch("/api/admin/subscription", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ planId: chosen.id, billingCycle: cycle, paymentMethod: method, reference: ref.trim() }),
+        body: JSON.stringify({ planId: chosen.id, billingCycle: cycle, paymentMethod: method, locale: lang }),
       });
-      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error);
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(d.error);
+      if (d.checkoutUrl) {
+        toast.show(t("payRedirecting"));
+        window.location.href = d.checkoutUrl; // Chargily's secure page
+        return;
+      }
+      // nothing to pay (the credit covered it): already active
       toast.show(t("requestSent"));
       setChosen(null);
-      setRef("");
       load();
       reload();
     } catch (e) {
@@ -137,6 +147,49 @@ export default function SubscriptionPage() {
       setBusy(false);
     }
   };
+
+  // Back from the payment page (?paid=<invoice> or ?failed=<invoice>): ask the server what happened, without waiting for the webhook
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const paid = q.get("paid");
+    const failed = q.get("failed");
+    const id = paid || failed;
+    if (!id) return;
+    window.history.replaceState(null, "", "/subscription");
+    setReturning(true);
+    let stop = false;
+    (async () => {
+      for (let i = 0; i < 12 && !stop; i++) {
+        try {
+          const r = await fetch(`/api/admin/subscription/checkout?invoice=${encodeURIComponent(id)}`, { cache: "no-store" });
+          const d = await r.json().catch(() => ({}));
+          if (d.result === "paid") {
+            toast.show(t("requestSent"));
+            await load();
+            reload();
+            setReturning(false);
+            return;
+          }
+          if (d.result === "failed" || (failed && d.result !== "pending")) {
+            toast.show(t("payNotCompleted"), "error");
+            await load();
+            setReturning(false);
+            return;
+          }
+        } catch {}
+        await new Promise((res) => setTimeout(res, 2500));
+      }
+      if (!stop) {
+        toast.show(t("payStillWaiting"), "error");
+        await load();
+        setReturning(false);
+      }
+    })();
+    return () => {
+      stop = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   if (!sub) return <div className="mx-auto h-96 max-w-[72rem] animate-pulse rounded-[16px] bg-s-surface" aria-busy="true" />;
 
@@ -147,6 +200,12 @@ export default function SubscriptionPage() {
     <div className="mx-auto max-w-[72rem]">
       <PageHeader title={t("subscription")} />
 
+      {returning && (
+        <p role="status" className="mb-6 flex items-center gap-3 rounded-[16px] border border-s-accent/40 bg-s-accent-soft p-4 text-[14px]">
+          <Icon name="hourglass_top" size={20} className="text-s-accent" />
+          {t("payConfirming")}
+        </p>
+      )}
       {sub.state === "EXPIRED" && (
         <div role="alert" className="mb-6 flex items-start gap-4 rounded-[16px] border border-s-danger/40 bg-s-danger-soft p-5">
           <Icon name="lock" size={26} className="mt-0.5 text-s-danger" />
@@ -215,7 +274,14 @@ export default function SubscriptionPage() {
         {pending && (
           <p className="flex items-center gap-2 border-t border-s-line bg-s-accent-soft px-6 py-3 text-[14px]">
             <Icon name="hourglass_top" size={18} className="text-s-accent" />
-            {t("invoicePending")} — {sub.plans.find((p) => p.id === pending.planId)?.name ?? pending.planId} · {price(pending.amount)}
+            <span className="min-w-0 flex-1">
+              {t("invoicePending")} — {sub.plans.find((p) => p.id === pending.planId)?.name ?? pending.planId} · {price(pending.amount)}
+            </span>
+            {pending.checkoutUrl && (
+              <a href={pending.checkoutUrl} className="rounded-[8px] bg-s-accent px-3 py-1.5 text-[13px] font-medium text-s-on-accent hover:opacity-90">
+                {t("payContinue")}
+              </a>
+            )}
           </p>
         )}
       </Card>
@@ -291,7 +357,7 @@ export default function SubscriptionPage() {
                 {p.features.map((f) => (
                   <li key={f} className="flex gap-2.5 text-s-ink-2">
                     <Icon name="check" size={18} className="shrink-0 text-s-accent" />
-                    {f}
+                    {planText(f, lang)}
                   </li>
                 ))}
               </ul>
@@ -371,18 +437,6 @@ export default function SubscriptionPage() {
                   ))}
                 </div>
               </fieldset>
-              <label className="flex flex-col gap-1.5 text-[13px] text-s-ink-2">
-                {t("paymentRef")} <span className="text-s-ink-3">· {t("optional")}</span>
-                <input
-                  name="payment-ref"
-                  autoComplete="off"
-                  spellCheck={false}
-                  value={ref}
-                  onChange={(e) => setRef(e.target.value)}
-                  placeholder="TX-2026-…"
-                  className="h-11 rounded-[10px] border border-s-line bg-s-bg px-3 text-[15px] focus:border-s-accent focus:outline-none"
-                />
-              </label>
             </div>
             <div className="grid grid-cols-2 gap-2.5 border-t border-s-line px-6 py-4">
               <SButton onClick={() => setChosen(null)}>{t("cancel")}</SButton>

@@ -11,6 +11,7 @@ export interface GuestMenuItem {
   tags?: string | null;
   ingredients?: string | null;
   sizes?: string | null;
+  pack?: { qty: number; name: string; nameAr?: string | null; nameEn?: string | null }[] | null;
   promo?: { name: string; kind: string; value: number; amount: number } | null;
 }
 

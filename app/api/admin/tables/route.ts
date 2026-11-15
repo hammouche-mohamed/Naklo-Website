@@ -8,7 +8,7 @@ export async function GET(request: NextRequest) {
   try {
     const session = await getSessionFromRequest(request);
     if (!session || !session.restaurantId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "Unauthorized", code: "TBL-013" }, { status: 401 });
     }
 
     // Get restaurant plan info
@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
     });
 
     if (!restaurant) {
-      return NextResponse.json({ error: "Restaurant not found" }, { status: 404 });
+      return NextResponse.json({ error: "Restaurant not found", code: "TBL-014" }, { status: 404 });
     }
 
     // Get plan details
@@ -54,7 +54,7 @@ export async function GET(request: NextRequest) {
     });
   } catch (error) {
     console.error("[GET_TABLES]", error);
-    return NextResponse.json({ error: "Server error" }, { status: 500 });
+    return NextResponse.json({ error: "Server error", code: "TBL-015" }, { status: 500 });
   }
 }
 
@@ -62,14 +62,14 @@ export async function POST(request: NextRequest) {
   try {
     const session = await getSessionFromRequest(request);
     if (!session || !session.restaurantId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+      return NextResponse.json({ error: "Unauthorized", code: "TBL-016" }, { status: 401 });
     }
-    if (!isOwnerSession(session)) return NextResponse.json({ error: "Only management can do this." }, { status: 403 });
+    if (!isOwnerSession(session)) return NextResponse.json({ error: "Only management can do this.", code: "TBL-017" }, { status: 403 });
 
     const body = await request.json();
     const { number, capacity, nfcId, posX, posY, posW, posH } = body;
 
-    if (!number) return NextResponse.json({ error: "Table number required" }, { status: 400 });
+    if (!number) return NextResponse.json({ error: "Table number required", code: "TBL-018" }, { status: 400 });
 
     // Get restaurant plan info
     const restaurant = await prisma.restaurant.findUnique({
@@ -77,7 +77,7 @@ export async function POST(request: NextRequest) {
     });
 
     if (!restaurant) {
-      return NextResponse.json({ error: "Restaurant not found" }, { status: 404 });
+      return NextResponse.json({ error: "Restaurant not found", code: "TBL-019" }, { status: 404 });
     }
 
     // Get plan details
@@ -93,9 +93,7 @@ export async function POST(request: NextRequest) {
     });
 
     if (!withinLimit(existingCount, maxTables)) {
-      return NextResponse.json({ 
-        error: `You have reached your plan limit of ${maxTables} tables. Upgrade your plan to add more.` 
-      }, { status: 403 });
+      return NextResponse.json({ error: `You have reached your plan limit of ${maxTables} tables. Upgrade your plan to add more.`, code: "TBL-020" }, { status: 403 });
     }
 
     const table = await prisma.table.create({
@@ -114,6 +112,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true, table });
   } catch (error) {
     console.error("[POST_TABLE]", error);
-    return NextResponse.json({ error: "Server error" }, { status: 500 });
+    return NextResponse.json({ error: "Server error", code: "TBL-021" }, { status: 500 });
   }
 }

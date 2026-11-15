@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { blockedResponse } from "@/lib/security";
 import { cookies } from "next/headers";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/db";
@@ -8,6 +9,8 @@ import { randomCode } from "@/lib/credentials";
 import { getPlatformSettings } from "@/lib/platform";
 import { sendMail } from "@/lib/mailer";
 import { welcomeEmail } from "@/lib/emails";
+import { logAccess } from "@/lib/accessLog";
+import { createSession } from "@/lib/sessions";
 
 const slugify = (s: string) =>
   s
@@ -39,10 +42,17 @@ export async function GET() {
  * with the free trial the platform admin configured. One trial per business.
  */
 export async function POST(request: NextRequest) {
+  {
+    const blocked = await blockedResponse(request.headers);
+    if (blocked) {
+      logAccess({ kind: "locked", detail: "Try refused: this address is blocked", headers: request.headers });
+      return blocked;
+    }
+  }
   try {
     // every sign-up is a free trial: besides the per-address limit, cap the whole platform so a script rotating addresses cannot farm trials
     if (!rateLimit("signup:global", 40, 60 * 60_000) || !rateLimit(`signup:${clientIp(request.headers)}`, 5, 60 * 60_000)) {
-      return NextResponse.json({ error: "Too many attempts — try again later." }, { status: 429 });
+      return NextResponse.json({ error: "Too many attempts — try again later.", code: "AUT-016" }, { status: 429 });
     }
     const b = await request.json().catch(() => ({}));
     const restaurantName = typeof b.restaurantName === "string" ? b.restaurantName.trim().slice(0, 80) : "";
@@ -52,10 +62,10 @@ export async function POST(request: NextRequest) {
     const phone = typeof b.phone === "string" ? b.phone.replace(/[^\d+\s]/g, "").trim().slice(0, 20) || null : null;
     const city = typeof b.city === "string" ? b.city.trim().slice(0, 60) || null : null;
 
-    if (restaurantName.length < 2 || ownerName.length < 2) return NextResponse.json({ error: "Please fill in your restaurant and your name.", field: "name" }, { status: 400 });
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return NextResponse.json({ error: "Enter a valid e-mail address.", field: "email" }, { status: 400 });
-    if (password.length < 8 || password.length > 100) return NextResponse.json({ error: "Password: at least 8 characters.", field: "password" }, { status: 400 });
-    if (await prisma.user.findUnique({ where: { email } })) return NextResponse.json({ error: "This e-mail already has an account.", field: "email", exists: true }, { status: 409 });
+    if (restaurantName.length < 2 || ownerName.length < 2) return NextResponse.json({ error: "Please fill in your restaurant and your name.", code: "AUT-017", field: "name" }, { status: 400 });
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return NextResponse.json({ error: "Enter a valid e-mail address.", code: "AUT-018", field: "email" }, { status: 400 });
+    if (password.length < 8 || password.length > 100) return NextResponse.json({ error: "Password: at least 8 characters.", code: "AUT-019", field: "password" }, { status: 400 });
+    if (await prisma.user.findUnique({ where: { email } })) return NextResponse.json({ error: "This e-mail already has an account.", code: "AUT-020", field: "email", exists: true }, { status: 409 });
 
     const settings = await getPlatformSettings();
     const trialDays = settings.defaultTrialDays;
@@ -102,16 +112,18 @@ export async function POST(request: NextRequest) {
     });
     const user = await prisma.user.create({ data: { email, passwordHash, name: ownerName, role: "RESTAURANT_OWNER", restaurantId: restaurant.id } });
 
-    const token = await signToken({ userId: user.id, email: user.email, name: user.name, role: user.role, restaurantId: restaurant.id, restaurantSlug: restaurant.slug });
+    const sid = await createSession({ userId: user.id, email: user.email, name: user.name, role: "OWNER", restaurantId: restaurant.id, restaurantName: restaurant.name, headers: request.headers });
+    const token = await signToken({ sid, userId: user.id, email: user.email, name: user.name, role: user.role, restaurantId: restaurant.id, restaurantSlug: restaurant.slug });
     (await cookies()).set(COOKIE_NAME, token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", maxAge: 60 * 60 * 24 * 7, path: "/" });
 
     // Welcome e-mail (best effort)
     const base = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/+$/, "") || request.nextUrl.origin;
     sendMail({ to: email, ...welcomeEmail({ restaurant: restaurantName, ownerName, trialDays, loginUrl: `${base}/login`, kitchenCode, waiterCode }) }).catch(() => {});
 
+    logAccess({ kind: "signup", email, restaurantId: restaurant.id, restaurantName: restaurantName, role: "OWNER", actorName: ownerName, detail: `Free trial ${trialDays} days`, headers: request.headers });
     return NextResponse.json({ success: true, redirect: "/select-role", trialDays });
   } catch (error) {
     console.error("[SIGNUP]", error);
-    return NextResponse.json({ error: "Something went wrong. Please try again." }, { status: 500 });
+    return NextResponse.json({ error: "Something went wrong. Please try again.", code: "AUT-021" }, { status: 500 });
   }
 }

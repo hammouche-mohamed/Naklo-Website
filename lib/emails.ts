@@ -50,6 +50,17 @@ export function expiredEmail(r: { restaurant: string; renewUrl: string }) {
   };
 }
 
+export function graceEmail(r: { restaurant: string; renewUrl: string; daysLeft: number }) {
+  const last = r.daysLeft <= 1;
+  return {
+    subject: last ? `Dernier jour avant la fermeture — ${r.restaurant}` : `Abonnement expiré : ${r.daysLeft} jour(s) avant la fermeture — ${r.restaurant}`,
+    html: frame(
+      last ? "Dernier jour avant la fermeture" : "Votre abonnement a expiré",
+      `<p>Bonjour,</p><p>L'abonnement de <b>${esc(r.restaurant)}</b> est arrivé à son terme. Votre restaurant continue de fonctionner pendant la période de grâce : il vous reste <b>${r.daysLeft} jour(s)</b>, et ces jours sont comptés dans votre abonnement.</p><p>${last ? "<b>Demain, votre restaurant sera mis en pause : le menu en ligne et la prise de commande seront suspendus jusqu'au paiement.</b> " : "Passé ce délai, votre restaurant sera mis en pause (menu en ligne et commandes suspendus) jusqu'au paiement. "}Renouvelez maintenant pour que rien ne s'arrête.</p>${button(r.renewUrl, "Renouveler maintenant")}`
+    ),
+  };
+}
+
 export function welcomeEmail(r: { restaurant: string; ownerName: string; trialDays: number; loginUrl: string; kitchenCode: string; waiterCode: string }) {
   return {
     subject: `Bienvenue sur Naklo — ${r.restaurant}`,

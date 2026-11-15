@@ -9,7 +9,7 @@ import { rateLimit, clientIp } from "@/lib/rateLimit";
  */
 export async function POST(request: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  if (!rateLimit(`promo:${clientIp(request.headers)}`, 30, 10 * 60_000)) return NextResponse.json({ error: "Too many attempts" }, { status: 429 });
+  if (!rateLimit(`promo:${clientIp(request.headers)}`, 30, 10 * 60_000)) return NextResponse.json({ error: "Too many attempts", code: "RST-005" }, { status: 429 });
   const body = await request.json().catch(() => ({}));
   const code = typeof body.code === "string" ? body.code.trim().slice(0, 30) : "";
   const lines: { id?: string; qty?: number; unitPrice?: number }[] = Array.isArray(body.lines) ? body.lines.slice(0, 60) : [];
@@ -18,7 +18,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
 
   const promos = await prisma.promotion.findMany({ where: { restaurantId: restaurant.id, active: true } });
   if (!codeExists(promos, code)) {
-    if (!rateLimit(`promo-fail:${restaurant.id}`, 40, 10 * 60_000)) return NextResponse.json({ error: "Too many attempts" }, { status: 429 });
+    if (!rateLimit(`promo-fail:${restaurant.id}`, 40, 10 * 60_000)) return NextResponse.json({ error: "Too many attempts", code: "RST-006" }, { status: 429 });
     return NextResponse.json({ valid: false });
   }
 

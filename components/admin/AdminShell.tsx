@@ -66,6 +66,7 @@ const NAV: { group: AdminKey; items: { href: string; icon: string; key: AdminKey
       { href: "/menu-manager", icon: "menu_book", key: "menu" },
       { href: "/ingredients", icon: "nutrition", key: "ingNav" },
       { href: "/promotions", icon: "sell", key: "promoNav" },
+      { href: "/packs", icon: "redeem", key: "packNav" },
       { href: "/stock", icon: "inventory_2", key: "stock" },
     ],
   },
@@ -84,6 +85,7 @@ const NAV: { group: AdminKey; items: { href: string; icon: string; key: AdminKey
       { href: "/reviews", icon: "reviews", key: "reviewsNav" },
       { href: "/cash", icon: "point_of_sale", key: "cashNav" },
       { href: "/audit", icon: "fact_check", key: "auditNav" },
+      { href: "/logins", icon: "devices", key: "loginsNav" },
       { href: "/support", icon: "support_agent", key: "supportNav" },
       { href: "/staff", icon: "badge", key: "team" },
       { href: "/subscription", icon: "workspace_premium", key: "subscription" },
@@ -339,18 +341,128 @@ function UpgradeBanner() {
   );
 }
 
+/**
+ * Renewal reminders (owner pages only; kitchen and waiter screens never see them):
+ *  - last 7 days: an e-mail (reminders) and a closable notice, shown once a day when the owner opens a page
+ *  - the 5 grace days: a red banner that stays, and a popup in the middle of the screen; closing it only delays it by 30 minutes
+ */
+const RENEW_WINDOW = 7;
+const POPUP_DELAY_MS = 30 * 60_000;
+const POPUP_KEY = "naklo_renew_popup_closed";
+
 function SubBanner() {
   const { sub } = useAdmin();
   const { t } = useAdminT();
   if (!sub || sub.state === "ACTIVE") return null;
   const blocked = sub.state === "EXPIRED" || sub.state === "SUSPENDED" || sub.state === "PAUSED";
+  const grace = sub.state === "GRACE_PERIOD";
+  const last = grace && (sub.graceDaysLeft ?? 0) <= 1;
   return (
-    <div className={`flex flex-wrap items-center gap-3 border-b px-4 py-2.5 text-[13px] md:px-8 ${blocked ? "border-s-danger/40 bg-s-danger-soft text-s-danger" : "border-s-line bg-s-accent-soft text-s-ink"}`}>
-      <Icon name={blocked ? "block" : "schedule"} size={18} />
-      <span className="flex-1">{sub.state === "PAUSED" ? t("pausedBody", { n: sub.daysLeft ?? 0 }) : blocked ? t("lockedBody") : t("graceBanner", { n: sub.graceDaysLeft ?? 0 })}</span>
+    <div className={`flex flex-wrap items-center gap-3 border-b px-4 py-2.5 text-[13px] md:px-8 ${blocked || grace ? "border-s-danger/40 bg-s-danger-soft text-s-danger" : "border-s-line bg-s-accent-soft text-s-ink"} ${grace ? "font-medium" : ""}`}>
+      <Icon name={blocked || grace ? "warning" : "schedule"} size={18} />
+      <span className="flex-1">{sub.state === "PAUSED" ? t("pausedBody", { n: sub.daysLeft ?? 0 }) : blocked ? t("lockedBody") : last ? t("graceLastBanner") : t("graceBanner", { n: sub.graceDaysLeft ?? 0 })}</span>
       <Link href="/subscription" className="rounded-[8px] border border-current px-3 py-1 font-medium hover:opacity-80">
         {t("renew")}
       </Link>
+    </div>
+  );
+}
+
+/** Last 7 days of a paid plan: one closable notice per day, when a page opens. */
+function RenewNotice() {
+  const { sub } = useAdmin();
+  const { t } = useAdminT();
+  const pathname = usePathname();
+  const [show, setShow] = useState(false);
+  const days = sub?.state === "ACTIVE" && !sub.isTrial && sub.daysLeft != null && sub.daysLeft > 0 && sub.daysLeft <= RENEW_WINDOW ? sub.daysLeft : null;
+
+  useEffect(() => {
+    if (days === null || pathname.startsWith("/subscription")) return;
+    try {
+      if (localStorage.getItem("naklo_renew_notice") === `${days}`) return; // already shown today (the day count changes every day)
+    } catch {}
+    const id = setTimeout(() => setShow(true), 1000);
+    return () => clearTimeout(id);
+  }, [days, pathname]);
+
+  if (!show || days === null) return null;
+  const close = () => {
+    try {
+      localStorage.setItem("naklo_renew_notice", `${days}`);
+    } catch {}
+    setShow(false);
+  };
+  return (
+    <div role="status" className="fixed end-4 top-4 z-[70] flex w-[min(24rem,calc(100vw-2rem))] items-start gap-3 rounded-[14px] border border-s-line bg-s-surface p-4 shadow-xl print:hidden">
+      <Icon name="schedule" size={20} className="mt-0.5 shrink-0 text-s-accent" />
+      <div className="min-w-0 flex-1">
+        <p className="text-[14px] leading-snug text-s-ink">{t("renewSoonBanner", { n: days })}</p>
+        <Link href="/subscription" onClick={close} className="mt-2 inline-block rounded-[8px] bg-s-accent px-3 py-1.5 text-[13px] font-medium text-s-on-accent hover:opacity-90">
+          {t("renew")}
+        </Link>
+      </div>
+      <button type="button" aria-label={t("close")} onClick={close} className="grid h-8 w-8 shrink-0 place-items-center rounded-[8px] hover:bg-s-hover">
+        <Icon name="close" size={18} />
+      </button>
+    </div>
+  );
+}
+
+/** The 5 grace days: a popup in the middle of the screen. "Later" only hides it for 30 minutes. */
+function RenewalPopup() {
+  const { sub } = useAdmin();
+  const { t } = useAdminT();
+  const pathname = usePathname();
+  const [open, setOpen] = useState(false);
+  const graceDays = sub?.state === "GRACE_PERIOD" ? sub.graceDaysLeft ?? 0 : null;
+  const onPay = pathname.startsWith("/subscription");
+
+  useEffect(() => {
+    if (graceDays === null || onPay) {
+      setOpen(false);
+      return;
+    }
+    let timer: ReturnType<typeof setTimeout>;
+    // show it now, or 30 minutes after it was last closed (also across page loads), and keep coming back
+    const schedule = () => {
+      let closedAt = 0;
+      try {
+        closedAt = Number(localStorage.getItem(POPUP_KEY) || 0);
+      } catch {}
+      const wait = Math.max(1200, closedAt + POPUP_DELAY_MS - Date.now());
+      timer = setTimeout(() => setOpen(true), wait);
+    };
+    schedule();
+    return () => clearTimeout(timer);
+  }, [graceDays, onPay, open]);
+
+  if (!open || graceDays === null) return null;
+  const close = () => {
+    try {
+      localStorage.setItem(POPUP_KEY, String(Date.now()));
+    } catch {}
+    setOpen(false);
+  };
+  return (
+    <div className="fixed inset-0 z-[80] grid place-items-center p-4 print:hidden" role="dialog" aria-modal="true" aria-labelledby="renew-popup-title">
+      <div className="g-fade-in absolute inset-0 bg-black/60" aria-hidden="true" />
+      <div className="relative w-full max-w-[26rem] rounded-[16px] border border-s-danger/40 bg-s-surface p-6 shadow-xl">
+        <div className="mb-3 grid h-11 w-11 place-items-center rounded-full bg-s-danger-soft text-s-danger">
+          <Icon name="warning" size={24} />
+        </div>
+        <h2 id="renew-popup-title" className="font-dish text-[26px] leading-tight">
+          {t("renewPopupTitle")}
+        </h2>
+        <p className="mt-2 text-[14px] leading-relaxed text-s-ink-2">{graceDays <= 1 ? t("renewPopupLast") : t("renewPopupGrace", { n: graceDays })}</p>
+        <div className="mt-6 flex flex-wrap justify-end gap-2">
+          <button type="button" onClick={close} className="rounded-[10px] px-4 py-2.5 text-[14px] text-s-ink-2 hover:bg-s-hover">
+            {t("renewPopupLater")}
+          </button>
+          <Link href="/subscription" onClick={close} className="rounded-[10px] bg-s-accent px-5 py-2.5 text-[14px] font-medium text-s-on-accent hover:opacity-90">
+            {t("renew")}
+          </Link>
+        </div>
+      </div>
     </div>
   );
 }
@@ -375,6 +487,17 @@ export default function AdminShell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     reload();
+  }, [reload]);
+
+  // keep the days left true on a page that stays open for hours: refresh every 10 minutes and whenever the owner comes back to the tab
+  useEffect(() => {
+    const id = setInterval(reload, 10 * 60_000);
+    const onVisible = () => document.visibilityState === "visible" && reload();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, [reload]);
 
   useEffect(() => setDrawer(false), [pathname]);
@@ -403,6 +526,8 @@ export default function AdminShell({ children }: { children: ReactNode }) {
             <SubBanner />
             <UpgradeBanner />
             </div>
+            <RenewNotice />
+            <RenewalPopup />
             <main key={pathname} className="page-in flex-1 px-4 pb-16 pt-6 md:px-8 md:pt-8">{children}</main>
           </div>
         </div>

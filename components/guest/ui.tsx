@@ -34,12 +34,15 @@ export function Sheet({
   label,
   children,
   maxWidth = 560,
+  dark = false,
 }: {
   open: boolean;
   onClose: () => void;
   label: string;
   children: ReactNode;
   maxWidth?: number;
+  /** a dark panel behind a photo that runs to the corners: no light fringe where the rounded corner cuts the picture */
+  dark?: boolean;
 }) {
   const panelRef = useRef<HTMLDivElement>(null);
 
@@ -87,7 +90,7 @@ export function Sheet({
         aria-modal="true"
         aria-label={label}
         tabIndex={-1}
-        className="g-sheet-in relative flex max-h-[94dvh] w-full flex-col overflow-hidden rounded-t-[22px] bg-g-surface text-g-ink outline-none sm:rounded-[22px]"
+        className={`g-sheet-in relative flex max-h-[94dvh] w-full flex-col overflow-hidden rounded-t-[22px] ${dark ? "bg-[#1b1612]" : "bg-g-surface"} text-g-ink outline-none sm:rounded-[22px]`}
         style={{ maxWidth, overscrollBehavior: "contain" }}
       >
         {children}

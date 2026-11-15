@@ -6,6 +6,9 @@ import { effectiveLimits, lockOf, overLimit, planPrice, SOLD_CYCLES, subscriptio
 import { clearLock } from "@/lib/lock";
 import { signToken, COOKIE_NAME, type SessionPayload } from "@/lib/auth";
 import { publicPlan } from "@/lib/plans";
+import { chargilyConfigured, createCheckout } from "@/lib/chargily";
+import { activateInvoice } from "@/lib/billing";
+import { getPlatformSettings, parseReminderDays } from "@/lib/platform";
 
 const OWNER_ROLES = ["RESTAURANT_OWNER", "ADMIN"];
 const CYCLES: BillingCycle[] = SOLD_CYCLES;
@@ -23,7 +26,7 @@ async function syncLock(res: NextResponse, session: SessionPayload, lock: "EXPIR
 /** Current plan, lifecycle state, available plans and invoice history. */
 export async function GET(request: NextRequest) {
   const session = await getValidatedSession(request);
-  if (!session?.restaurantId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!session?.restaurantId) return NextResponse.json({ error: "Unauthorized", code: "SUB-001" }, { status: 401 });
 
   try {
     const [restaurant, plans, invoices, tables, waiters] = await Promise.all([
@@ -33,7 +36,7 @@ export async function GET(request: NextRequest) {
       prisma.table.count({ where: { restaurantId: session.restaurantId } }),
       prisma.staffMember.count({ where: { restaurantId: session.restaurantId, role: "WAITER", active: true } }),
     ]);
-    if (!restaurant) return NextResponse.json({ error: "Restaurant not found" }, { status: 404 });
+    if (!restaurant) return NextResponse.json({ error: "Restaurant not found", code: "SUB-002" }, { status: 404 });
 
     const sub = subscriptionState(restaurant);
     const res = NextResponse.json({
@@ -57,7 +60,7 @@ export async function GET(request: NextRequest) {
     return await syncLock(res, session, lockOf(sub.state));
   } catch (error) {
     console.error("[GET_SUBSCRIPTION]", error);
-    return NextResponse.json({ error: "Server error" }, { status: 500 });
+    return NextResponse.json({ error: "Server error", code: "SUB-003" }, { status: 500 });
   }
 }
 
@@ -67,9 +70,9 @@ export async function GET(request: NextRequest) {
  */
 export async function POST(request: NextRequest) {
   const session = await getValidatedSession(request);
-  if (!session?.restaurantId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  if (!session?.restaurantId) return NextResponse.json({ error: "Unauthorized", code: "SUB-004" }, { status: 401 });
   const role = session.selectedRole || session.role;
-  if (!OWNER_ROLES.includes(role)) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!OWNER_ROLES.includes(role)) return NextResponse.json({ error: "Forbidden", code: "SUB-005" }, { status: 403 });
 
   try {
     const body = await request.json().catch(() => ({}));
@@ -77,12 +80,12 @@ export async function POST(request: NextRequest) {
     // ── pause: freeze the days left, charge nothing, close the restaurant until it is resumed ──
     if (body.action === "pause" || body.action === "resume") {
       const r = await prisma.restaurant.findUnique({ where: { id: session.restaurantId } });
-      if (!r) return NextResponse.json({ error: "Not found" }, { status: 404 });
+      if (!r) return NextResponse.json({ error: "Not found", code: "SUB-006" }, { status: 404 });
       const now = new Date();
       const st = subscriptionState(r, now);
       if (body.action === "pause") {
         if (st.state !== "ACTIVE" || r.isTrial || (st.daysLeft ?? 0) <= 0) {
-          return NextResponse.json({ error: r.isTrial ? "A free trial can't be paused." : "Only an active, paid subscription can be paused." }, { status: 400 });
+          return NextResponse.json({ error: r.isTrial ? "A free trial can't be paused." : "Only an active, paid subscription can be paused.", code: r.isTrial ? "SUB-014" : "SUB-015" }, { status: 400 });
         }
         await prisma.$transaction([
           prisma.restaurant.update({ where: { id: r.id }, data: { pausedAt: now, pausedDaysLeft: st.daysLeft, pausedMsLeft: Math.max(0, (r.subscriptionEndDate ?? r.planExpiresAt ?? now).getTime() - now.getTime()), subscriptionStatus: "PAUSED" } }),
@@ -92,7 +95,7 @@ export async function POST(request: NextRequest) {
         await audit(r.id, actorOf(session), "subscription.pause", `${st.daysLeft} day(s) frozen`);
         return await syncLock(NextResponse.json({ success: true, state: "PAUSED" }), session, "PAUSED");
       }
-      if (!r.pausedAt) return NextResponse.json({ error: "Not paused." }, { status: 400 });
+      if (!r.pausedAt) return NextResponse.json({ error: "Not paused.", code: "SUB-007" }, { status: 400 });
       // the EXACT time that was left (rounding the days up would hand out up to a free day per pause)
       const end = new Date(now.getTime() + (r.pausedMsLeft ?? (r.pausedDaysLeft ?? 0) * DAY));
       await prisma.$transaction([
@@ -106,11 +109,10 @@ export async function POST(request: NextRequest) {
 
     const planId = String(body.planId ?? "");
     const cycle = (CYCLES.includes(body.billingCycle) ? body.billingCycle : "quarter") as BillingCycle;
-    const paymentMethod = typeof body.paymentMethod === "string" ? body.paymentMethod.slice(0, 32) : null;
-    const reference = typeof body.reference === "string" ? body.reference.trim().slice(0, 120) : null;
+    const paymentMethod = body.paymentMethod === "cib" || body.paymentMethod === "edahabia" ? (body.paymentMethod as string) : null;
 
     const plan = await prisma.platformPlan.findUnique({ where: { id: planId } });
-    if (!plan) return NextResponse.json({ error: "Plan not found" }, { status: 404 });
+    if (!plan) return NextResponse.json({ error: "Plan not found", code: "SUB-008" }, { status: 404 });
 
     // A plan that is too small for what the restaurant already uses cannot be chosen: remove tables / waiters first, or take a bigger plan
     const [usedTables, usedWaiters] = await Promise.all([
@@ -121,36 +123,90 @@ export async function POST(request: NextRequest) {
     // renewing the same plan keeps the extras the platform admin granted; any other plan starts from its own limits
     const lim = cur && cur.plan === plan.id ? effectiveLimits(cur, plan) : { tables: plan.maxTables, waiters: plan.maxWaiters };
     if (overLimit(usedTables, lim.tables) || overLimit(usedWaiters, lim.waiters)) {
-      return NextResponse.json(
-        { error: `You use ${usedTables} table(s) and ${usedWaiters} waiter account(s); ${plan.name} allows ${lim.tables || "unlimited"} and ${lim.waiters || "unlimited"}. Choose a bigger plan or remove some first.`, tooSmall: true },
+      return NextResponse.json({ error: `You use ${usedTables} table(s) and ${usedWaiters} waiter account(s); ${plan.name} allows ${lim.tables || "unlimited"} and ${lim.waiters || "unlimited"}. Choose a bigger plan or remove some first.`, code: "SUB-009", vars: { tables: usedTables, waiters: usedWaiters, plan: plan.name, maxTables: lim.tables || "∞", maxWaiters: lim.waiters || "∞" }, tooSmall: true },
         { status: 409 }
       );
     }
 
-    // One open request at a time
-    await prisma.invoice.updateMany({
-      where: { restaurantId: session.restaurantId, status: "pending" },
-      data: { status: "rejected" },
-    });
-
+    // ── no double payment ──
+    const full = await prisma.restaurant.findUnique({ where: { id: session.restaurantId } });
+    // renewal opens when the first reminder e-mail goes out (default 7 days before the end)
+    const renewWindow = Math.max(1, ...parseReminderDays((await getPlatformSettings()).reminderDays));
+    let credit = 0; // value of the days still unused on the current plan, taken off an upgrade
+    if (full) {
+      const st = subscriptionState(full);
+      const curPlan = await prisma.platformPlan.findUnique({ where: { id: full.plan } });
+      const isUpgrade = !!curPlan && plan.id !== curPlan.id && plan.priceDzd > curPlan.priceDzd;
+      const endAt = full.subscriptionEndDate ?? full.planExpiresAt;
+      if (isUpgrade && curPlan && st.state === "ACTIVE" && !full.isTrial && endAt) {
+        credit = Math.max(0, Math.round((curPlan.priceDzd * (endAt.getTime() - Date.now())) / (30 * DAY)));
+        // never more than what was really paid for this plan (free trial days or days granted by hand are not money)
+        const lastPaid = await prisma.invoice.findFirst({ where: { restaurantId: full.id, planId: full.plan, status: "paid" }, orderBy: { paidAt: "desc" }, select: { amount: true } });
+        credit = Math.min(credit, lastPaid?.amount ?? 0);
+      }
+      // a paid, running subscription can only be renewed in the renewal window, or moved UP to a bigger plan
+      if (st.state === "ACTIVE" && !full.isTrial && (st.daysLeft ?? 0) > renewWindow && !isUpgrade) {
+        return NextResponse.json({ error: `Your subscription is active for ${st.daysLeft} more day(s). You can renew in the last ${renewWindow} days, or upgrade to a bigger plan now.`, code: "SUB-010", vars: { days: st.daysLeft ?? 0, window: renewWindow }, alreadyActive: true }, { status: 409 });
+      }
+      // a payment confirmed in the last 24 h: no second one on the same day (an upgrade is still allowed)
+      const paidToday = await prisma.invoice.findFirst({ where: { restaurantId: full.id, status: "paid", paidAt: { gte: new Date(Date.now() - 86_400_000) } } });
+      if (paidToday && !isUpgrade) {
+        return NextResponse.json({ error: "A payment was already confirmed today. A second payment on the same day is not possible; an upgrade to a bigger plan is.", code: "SUB-011", alreadyActive: true }, { status: 409 });
+      }
+    }
+    const amount = Math.max(0, planPrice(plan, cycle) - credit);
     const restaurant = await prisma.restaurant.findUnique({ where: { id: session.restaurantId }, select: { plan: true } });
+    const isUpgrade = restaurant?.plan !== plan.id;
+    const who = { name: "Naklo", role: "PLATFORM" as const };
+
+    // Nothing to pay (the credit for the unused days covers the whole upgrade): activate right away
+    if (amount < 1) {
+      const free = await prisma.invoice.create({ data: { restaurantId: session.restaurantId, planId: plan.id, billingCycle: cycle, amount: 0, status: "pending", isUpgrade, provider: "manual", paymentMethod: "credit" } });
+      const done = await activateInvoice(free.id, who);
+      return NextResponse.json({ success: true, invoice: free, credit, activated: done.status === "ok" });
+    }
+
+    if (!chargilyConfigured()) {
+      return NextResponse.json({ error: "Online payment is not available yet. Please contact us.", code: "SUB-016" }, { status: 503 });
+    }
+
+    // The same request again (page reloaded, button pressed twice): give back the payment page already open instead of a second one
+    const open = await prisma.invoice.findFirst({
+      where: { restaurantId: session.restaurantId, status: "pending", provider: "chargily", planId: plan.id, billingCycle: cycle, amount, checkoutUrl: { not: null }, createdAt: { gt: new Date(Date.now() - 6 * 3600_000) } },
+      orderBy: { createdAt: "desc" },
+    });
+    if (open) return NextResponse.json({ success: true, invoice: open, credit, checkoutUrl: open.checkoutUrl });
+
+    // One open request at a time (an older checkout that is still paid later is activated anyway by the webhook)
+    await prisma.invoice.updateMany({ where: { restaurantId: session.restaurantId, status: "pending" }, data: { status: "canceled", failReason: "replaced" } });
+
     const invoice = await prisma.invoice.create({
-      data: {
-        restaurantId: session.restaurantId,
-        planId: plan.id,
-        billingCycle: cycle,
-        amount: planPrice(plan, cycle),
-        status: "pending",
-        isUpgrade: restaurant?.plan !== plan.id,
-        paymentMethod,
-        reference,
-      },
+      data: { restaurantId: session.restaurantId, planId: plan.id, billingCycle: cycle, amount, status: "pending", isUpgrade, provider: "chargily", paymentMethod },
     });
 
-    return NextResponse.json({ success: true, invoice });
+    const appBase = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/+$/, "") || request.nextUrl.origin;
+    const publicHttps = /^https:\/\//.test(appBase) && !/localhost|127\.0\.0\.1/.test(appBase); // Chargily cannot reach a local address: the return page settles it then
+    try {
+      const co = await createCheckout({
+        amount,
+        successUrl: `${appBase}/subscription?paid=${invoice.id}`,
+        failureUrl: `${appBase}/subscription?failed=${invoice.id}`,
+        webhookUrl: publicHttps ? `${appBase}/api/webhooks/chargily` : undefined,
+        description: `Naklo ${plan.name} - ${cycle} - ${invoice.id}`,
+        locale: typeof body.locale === "string" ? body.locale : undefined,
+        paymentMethod: paymentMethod ?? undefined,
+      });
+      if (!co.id || !co.checkout_url) throw new Error("no checkout url");
+      const saved = await prisma.invoice.update({ where: { id: invoice.id }, data: { checkoutId: co.id, checkoutUrl: co.checkout_url } });
+      return NextResponse.json({ success: true, invoice: saved, credit, checkoutUrl: co.checkout_url });
+    } catch (err) {
+      console.error("[CHARGILY_CREATE]", err);
+      await prisma.invoice.update({ where: { id: invoice.id }, data: { status: "failed", failReason: "gateway" } }).catch(() => {});
+      return NextResponse.json({ error: "The payment page could not be opened. Nothing was charged. Please try again in a moment.", code: "SUB-017" }, { status: 502 });
+    }
   } catch (error) {
     console.error("[POST_SUBSCRIPTION]", error);
-    return NextResponse.json({ error: "Server error" }, { status: 500 });
+    return NextResponse.json({ error: "Server error", code: "SUB-013" }, { status: 500 });
   }
 }
 
