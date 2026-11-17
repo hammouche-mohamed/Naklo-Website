@@ -62,6 +62,13 @@ export async function POST(request: NextRequest) {
     const email = typeof b.email === "string" ? b.email.trim().toLowerCase().slice(0, 190) : "";
     const password = typeof b.password === "string" ? b.password : "";
     const phone = typeof b.phone === "string" ? b.phone.replace(/[^\d+\s]/g, "").trim().slice(0, 20) || null : null;
+    // the owner chooses the team's access at sign-up (blank: we generate one)
+    const CODE = /^[A-Za-z0-9]{4,12}$/;
+    const pick = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+    const chosen = { kitchenCode: pick(b.kitchenCode), waiterCode: pick(b.waiterCode), cashierCode: pick(b.cashierCode) };
+    for (const [k, v] of Object.entries(chosen)) if (v && !CODE.test(v)) return NextResponse.json({ error: "A code is 4 to 12 letters or digits.", code: "AUT-027", field: k }, { status: 400 });
+    const managementPassword = typeof b.managementPassword === "string" ? b.managementPassword : "";
+    if (managementPassword && (managementPassword.length < 8 || managementPassword.length > 100)) return NextResponse.json({ error: "Management password: at least 8 characters.", code: "AUT-028", field: "managementPassword" }, { status: 400 });
     const city = typeof b.city === "string" ? b.city.trim().slice(0, 60) || null : null;
 
     if (restaurantName.length < 2 || ownerName.length < 2) return NextResponse.json({ error: "Please fill in your restaurant and your name.", code: "AUT-017", field: "name" }, { status: 400 });
@@ -82,6 +89,7 @@ export async function POST(request: NextRequest) {
     let slug = stem;
     for (let i = 2; await taken(slug); i++) slug = `${stem.slice(0, 26)}-${i}`;
     const code = async (field: "kitchenCode" | "waiterCode") => {
+      if (chosen[field]) return chosen[field];
       for (let i = 0; i < 20; i++) {
         const c = randomCode();
         if (!(await prisma.restaurant.findFirst({ where: { [field]: c } }))) return c;
@@ -94,6 +102,12 @@ export async function POST(request: NextRequest) {
     const passwordHash = await bcrypt.hash(password, 12);
     const kitchenCode = await code("kitchenCode");
     const waiterCode = await code("waiterCode");
+    const cashierCode = chosen.cashierCode || randomCode();
+    // kitchen / waiter codes are unique across the platform: a code someone else already uses cannot be taken
+    for (const f of ["kitchenCode", "waiterCode"] as const) {
+      const val = f === "kitchenCode" ? kitchenCode : waiterCode;
+      if (chosen[f] && (await prisma.restaurant.findFirst({ where: { [f]: val }, select: { id: true } }))) return NextResponse.json({ error: "This code is already used by another restaurant. Choose another one.", code: "AUT-029", field: f }, { status: 409 });
+    }
 
     const org = await prisma.organization.create({ data: { name: restaurantName, trialUsed: true } });
     const restaurant = await prisma.restaurant.create({
@@ -105,9 +119,10 @@ export async function POST(request: NextRequest) {
         phone,
         plan: plan?.id ?? "FREE",
         planExpiresAt: end,
-        adminPassword: await bcrypt.hash(password, 10), // the management password starts as the account password; the owner can change it
+        adminPassword: await bcrypt.hash(managementPassword || password, 10), // the owner (management) password: chosen here, else the account password; changeable later
         kitchenCode,
         waiterCode,
+        cashierCode,
         subscriptionStatus: trialDays > 0 ? "ACTIVE" : "EXPIRED",
         subscriptionStartDate: trialDays > 0 ? now : null,
         subscriptionEndDate: end,
@@ -124,7 +139,7 @@ export async function POST(request: NextRequest) {
 
     // Welcome e-mail (best effort)
     const base = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/+$/, "") || request.nextUrl.origin;
-    sendMail({ to: email, ...welcomeEmail({ restaurant: restaurantName, ownerName, trialDays, loginUrl: `${base}/login`, kitchenCode, waiterCode }) }).catch(() => {});
+    sendMail({ to: email, ...welcomeEmail({ restaurant: restaurantName, ownerName, trialDays, loginUrl: `${base}/login`, kitchenCode, waiterCode, cashierCode }) }).catch(() => {});
 
     logAccess({ kind: "signup", email, restaurantId: restaurant.id, restaurantName: restaurantName, role: "OWNER", actorName: ownerName, detail: `Free trial ${trialDays} days`, headers: request.headers });
     return NextResponse.json({ success: true, redirect: "/select-role", trialDays });

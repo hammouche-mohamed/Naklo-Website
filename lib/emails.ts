@@ -62,6 +62,24 @@ export function addressNoticeEmail(r: { restaurant: string; address: string; rel
   };
 }
 
+export function resetCodeEmail(r: { code: string; purpose: "account" | "admin"; restaurant?: string }) {
+  const what = r.purpose === "admin" ? "le mot de passe de l'espace gestion" : "le mot de passe de votre compte";
+  return {
+    subject: `Votre code de réinitialisation : ${r.code}`,
+    html: frame(
+      "Code de réinitialisation",
+      `<p>Bonjour,</p><p>Voici le code pour changer ${what}${r.restaurant ? ` de <b>${esc(r.restaurant)}</b>` : ""} :</p><p style="font-size:34px;letter-spacing:8px;font-weight:700;margin:18px 0">${esc(r.code)}</p><p>Il est valable <b>3 minutes</b> et ne fonctionne qu'une fois. Si vous n'avez rien demandé, ignorez ce message : rien n'est modifié et personne ne peut changer votre mot de passe sans ce code.</p>`
+    ),
+  };
+}
+
+export function passwordChangedEmail(r: { purpose: "account" | "admin" }) {
+  return {
+    subject: "Votre mot de passe a été changé",
+    html: frame("Mot de passe changé", `<p>Bonjour,</p><p>${r.purpose === "admin" ? "Le mot de passe de l'espace gestion" : "Le mot de passe de votre compte"} vient d'être changé avec un code envoyé à cette adresse.</p><p><b>Ce n'était pas vous ?</b> Contactez-nous tout de suite.</p>`),
+  };
+}
+
 export function graceEmail(r: { restaurant: string; renewUrl: string; daysLeft: number }) {
   const last = r.daysLeft <= 1;
   return {
@@ -73,14 +91,14 @@ export function graceEmail(r: { restaurant: string; renewUrl: string; daysLeft: 
   };
 }
 
-export function welcomeEmail(r: { restaurant: string; ownerName: string; trialDays: number; loginUrl: string; kitchenCode: string; waiterCode: string }) {
+export function welcomeEmail(r: { restaurant: string; ownerName: string; trialDays: number; loginUrl: string; kitchenCode: string; waiterCode: string; cashierCode?: string }) {
   return {
     subject: `Bienvenue sur Naklo — ${r.restaurant}`,
     html: frame(
       `Bienvenue, ${r.ownerName}`,
       `<p>Votre espace <b>${esc(r.restaurant)}</b> est prêt. Vous profitez de <b>${r.trialDays} jours d'essai gratuit</b>.</p>
 <p>Pour commencer : ajoutez vos plats, créez vos tables et imprimez les QR codes.</p>
-<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:8px;border-top:1px solid #e6e0d6">${row("Code cuisine", esc(r.kitchenCode))}${row("Code serveur", esc(r.waiterCode))}</table>
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:8px;border-top:1px solid #e6e0d6">${row("Code cuisine", esc(r.kitchenCode))}${row("Code serveur", esc(r.waiterCode))}${r.cashierCode ? row("Code caisse", esc(r.cashierCode)) : ""}</table>
 ${button(r.loginUrl, "Ouvrir mon espace")}`
     ),
   };

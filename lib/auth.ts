@@ -47,7 +47,7 @@ const DAY = 60 * 60 * 24;
  * NO inactivity logout); the owner's management session is shorter. Every session slides forward while it is used (see proxy.ts).
  */
 export function sessionMaxAge(selectedRole?: string): number {
-  return selectedRole === "KITCHEN" || selectedRole === "WAITER" ? 90 * DAY : 7 * DAY;
+  return selectedRole === "KITCHEN" || selectedRole === "WAITER" || selectedRole === "CASHIER" ? 90 * DAY : 7 * DAY;
 }
 
 export const sessionCookie = (selectedRole?: string) =>

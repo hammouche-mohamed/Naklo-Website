@@ -21,7 +21,7 @@ export async function GET(request: NextRequest) {
     if (!restaurant) return NextResponse.json({ error: "Restaurant not found", code: "SET-002" }, { status: 404 });
 
     // The admin password hash and the station codes never go to the browser (codes only to the owner).
-    const { adminPassword, kitchenCode, waiterCode, ...safe } = restaurant;
+    const { adminPassword, kitchenCode, waiterCode, cashierCode, ...safe } = restaurant;
     const isOwner = OWNER_ROLES.includes(session.selectedRole || session.role);
     return NextResponse.json({
       success: true,
@@ -31,6 +31,7 @@ export async function GET(request: NextRequest) {
         // Staff stations don't need the access codes
         kitchenCode: isOwner ? kitchenCode : undefined,
         waiterCode: isOwner ? waiterCode : undefined,
+        cashierCode: isOwner ? cashierCode : undefined,
       },
     });
   } catch (error) {
@@ -48,7 +49,7 @@ export async function PATCH(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { name, phone, address, cuisine, logo, coverPhoto, kitchenCode, waiterCode, adminPassword, settings } = body;
+    const { name, phone, address, cuisine, logo, coverPhoto, kitchenCode, waiterCode, cashierCode, adminPassword, settings } = body;
 
     const data: Record<string, unknown> = {};
     if (typeof name === "string" && name.trim()) data.name = name.trim();
@@ -64,6 +65,10 @@ export async function PATCH(request: NextRequest) {
       if (waiterCode && !CODE.test(String(waiterCode).trim())) return NextResponse.json({ error: "A code is 4 to 12 letters or digits.", code: "SET-007" }, { status: 400 });
       data.waiterCode = waiterCode ? String(waiterCode).trim() : null;
     }
+    if (cashierCode !== undefined) {
+      if (cashierCode && !CODE.test(String(cashierCode).trim())) return NextResponse.json({ error: "A code is 4 to 12 letters or digits.", code: "SET-012" }, { status: 400 });
+      data.cashierCode = cashierCode ? String(cashierCode).trim() : null;
+    }
     if (typeof adminPassword === "string" && adminPassword.length > 0) {
       if (adminPassword.length < 8) return NextResponse.json({ error: "Password must be at least 8 characters.", code: "SET-008" }, { status: 400 });
       data.adminPassword = await bcrypt.hash(adminPassword, 10);
@@ -74,6 +79,7 @@ export async function PATCH(request: NextRequest) {
       const num = (v: unknown) => (v === undefined || v === null || v === "" ? undefined : Math.max(0, Math.min(100, Number(v) || 0)));
       if (num(settings.vatRate) !== undefined) s.vatRate = num(settings.vatRate);
       if (num(settings.serviceCharge) !== undefined) s.serviceCharge = num(settings.serviceCharge);
+      if (settings.discountLimitPct !== undefined && settings.discountLimitPct !== "") s.discountLimitPct = Math.max(0, Math.min(100, Math.round(Number(settings.discountLimitPct) || 0)));
       if (settings.lateAfterMins !== undefined && settings.lateAfterMins !== "") s.lateAfterMins = Math.max(3, Math.min(180, Math.round(Number(settings.lateAfterMins) || 15)));
       if (typeof settings.openingHours === "string") s.openingHours = settings.openingHours;
       if (settings.customFilters !== undefined) s.customFilters = settings.customFilters;
@@ -95,10 +101,10 @@ export async function PATCH(request: NextRequest) {
     // journal what touches money or access (values of secrets are never written down)
     const me = actorOf(session);
     const b = before?.settings, a = restaurant.settings;
-    const diffs = [["VAT", b?.vatRate, a?.vatRate], ["service charge", b?.serviceCharge, a?.serviceCharge], ["waiters may take payment", b?.waiterCanPay, a?.waiterCanPay]].filter(([, x, y]) => x !== y).map(([k, x, y]) => `${k}: ${x} -> ${y}`);
+    const diffs = [["VAT", b?.vatRate, a?.vatRate], ["service charge", b?.serviceCharge, a?.serviceCharge], ["waiters may take payment", b?.waiterCanPay, a?.waiterCanPay], ["discount limit %", b?.discountLimitPct, a?.discountLimitPct]].filter(([, x, y]) => x !== y).map(([k, x, y]) => `${k}: ${x} -> ${y}`);
     if (diffs.length) await audit(session.restaurantId, me, "settings.money", diffs.join("; "));
-    const secretsChanged = (data.kitchenCode !== undefined && data.kitchenCode !== before?.kitchenCode) || (data.waiterCode !== undefined && data.waiterCode !== before?.waiterCode) || !!data.adminPassword;
-    if (secretsChanged) await audit(session.restaurantId, me, "access.change", [data.adminPassword ? "management password" : "", data.kitchenCode !== undefined && data.kitchenCode !== before?.kitchenCode ? "kitchen code" : "", data.waiterCode !== undefined && data.waiterCode !== before?.waiterCode ? "waiter code" : ""].filter(Boolean).join(", ") + " changed");
+    const secretsChanged = (data.kitchenCode !== undefined && data.kitchenCode !== before?.kitchenCode) || (data.waiterCode !== undefined && data.waiterCode !== before?.waiterCode) || (data.cashierCode !== undefined && data.cashierCode !== before?.cashierCode) || !!data.adminPassword;
+    if (secretsChanged) await audit(session.restaurantId, me, "access.change", [data.adminPassword ? "management password" : "", data.kitchenCode !== undefined && data.kitchenCode !== before?.kitchenCode ? "kitchen code" : "", data.waiterCode !== undefined && data.waiterCode !== before?.waiterCode ? "waiter code" : "", data.cashierCode !== undefined && data.cashierCode !== before?.cashierCode ? "till code" : ""].filter(Boolean).join(", ") + " changed");
     const { adminPassword: _pw, ...safe } = restaurant;
     const res = NextResponse.json({ success: true, restaurant: { ...safe, hasAdminPassword: !!_pw } });
     if (secretsChanged) {

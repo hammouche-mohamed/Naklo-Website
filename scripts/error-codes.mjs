@@ -93,6 +93,11 @@ if (!write) {
     503: "A needed service (database, mail) is down. Check /api/health.",
   };
   const NOTES = JSON.parse(fs.readFileSync(path.join(ROOT, "scripts", "error-notes.json"), "utf8"));
+  // the till logic (lib/bills.ts) returns its own codes through fail(status, "BIL-xxx", "message"): list them too
+  const billsSrc = fs.readFileSync(path.join(ROOT, "lib", "bills.ts"), "utf8");
+  for (const m of billsSrc.matchAll(/fail\((\d{3}),\s*"(BIL-\d{3})",\s*("(?:[^"\\]|\\.)*"|`(?:[^`\\]|\\.)*`)/g)) {
+    if (!rows.some((r) => r.code === m[2])) rows.push({ code: m[2], status: m[1], file: "lib/bills (payment at the till)", msg: m[3].slice(1, -1) });
+  }
   rows.sort((a, b) => a.code.localeCompare(b.code));
   let md = "# Naklo error codes\n\nEvery error the app shows ends with its code, for example `(SUB-004)`. Ask the user for the code, find it here.\n\n";
   md += "Regenerate this file with `npm run errors:list`. Codes are never reused.\n\n";

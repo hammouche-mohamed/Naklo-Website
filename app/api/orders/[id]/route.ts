@@ -4,6 +4,7 @@ import { createNotification } from "@/lib/notifications";
 import { getValidatedSession } from "@/lib/auth";
 import { rateLimit, clientIp } from "@/lib/rateLimit";
 import { audit, actorOf } from "@/lib/audit";
+import { payBill, payerOf } from "@/lib/bills";
 
 export async function GET(
   request: NextRequest,
@@ -50,8 +51,8 @@ export async function GET(
     // Staff of THIS restaurant still see everything.
     const viewer = await getValidatedSession(request);
     const isStaff = !!viewer && viewer.restaurantId === order.restaurantId;
-    const { customerPhone, customerName, waiterId, paidById, servedById, clientRef, specialInstructions, ...safe } = order;
-    void customerPhone; void customerName; void waiterId; void paidById; void servedById; void clientRef;
+    const { customerPhone, customerName, waiterId, paidById, servedById, clientRef, billId, specialInstructions, ...safe } = order;
+    void customerPhone; void customerName; void waiterId; void paidById; void servedById; void clientRef; void billId;
     // the table's id / QR code are the key of its link: a guest only needs the table NUMBER
     const guestView = { ...safe, tableId: null, table: order.table ? { number: order.table.number } : null, specialInstructions };
     return NextResponse.json({ success: true, order: { ...(isStaff ? order : guestView), avgPrepMins, review } });
@@ -135,68 +136,19 @@ export async function PATCH(
     }
 
     if (action === "pay") {
-      // Recording a payment is a staff action — diners can only cancel
+      // Recording a payment is a staff action: diners can only cancel. The same till logic as the cashier screen (bill, receipt number, till).
       const session = await getValidatedSession(request);
-      const role = session?.selectedRole || session?.role || "";
-      if (!session || session.restaurantId !== order.restaurantId || !["RESTAURANT_OWNER", "ADMIN", "WAITER"].includes(role)) {
-        return NextResponse.json({ error: "Unauthorized", code: "ORD-013" }, { status: 401 });
-      }
-      if (role === "WAITER") {
-        // The owner decides whether waiters may record payments (Settings › Features)
-        const settings = await prisma.restaurantSettings.findUnique({ where: { restaurantId: order.restaurantId }, select: { waiterCanPay: true } });
-        if (settings && !settings.waiterCanPay) {
-          return NextResponse.json({ error: "Payments are handled by management.", code: "ORD-014" }, { status: 403 });
-        }
-      }
-      if (order.paidAt) {
-        return NextResponse.json({ error: "Order already paid", code: "ORD-015" }, { status: 400 });
-      }
-      if (!["ready", "completed"].includes(order.status)) {
-        return NextResponse.json({ error: "Order is not ready for payment yet", code: "ORD-016" }, { status: 400 });
-      }
-
-      const paidAt = new Date();
-      // atomic: two staff pressing "pay" at once record ONE payment (the second one finds it already paid)
-      const claimed = await prisma.order.updateMany({ where: { id, paidAt: null }, data: { paidAt } });
-      if (claimed.count === 0) return NextResponse.json({ error: "Order already paid", code: "ORD-017" }, { status: 400 });
-      await audit(order.restaurantId, actorOf(session), "order.pay", `#${orderRef} ${order.total} DZD (${["cash", "card", "other"].includes(body.method) ? body.method : "cash"})`, order.id);
-      const updated = await prisma.order.update({
-        where: { id },
-        data: {
-          paidAt,
-          paidById: session.staffId ?? null,
-          paymentMethod: ["cash", "card", "other"].includes(body.method) ? body.method : "cash",
-          status: order.status === "ready" ? "completed" : order.status,
-        },
-        include: { items: true, table: true },
-      });
-
-      if (order.tableId && order.orderType === "dine-in") {
-        const table = await prisma.table.update({
-          where: { id: order.tableId },
-          data: { status: "available", reservedUntil: null, waiterId: null },
-        });
-
-        await createNotification({
-          restaurantId: order.restaurantId,
-          type: "table_freed",
-          title: `Table ${table.number} Available`,
-          description: `Payment received — ${order.total} DZD`,
-        });
-      }
-
-      const payDesc = order.table
-        ? `Table ${order.table.number} — ${order.total} DZD paid`
-        : `Takeaway — ${order.total} DZD paid`;
-
-      await createNotification({
-        restaurantId: order.restaurantId,
-        type: "order_paid",
-        title: `Payment Received #${orderRef}`,
-        description: payDesc,
-      });
-
-      return NextResponse.json({ success: true, order: updated });
+      if (!session || session.restaurantId !== order.restaurantId) return NextResponse.json({ error: "Unauthorized", code: "ORD-013" }, { status: 401 });
+      const me = await payerOf(session);
+      if (!me) return NextResponse.json({ error: "Unauthorized", code: "ORD-013" }, { status: 401 });
+      if (!me.canPay) return NextResponse.json({ error: "Payments are handled by management.", code: "ORD-014" }, { status: 403 });
+      if (order.paidAt) return NextResponse.json({ error: "Order already paid", code: "ORD-015" }, { status: 400 });
+      if (!["ready", "completed"].includes(order.status)) return NextResponse.json({ error: "Order is not ready for payment yet", code: "ORD-016" }, { status: 400 });
+      const method = ["cash", "card", "other"].includes(body.method) ? body.method : "cash";
+      const res = await payBill({ restaurantId: order.restaurantId, orderIds: [id], payments: order.total > 0 ? [{ method, amount: order.total }] : [], staff: { id: me.id, name: me.name, role: me.kind } });
+      if (!res.ok) return NextResponse.json({ error: res.error, code: res.status === 409 ? "ORD-017" : res.code }, { status: res.status });
+      const updated = await prisma.order.findUnique({ where: { id }, include: { items: true, table: true } });
+      return NextResponse.json({ success: true, order: updated, billId: res.billId, number: res.number });
     }
 
     return NextResponse.json({ error: "Invalid action", code: "ORD-018" }, { status: 400 });

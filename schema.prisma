@@ -32,33 +32,34 @@ model PasswordReset {
 }
 
 model Restaurant {
-  extraTables  Int     @default(0) // granted by the platform admin on top of the plan, for this restaurant only
-  extraWaiters Int     @default(0)
-  extrasPlan   String? // the plan the extras were granted on: they vanish if the plan changes or the subscription lapses
-  id             String        @id @default(cuid())
-  name           String
-  slug           String        @unique
-  logo           String?
-  coverPhoto     String?
-  address        String?
-  phone          String?
-  cuisine        String?
-  plan           String        @default("FREE") // FREE | PRO | ENTERPRISE
-  planExpiresAt  DateTime?
-  active         Boolean       @default(true)
-  adminPassword  String        @default("admin123") // Password to access admin role
-  kitchenCode    String?       @unique // Simple code for kitchen staff access
-  waiterCode     String?       @unique // Simple code for waiter staff access
-  qrBaseUrl      String? // LEGACY, unused: restaurants no longer bring their own address
-  slugChosenAt   DateTime? // set when the owner has used the one free choice of the restaurant address; later changes need a request
-  slugReleaseAt  DateTime? // trial over and never paid: the address is taken back on this date (30 days after the trial ended)
-  slugReleasedAt DateTime? // the address was taken back: the restaurant has a neutral one until the owner (after paying) or the platform sets a new one
-  customDomain   String? @unique // LEGACY, unused: only *.naklo.dz addresses exist
+  extraTables        Int           @default(0) // granted by the platform admin on top of the plan, for this restaurant only
+  extraWaiters       Int           @default(0)
+  extrasPlan         String? // the plan the extras were granted on: they vanish if the plan changes or the subscription lapses
+  id                 String        @id @default(cuid())
+  name               String
+  slug               String        @unique
+  logo               String?
+  coverPhoto         String?
+  address            String?
+  phone              String?
+  cuisine            String?
+  plan               String        @default("FREE") // FREE | PRO | ENTERPRISE
+  planExpiresAt      DateTime?
+  active             Boolean       @default(true)
+  adminPassword      String        @default("admin123") // Password to access admin role
+  kitchenCode        String?       @unique // Simple code for kitchen staff access
+  waiterCode         String?       @unique // Simple code for waiter staff access
+  cashierCode        String? // shared code for the till when there are no personal cashier accounts (not unique: it only works inside the signed-in restaurant)
+  qrBaseUrl          String? // LEGACY, unused: restaurants no longer bring their own address
+  slugChosenAt       DateTime? // set when the owner has used the one free choice of the restaurant address; later changes need a request
+  slugReleaseAt      DateTime? // trial over and never paid: the address is taken back on this date (30 days after the trial ended)
+  slugReleasedAt     DateTime? // the address was taken back: the restaurant has a neutral one until the owner (after paying) or the platform sets a new one
+  customDomain       String?       @unique // LEGACY, unused: only *.naklo.dz addresses exist
   customDomainStatus String? // LEGACY, unused
-  billingEmail   String? // where invoices and reminders are sent (set by the platform admin; defaults to the owner's email)
-  isTrial        Boolean       @default(false) // currently on the free trial
-  organization   Organization? @relation(fields: [organizationId], references: [id])
-  organizationId String?
+  billingEmail       String? // where invoices and reminders are sent (set by the platform admin; defaults to the owner's email)
+  isTrial            Boolean       @default(false) // currently on the free trial
+  organization       Organization? @relation(fields: [organizationId], references: [id])
+  organizationId     String?
 
   // Subscription management
   subscriptionTier           String    @default("BASIC") // BASIC | MID | ADVANCED
@@ -80,6 +81,7 @@ model Restaurant {
   categories          Category[]
   tables              Table[]
   orders              Order[]
+  bills               Bill[]
   settings            RestaurantSettings?
   invoices            Invoice[]
   notifications       Notification[]
@@ -122,7 +124,8 @@ model RestaurantSettings {
   notifSoundAlerts  Boolean    @default(true)
   notifDailySummary Boolean    @default(true)
   stockEnabled      Boolean    @default(false) // optional module: stock levels, low-stock alerts, dish links
-  waiterCanPay      Boolean    @default(true) // may the waiter record payments? (otherwise management only)
+  waiterCanPay      Boolean    @default(true) // default for waiters without their own setting: may they record payments? (otherwise management only)
+  discountLimitPct  Int        @default(10) // a cashier may give a discount up to this % alone; above it the owner types the admin password
   stationsEnabled   Boolean    @default(false) // route dishes to kitchen stations (grill, cold, bar...)
   lateAfterMins     Int        @default(15) // an order not ready after this many minutes is "late"
   updatedAt         DateTime   @updatedAt
@@ -207,7 +210,10 @@ model Order {
   customerPhone       String?
   discount            Int          @default(0) // amount taken off by a promotion
   promoLabel          String?
-  paymentMethod       String? // cash | card | other
+  paymentMethod       String? // cash | card | other (the method that paid the most when split)
+  manualDiscount      Int          @default(0) // taken off at the till by the cashier (the total is already net of it)
+  bill                Bill?        @relation(fields: [billId], references: [id], onDelete: SetNull)
+  billId              String?
   startedAt           DateTime? // kitchen started cooking
   readyAt             DateTime? // kitchen marked it ready
   servedAt            DateTime? // served to the table
@@ -270,19 +276,19 @@ model InventoryUsage {
 }
 
 model PlatformPlan {
-  id              String   @id // SIMPLE | PLUS | PRO (or any plan you create)
-  name            String
-  priceDzd        Int      @default(0) // the monthly price actually charged (the promo price when there is one)
-  listPriceDzd    Int? // the "normal" monthly price shown crossed out next to a promo price (null = no promo)
-  description     String?
-  tags            String?  @db.Text // JSON array of strings e.g. ["MOST POPULAR", "DISCOUNT", "FREE TRIAL"]
-  features        String   @db.Text // JSON string array
-  popular         Boolean  @default(false)
-  maxTables       Int      @default(10) // 0 = unlimited
-  maxWaiters      Int      @default(0) // personal waiter accounts; 0 = unlimited
-  customDomain    Boolean  @default(false) // LEGACY, unused
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  id           String   @id // SIMPLE | PLUS | PRO (or any plan you create)
+  name         String
+  priceDzd     Int      @default(0) // the monthly price actually charged (the promo price when there is one)
+  listPriceDzd Int? // the "normal" monthly price shown crossed out next to a promo price (null = no promo)
+  description  String?
+  tags         String?  @db.Text // JSON array of strings e.g. ["MOST POPULAR", "DISCOUNT", "FREE TRIAL"]
+  features     String   @db.Text // JSON string array
+  popular      Boolean  @default(false)
+  maxTables    Int      @default(10) // 0 = unlimited
+  maxWaiters   Int      @default(0) // personal waiter accounts; 0 = unlimited
+  customDomain Boolean  @default(false) // LEGACY, unused
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 }
 
 model Invoice {
@@ -356,15 +362,18 @@ model StaffMember {
   restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
   restaurantId String
   name         String
-  role         String     @default("WAITER")
+  role         String     @default("WAITER") // WAITER | CASHIER
   code         String // personal access code, unique inside the restaurant
   active       Boolean    @default(true)
+  canPay       Boolean? // waiter: may record payments (null = follow the restaurant default); a cashier always may
+  canDiscount  Boolean    @default(true) // cashier: may give a manual discount (up to the restaurant limit alone)
   createdAt    DateTime   @default(now())
 
   tables      Table[]
   takenOrders Order[] @relation("OrderWaiter")
   served      Order[] @relation("OrderServedBy")
   paid        Order[] @relation("OrderPaidBy")
+  bills       Bill[]
 
   @@unique([restaurantId, code])
 }
@@ -460,27 +469,27 @@ model CashSession {
 
 // One row (id "platform"): settings the platform admin edits in the panel, not in code
 model PlatformSettings {
-  id               String  @id @default("platform")
-  defaultTrialDays Int     @default(30)
-  healthDays       Int     @default(7) // no order for this many days -> flagged
-  summaryMinOrders Int     @default(10) // the first-week and monthly summary e-mails go out only from this many orders
-  reminderDays     String  @default("7,1") // e-mail reminders this many days before a subscription ends
-  smtpHost         String?
-  smtpPort         Int?
-  smtpUser         String?
-  smtpPass         String?
-  smtpSecure       Boolean @default(false)
-  fromName         String? @default("Naklo")
-  fromEmail        String?
-  supportName      String?
-  supportEmail     String?
-  securityEmail    String? // where urgent security alerts go (falls back to supportEmail)
-  supportPhone     String?
-  supportHours     String?
-  supportMessage   String? @db.Text
-  supportReplyHours Int    @default(24) // the answer time promised to owners (shown to them; an unanswered message older than this turns red in your inbox)
-  supportWelcome   String? @db.Text // sent automatically as the first reply to a new message, in your name
-  kitPriceDzd      Int     @default(0) // price of one table kit (NFC card + printed QR stand), bought once and kept; 0 = quoted on request
+  id                String  @id @default("platform")
+  defaultTrialDays  Int     @default(30)
+  healthDays        Int     @default(7) // no order for this many days -> flagged
+  summaryMinOrders  Int     @default(10) // the first-week and monthly summary e-mails go out only from this many orders
+  reminderDays      String  @default("7,1") // e-mail reminders this many days before a subscription ends
+  smtpHost          String?
+  smtpPort          Int?
+  smtpUser          String?
+  smtpPass          String?
+  smtpSecure        Boolean @default(false)
+  fromName          String? @default("Naklo")
+  fromEmail         String?
+  supportName       String?
+  supportEmail      String?
+  securityEmail     String? // where urgent security alerts go (falls back to supportEmail)
+  supportPhone      String?
+  supportHours      String?
+  supportMessage    String? @db.Text
+  supportReplyHours Int     @default(24) // the answer time promised to owners (shown to them; an unanswered message older than this turns red in your inbox)
+  supportWelcome    String? @db.Text // sent automatically as the first reply to a new message, in your name
+  kitPriceDzd       Int     @default(0) // price of one table kit (NFC card + printed QR stand), bought once and kept; 0 = quoted on request
 }
 
 model SupportThread {
@@ -532,18 +541,18 @@ model Ingredient {
 
 /// Errors caught on the server or in a browser, grouped by what they are (same error = one row with a counter).
 model ErrorLog {
-  id           String   @id @default(cuid())
-  fingerprint  String   @unique // hash of source + place + message: the same problem lands on the same row
+  id           String    @id @default(cuid())
+  fingerprint  String    @unique // hash of source + place + message: the same problem lands on the same row
   source       String // server | client
-  message      String   @db.Text
-  stack        String?  @db.Text
+  message      String    @db.Text
+  stack        String?   @db.Text
   route        String? // the page or API where it happened (no query string)
   restaurantId String? // which restaurant ran into it, when known
   userAgent    String?
-  count        Int      @default(1)
-  resolved     Boolean  @default(false)
-  firstSeen    DateTime @default(now())
-  lastSeen     DateTime @default(now())
+  count        Int       @default(1)
+  resolved     Boolean   @default(false)
+  firstSeen    DateTime  @default(now())
+  lastSeen     DateTime  @default(now())
   notifiedAt   DateTime? // when you were last e-mailed about it
 
   @@index([resolved, lastSeen])
@@ -563,7 +572,6 @@ model AuditLog {
 
   @@index([restaurantId, createdAt])
 }
-
 
 /// Every sign-in, failed sign-in, role/code entry, logout and super-admin visit. Kept 90 days. restaurantName is a snapshot so the line stays readable if the restaurant is deleted.
 model AccessLog {
@@ -622,22 +630,22 @@ model AuthSession {
 
 /// What the attack detector found (one line per ongoing incident). status: open | ack.
 model SecurityAlert {
-  id               String   @id @default(cuid())
-  dedupeKey        String   @unique
-  rule             String
-  severity         String // low | medium | high | critical
-  ip               String?
-  device           String?
-  email            String?
-  restaurantId     String?
-  restaurantName   String?
-  count            Int      @default(1)
-  detail           String?  @db.Text
-  status           String   @default("open")
-  emailedSeverity  String?
-  emailedAt        DateTime?
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  id              String    @id @default(cuid())
+  dedupeKey       String    @unique
+  rule            String
+  severity        String // low | medium | high | critical
+  ip              String?
+  device          String?
+  email           String?
+  restaurantId    String?
+  restaurantName  String?
+  count           Int       @default(1)
+  detail          String?   @db.Text
+  status          String    @default("open")
+  emailedSeverity String?
+  emailedAt       DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
   @@index([status, severity, updatedAt])
 }
@@ -678,19 +686,19 @@ model AddressRequest {
 
 // A to-do for the platform admin: a restaurant moved to a bigger plan, so new table kits (NFC card + QR stand) must be made for it.
 model KitTask {
-  id            String    @id @default(cuid())
-  restaurantId  String
-  fromPlan      String
-  toPlan        String
-  oldLimit      Int // tables allowed before (0 = unlimited)
-  newLimit      Int // tables allowed now (0 = unlimited)
-  reactivated   Int // existing tables that were switched off and are active again (their kits already exist)
-  headroom      Int // how many more tables the restaurant can now have (0 = unlimited)
-  amountDzd     Int       @default(0) // suggested price for the new kits only (headroom x kit price); 0 = to agree
-  status        String    @default("todo") // todo | done
-  note          String?
-  createdAt     DateTime  @default(now())
-  doneAt        DateTime?
+  id           String    @id @default(cuid())
+  restaurantId String
+  fromPlan     String
+  toPlan       String
+  oldLimit     Int // tables allowed before (0 = unlimited)
+  newLimit     Int // tables allowed now (0 = unlimited)
+  reactivated  Int // existing tables that were switched off and are active again (their kits already exist)
+  headroom     Int // how many more tables the restaurant can now have (0 = unlimited)
+  amountDzd    Int       @default(0) // suggested price for the new kits only (headroom x kit price); 0 = to agree
+  status       String    @default("todo") // todo | done
+  note         String?
+  createdAt    DateTime  @default(now())
+  doneAt       DateTime?
 
   @@index([status, createdAt])
   @@index([restaurantId])
@@ -717,4 +725,58 @@ model SpareQr {
   createdAt    DateTime @default(now())
 
   @@index([restaurantId, issued, priorityAt])
+}
+
+/// One payment at the till: the orders of a table (or a takeaway) paid together. Naklo does not move money: staff record what the guest paid.
+model Bill {
+  id             String        @id @default(cuid())
+  restaurant     Restaurant    @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  restaurantId   String
+  number         Int // receipt number, 1, 2, 3... per restaurant
+  tableLabel     String? // table number, or null for takeaway
+  subtotal       Int // sum of the orders before the manual discount
+  discount       Int           @default(0) // manual discount (DZD)
+  discountKind   String? // percent | amount
+  discountValue  Int?
+  discountReason String?
+  approvedBy     String? // set when the discount was above the limit: whose password approved it
+  total          Int // what the guest paid
+  staff          StaffMember?  @relation(fields: [staffId], references: [id], onDelete: SetNull)
+  staffId        String?
+  staffName      String
+  staffRole      String // CASHIER | WAITER | OWNER
+  createdAt      DateTime      @default(now())
+  payments       BillPayment[]
+  orders         Order[]
+
+  @@unique([restaurantId, number])
+  @@index([restaurantId, createdAt])
+}
+
+model BillPayment {
+  id           String   @id @default(cuid())
+  bill         Bill     @relation(fields: [billId], references: [id], onDelete: Cascade)
+  billId       String
+  restaurantId String
+  method       String // cash | card | other
+  amount       Int
+  createdAt    DateTime @default(now())
+
+  @@index([restaurantId, createdAt])
+}
+
+/// A code e-mailed to reset a password. purpose: account (the sign-in password) | admin (the management / owner password, asked from inside the restaurant).
+/// Only a hash is stored; the code lives 15 minutes and dies after 5 wrong tries.
+model ResetCode {
+  id         String    @id @default(cuid())
+  userId     String
+  purpose    String
+  codeHash   String
+  expiresAt  DateTime
+  attempts   Int       @default(0)
+  usedAt     DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([userId, purpose])
+  @@index([expiresAt])
 }

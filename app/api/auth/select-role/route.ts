@@ -35,7 +35,7 @@ export async function POST(request: NextRequest) {
     if (lockedMs) logAccess({ kind: "locked", email: session.email, restaurantId: session.restaurantId, path: "select-role", detail: `Try refused: waiting ${Math.ceil(lockedMs / 1000)} s after wrong codes`, headers: request.headers });
     if (lockedMs) return NextResponse.json({ error: lockMessage(lockedMs), code: "AUT-024", retryAfterSeconds: Math.ceil(lockedMs / 1000), vars: { seconds: Math.ceil(lockedMs / 1000) } }, { status: 429 });
     let attempt = "";
-    const ROLE_LABEL: Record<string, string> = { ADMIN: "OWNER", RESTAURANT_OWNER: "OWNER", KITCHEN: "KITCHEN", WAITER: "WAITER", CLIENT: "CLIENT" };
+    const ROLE_LABEL: Record<string, string> = { ADMIN: "OWNER", RESTAURANT_OWNER: "OWNER", KITCHEN: "KITCHEN", WAITER: "WAITER", CASHIER: "CASHIER", CLIENT: "CLIENT" };
     const wrong = (error: string) => {
       loginFailed(guardKey);
       logAccess({ kind: "role_failed", email: session.email, restaurantId: session.restaurantId, role: ROLE_LABEL[attempt] ?? attempt, detail: error, headers: request.headers });
@@ -45,7 +45,7 @@ export async function POST(request: NextRequest) {
     const { role, adminPassword, staffCode, staffId } = body;
     attempt = String(role ?? "");
 
-    if (!role || !["RESTAURANT_OWNER", "ADMIN", "KITCHEN", "WAITER", "CLIENT"].includes(role)) {
+    if (!role || !["RESTAURANT_OWNER", "ADMIN", "KITCHEN", "WAITER", "CASHIER", "CLIENT"].includes(role)) {
       return NextResponse.json({ error: "Invalid role", code: "AUT-010" }, { status: 400 });
     }
 
@@ -81,7 +81,7 @@ export async function POST(request: NextRequest) {
 
       // Waiters with personal accounts sign in with their own code
       if (role === "WAITER") {
-        const accounts = await prisma.staffMember.findMany({ where: { restaurantId: restaurant.id, active: true } });
+        const accounts = await prisma.staffMember.findMany({ where: { restaurantId: restaurant.id, active: true, role: "WAITER" } });
         if (accounts.length) {
           if (!staffId || !staffCode) {
             return NextResponse.json({ error: "Choose your account and enter your code", code: "AUT-013", codeRequired: true, accounts: true }, { status: 400 });
@@ -110,8 +110,25 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // The cashier: with personal accounts every payment carries a name, so a personal account and code are required.
+    // A restaurant that has none uses the shared till code the owner set (Team page): payments are then recorded as "Caisse".
+    if (role === "CASHIER") {
+      const personal = await prisma.staffMember.count({ where: { restaurantId: session.restaurantId ?? "", role: "CASHIER", active: true } });
+      if (personal > 0) {
+        if (!staffId || !staffCode) return NextResponse.json({ error: "Choose your account and enter your code", code: "AUT-013", codeRequired: true, accounts: true }, { status: 400 });
+        const acc = await prisma.staffMember.findFirst({ where: { id: String(staffId), restaurantId: session.restaurantId ?? "", role: "CASHIER", active: true } });
+        if (!acc || acc.code.trim().toUpperCase() !== String(staffCode).trim().toUpperCase()) return wrong("Invalid code");
+        staff = { id: acc.id, name: acc.name };
+      } else {
+        const r = await prisma.restaurant.findUnique({ where: { id: session.restaurantId ?? "" }, select: { cashierCode: true } });
+        if (!r?.cashierCode?.trim()) return NextResponse.json({ error: "No till code is set. Ask the owner (Team page).", code: "AUT-026" }, { status: 403 });
+        if (!staffCode) return NextResponse.json({ error: "Till code is required", code: "AUT-014", codeRequired: true }, { status: 400 });
+        if (String(staffCode).trim().toUpperCase() !== r.cashierCode.trim().toUpperCase()) return wrong("Invalid till code");
+      }
+    }
+
     loginSucceeded(guardKey);
-    logAccess({ kind: "role", email: session.email, restaurantId: session.restaurantId, role: ROLE_LABEL[role] ?? role, actorName: staff?.name ?? session.name, detail: role === "WAITER" && !staff ? "Shared waiter code" : null, headers: request.headers });
+    logAccess({ kind: "role", email: session.email, restaurantId: session.restaurantId, role: ROLE_LABEL[role] ?? role, actorName: staff?.name ?? session.name, detail: (role === "WAITER" || role === "CASHIER") && !staff ? `Shared ${role.toLowerCase()} code` : null, headers: request.headers });
 
     await setSessionRole(session.sid, ROLE_LABEL[role] ?? role, staff?.name);
 
@@ -127,7 +144,7 @@ export async function POST(request: NextRequest) {
     const cookieStore = await cookies();
     cookieStore.set(COOKIE_NAME, token, sessionCookie(role));
 
-    if ((role === "KITCHEN" || role === "WAITER") && session.restaurantId) {
+    if ((role === "KITCHEN" || role === "WAITER" || role === "CASHIER") && session.restaurantId) {
       await createNotification({
         restaurantId: session.restaurantId,
         type: "staff_login",
@@ -136,7 +153,9 @@ export async function POST(request: NextRequest) {
         description:
           role === "KITCHEN"
             ? "Kitchen staff accessed KDS"
-            : staff
+            : role === "CASHIER"
+              ? `${staff?.name} (cashier) opened the till`
+              : staff
               ? `${staff.name} (waiter) accessed POS`
               : "Waiter staff accessed POS",
       });
@@ -148,6 +167,8 @@ export async function POST(request: NextRequest) {
       redirect = "/kitchen/display";
     } else if (role === "WAITER") {
       redirect = "/pos";
+    } else if (role === "CASHIER") {
+      redirect = "/caisse";
     } else if (role === "CLIENT") {
       redirect = "/menu";
     }

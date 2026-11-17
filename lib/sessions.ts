@@ -13,7 +13,7 @@ const seen = (g.__nakloSeen ??= new Map());
 const TTL = 20_000;
 
 /** How long a session may stay unused before it no longer counts as signed in (matches the cookie lifetime). */
-export const idleDays = (role: string | null | undefined) => (role === "KITCHEN" || role === "WAITER" ? 90 : 7);
+export const idleDays = (role: string | null | undefined) => (role === "KITCHEN" || role === "WAITER" || role === "CASHIER" ? 90 : 7);
 
 export async function createSession(p: { userId: string; email: string; name?: string | null; role: string; restaurantId?: string | null; restaurantName?: string | null; headers: Headers }): Promise<string> {
   const row = await prisma.authSession.create({

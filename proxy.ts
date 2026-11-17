@@ -21,6 +21,11 @@ const PUBLIC_PATHS = [
   "/api/auth/logout",
   "/api/auth/forgot-password",
   "/api/auth/select-role",
+  "/api/auth/reset-password", // forgot password, step 2 (the e-mailed code is the proof)
+  "/api/auth/admin-reset/request", // owner management password: needs the restaurant session, checked in the route
+  "/api/auth/admin-reset/confirm",
+  "/forgot-password",
+  "/api/auth/waiters", // the "who are you?" list on the role screen (the route itself needs the restaurant session)
   "/api/auth/session",
   "/api/plans",
   "/api/webhooks/chargily",
@@ -62,6 +67,8 @@ const OWNER_PAGES = [
   "/branches",
   "/kitchen",
   "/pos",
+  "/caisse",
+  "/api/caisse",
 ];
 
 const ROLE_ROUTES: Record<string, string[]> = {
@@ -77,7 +84,10 @@ const ROLE_ROUTES: Record<string, string[]> = {
     "/api/admin/settings",
     "/api/admin/notifications",
     "/api/admin/reservations",
+    "/api/caisse",
   ],
+  // the cashier: the till, the drawer, and the floor (to add an order for a table or take a reservation); the setup APIs stay management only
+  CASHIER: ["/caisse", "/api/caisse", "/api/admin/cash", "/api/admin/settings", "/api/admin/notifications", "/api/admin/tables", "/api/admin/menu", "/api/admin/reservations", "/api/kitchen"],
   CLIENT: [
     "/menu",
     "/api/orders",
@@ -284,6 +294,8 @@ function getRoleHome(role: string): string {
       return "/kitchen/display";
     case "WAITER":
       return "/pos";
+    case "CASHIER":
+      return "/caisse";
     case "CLIENT":
       return "/menu";
     default:

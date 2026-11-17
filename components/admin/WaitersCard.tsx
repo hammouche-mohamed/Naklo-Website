@@ -12,22 +12,32 @@ interface Row {
   name: string;
   code: string;
   active: boolean;
+  role?: "WAITER" | "CASHIER";
+  canPay?: boolean;
+  canDiscount?: boolean;
+  till?: { bills: number; total: number; discounts: number };
   stats?: { taken: number; revenue: number; served: number; paid: number; avgServeMins: number | null };
 }
 
 const field =
   "h-11 w-full rounded-[10px] border border-s-line bg-s-bg px-3 text-[15px] text-s-ink placeholder:text-s-ink-3 focus:border-s-accent focus:outline-none";
+const TXT = {
+  fr: { waiter: "Serveur", cashier: "Caissier", role: "Rôle", mayPay: "Peut encaisser", mayPayHint: "Il enregistre le paiement des tables (espèces, carte, mixte).", mayDiscount: "Peut faire une remise", mayDiscountHint: "Jusqu'à la limite fixée dans les réglages ; au-dessus, il faut votre mot de passe.", cashierHint: "Le caissier a son propre écran : encaisser, tiroir-caisse, tickets. Il ne voit ni le menu, ni les prix, ni les statistiques.", till: "{n} tickets · {total} · remises {d}", payOn: "encaisse", payOff: "n'encaisse pas", addCashier: "Ajouter un caissier" },
+  en: { waiter: "Waiter", cashier: "Cashier", role: "Role", mayPay: "May take payments", mayPayHint: "Records the payment of tables (cash, card, split).", mayDiscount: "May give a discount", mayDiscountHint: "Up to the limit set in the settings; above it your password is needed.", cashierHint: "The cashier has their own screen: take payments, cash drawer, receipts. They see no menu, prices or statistics.", till: "{n} receipts · {total} · discounts {d}", payOn: "takes payments", payOff: "no payments", addCashier: "Add a cashier" },
+  ar: { waiter: "نادل", cashier: "أمين صندوق", role: "الدور", mayPay: "يمكنه التحصيل", mayPayHint: "يسجّل دفع الطاولات (نقدًا، بطاقة، مختلط).", mayDiscount: "يمكنه منح تخفيض", mayDiscountHint: "حتى الحد المحدد في الإعدادات؛ فوقه تلزم كلمة مرورك.", cashierHint: "لأمين الصندوق شاشته الخاصة: التحصيل، الدرج، الوصولات. لا يرى القائمة ولا الأسعار ولا الإحصائيات.", till: "{n} وصل · {total} · تخفيضات {d}", payOn: "يحصّل", payOff: "لا يحصّل", addCashier: "إضافة أمين صندوق" },
+} as const;
 const randomPin = () => String(Math.floor(1000 + Math.random() * 9000));
 
 /** Personal waiter accounts: name + personal code, with 30-day performance. */
 export default function WaitersCard() {
   const { t, price, num } = useAdminT();
-  const { t: ts } = useStaffT();
+  const { t: ts, lang } = useStaffT();
+  const x = TXT[lang];
   const confirm = useConfirm();
   const toast = useStaffToast();
   const [rows, setRows] = useState<Row[] | null>(null);
   const [edit, setEdit] = useState<Row | "new" | null>(null);
-  const [form, setForm] = useState({ name: "", code: "" });
+  const [form, setForm] = useState({ name: "", code: "", role: "WAITER" as "WAITER" | "CASHIER", canPay: true, canDiscount: true });
   const [initial, setInitial] = useState("");
   const [busy, setBusy] = useState(false);
   const [limit, setLimit] = useState(0); // 0 = unlimited
@@ -50,7 +60,7 @@ export default function WaitersCard() {
   }, [load]);
 
   const open = (x: Row | "new") => {
-    const f = x === "new" ? { name: "", code: "" } : { name: x.name, code: x.code };
+    const f = x === "new" ? { name: "", code: "", role: "WAITER" as const, canPay: true, canDiscount: true } : { name: x.name, code: x.code, role: (x.role ?? "WAITER") as "WAITER" | "CASHIER", canPay: x.canPay !== false, canDiscount: x.canDiscount !== false };
     setForm(f);
     setInitial(JSON.stringify(f));
     setEdit(x);
@@ -67,7 +77,7 @@ export default function WaitersCard() {
       const res = await fetch("/api/admin/waiters", {
         method: isNew ? "POST" : "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(isNew ? { name: form.name, code: form.code || undefined } : { id: (edit as Row).id, name: form.name, code: form.code }),
+        body: JSON.stringify(isNew ? { name: form.name, code: form.code || undefined, role: form.role, canPay: form.role === "WAITER" ? form.canPay : undefined, canDiscount: form.canDiscount } : { id: (edit as Row).id, name: form.name, code: form.code, ...(form.role === "WAITER" ? { canPay: form.canPay } : { canDiscount: form.canDiscount }) }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.upgrade ? t("limitReachedWaiters", { n: data.limit ?? limit }) : data.error);
@@ -133,9 +143,12 @@ export default function WaitersCard() {
                 <div className="min-w-0 flex-1">
                   <p className="flex items-center gap-2 text-[16px] font-medium">
                     {r.name}
+                    {r.role === "CASHIER" && <span className="rounded-full bg-s-accent-soft px-2 py-0.5 text-[11px] text-s-accent">{x.cashier}</span>}
+                    {r.role !== "CASHIER" && <span className="rounded-full border border-s-line px-2 py-0.5 text-[11px] text-s-ink-3">{r.canPay === false ? x.payOff : x.payOn}</span>}
                     {!r.active && <span className="rounded-full border border-s-line-strong px-2 py-0.5 text-[11px] text-s-ink-3">{t("waiterInactive")}</span>}
                   </p>
-                  {r.stats && (
+                  {r.role === "CASHIER" && r.till && <p className="tabular mt-0.5 text-[12px] text-s-ink-3">{x.till.replace("{n}", String(r.till.bills)).replace("{total}", price(r.till.total)).replace("{d}", price(r.till.discounts))}</p>}
+                  {r.stats && r.role !== "CASHIER" && (
                     <p className="tabular mt-0.5 text-[12px] text-s-ink-3">
                       {num(r.stats.taken)} {t("statTaken")} · {price(r.stats.revenue)} · {num(r.stats.served)} {t("statServed")}
                       {r.stats.avgServeMins !== null && ` · ${r.stats.avgServeMins} min ${t("statAvg")}`}
@@ -177,6 +190,16 @@ export default function WaitersCard() {
             </button>
           </div>
           <div className="flex flex-1 flex-col gap-5 px-6 py-6">
+            {edit === "new" && (
+              <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={x.role}>
+                {(["WAITER", "CASHIER"] as const).map((k) => (
+                  <button key={k} type="button" role="radio" aria-checked={form.role === k} onClick={() => setForm({ ...form, role: k })} className={`min-h-11 rounded-[10px] border text-[14px] ${form.role === k ? "border-s-accent bg-s-accent-soft font-medium" : "border-s-line"}`}>
+                    {k === "WAITER" ? x.waiter : x.cashier}
+                  </button>
+                ))}
+              </div>
+            )}
+            {form.role === "CASHIER" && <p className="text-[12px] text-s-ink-3">{x.cashierHint}</p>}
             <label className="flex flex-col gap-1.5 text-[13px] text-s-ink-2">
               {t("waiterName")}
               <input name="waiter-name" autoComplete="off" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={field} />
@@ -214,6 +237,23 @@ export default function WaitersCard() {
               </div>
               <p className="mt-1.5 text-[12px] text-s-ink-3">{t("personalCodeHint")}</p>
             </div>
+            {form.role === "WAITER" ? (
+              <label className="flex items-start gap-3 rounded-[10px] border border-s-line p-3 text-[14px]">
+                <input type="checkbox" checked={form.canPay} onChange={(e) => setForm({ ...form, canPay: e.target.checked })} className="mt-1 h-4 w-4" />
+                <span>
+                  <span className="block font-medium">{x.mayPay}</span>
+                  <span className="block text-[12px] text-s-ink-3">{x.mayPayHint}</span>
+                </span>
+              </label>
+            ) : (
+              <label className="flex items-start gap-3 rounded-[10px] border border-s-line p-3 text-[14px]">
+                <input type="checkbox" checked={form.canDiscount} onChange={(e) => setForm({ ...form, canDiscount: e.target.checked })} className="mt-1 h-4 w-4" />
+                <span>
+                  <span className="block font-medium">{x.mayDiscount}</span>
+                  <span className="block text-[12px] text-s-ink-3">{x.mayDiscountHint}</span>
+                </span>
+              </label>
+            )}
           </div>
           <div className="grid grid-cols-2 gap-2.5 border-t border-s-line px-6 py-4">
             <SButton onClick={close}>{t("cancel")}</SButton>

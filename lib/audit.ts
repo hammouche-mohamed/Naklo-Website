@@ -6,11 +6,11 @@ import type { SessionPayload } from "@/lib/auth";
  * password / code resets. It never throws (a journal problem must not block the sale) and nothing here is editable
  * from the app: owners can read it, nobody can change it.
  */
-export type Actor = { name: string; role: "OWNER" | "WAITER" | "KITCHEN" | "GUEST" | "PLATFORM" };
+export type Actor = { name: string; role: "OWNER" | "WAITER" | "CASHIER" | "KITCHEN" | "GUEST" | "PLATFORM" };
 
 export function actorOf(session: Pick<SessionPayload, "name" | "role" | "selectedRole" | "staffName"> | null | undefined): Actor {
   if (!session) return { name: "Guest", role: "GUEST" };
-  const role = session.role === "SUPER_ADMIN" ? "PLATFORM" : session.selectedRole === "WAITER" ? "WAITER" : session.selectedRole === "KITCHEN" ? "KITCHEN" : "OWNER";
+  const role = session.role === "SUPER_ADMIN" ? "PLATFORM" : session.selectedRole === "WAITER" ? "WAITER" : session.selectedRole === "CASHIER" ? "CASHIER" : session.selectedRole === "KITCHEN" ? "KITCHEN" : "OWNER";
   return { name: session.staffName || session.name || role, role };
 }
 

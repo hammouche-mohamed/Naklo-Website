@@ -15,7 +15,7 @@ async function load(id: string) {
   if (!r) return null;
   const [plan, waiters] = await Promise.all([
     prisma.platformPlan.findUnique({ where: { id: r.plan } }),
-    prisma.staffMember.count({ where: { restaurantId: id, role: "WAITER", active: true } }),
+    prisma.staffMember.count({ where: { restaurantId: id, role: { in: ["WAITER", "CASHIER"] }, active: true } }),
   ]);
   const eff = effectiveLimits(r, plan);
   return {

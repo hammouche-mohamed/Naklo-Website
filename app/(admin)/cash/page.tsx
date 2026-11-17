@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Card, PageHeader } from "@/components/admin/AdminShell";
+import BillsReview from "@/components/admin/BillsReview";
 import { Drawer, Empty, Icon, SButton, useStaffToast } from "@/components/staff/ui";
 import { useAdminT } from "@/lib/admin/i18n";
 import { useConfirm, useGuardedClose } from "@/lib/confirm";
@@ -136,6 +137,10 @@ export default function CashPage() {
           </div>
         </>
       )}
+
+      <div className="mt-8">
+        <BillsReview />
+      </div>
 
       <section className="mt-8" aria-labelledby="hist-h">
         <h2 id="hist-h" className="s-label text-s-ink-3">

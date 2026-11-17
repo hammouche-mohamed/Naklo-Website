@@ -34,7 +34,7 @@ export function useStaffFlags(): StaffFlags {
       const s = settings?.restaurant?.settings;
       cache = {
         role,
-        canPay: role !== "WAITER" || s?.waiterCanPay !== false,
+        canPay: role !== "WAITER" || (typeof session?.session?.canPay === "boolean" ? session.session.canPay : s?.waiterCanPay !== false),
         stockEnabled: s?.stockEnabled === true,
         stationsEnabled: s?.stationsEnabled === true,
         lateAfterMins: typeof s?.lateAfterMins === "number" ? s.lateAfterMins : 15,

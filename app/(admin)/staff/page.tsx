@@ -21,10 +21,13 @@ export default function TeamPage() {
   const { t } = useAdminT();
   const { restaurant, reload } = useAdmin();
   const toast = useStaffToast();
-  const { t: ts } = useStaffT();
+  const { t: ts, lang } = useStaffT();
+  const cashierLabel = lang === "ar" ? "رمز الصندوق" : lang === "en" ? "Till code" : "Code de la caisse";
+  const cashierHint = lang === "ar" ? "للصندوق عندما لا توجد حسابات شخصية لأمناء الصندوق. مع الحسابات الشخصية يستعمل كل واحد رمزه." : lang === "en" ? "Used by the till when there are no personal cashier accounts. With personal accounts, each cashier uses their own code." : "Utilisé par la caisse s'il n'y a pas de comptes caissiers personnels. Avec des comptes personnels, chacun utilise son propre code.";
   const confirm = useConfirm();
   const [kitchen, setKitchen] = useState("");
   const [waiter, setWaiter] = useState("");
+  const [cashier, setCashier] = useState("");
   const [pw, setPw] = useState("");
   const [busy, setBusy] = useState<null | "codes" | "pw">(null);
 
@@ -32,9 +35,10 @@ export default function TeamPage() {
     if (!restaurant) return;
     setKitchen(restaurant.kitchenCode ?? "");
     setWaiter(restaurant.waiterCode ?? "");
+    setCashier(restaurant.cashierCode ?? "");
   }, [restaurant]);
 
-  const dirty = pw.length > 0 || (!!restaurant && (kitchen !== (restaurant.kitchenCode ?? "") || waiter !== (restaurant.waiterCode ?? "")));
+  const dirty = pw.length > 0 || (!!restaurant && (kitchen !== (restaurant.kitchenCode ?? "") || waiter !== (restaurant.waiterCode ?? "") || cashier !== (restaurant.cashierCode ?? "")));
   useUnsavedChanges(dirty);
 
   const patch = async (body: Record<string, unknown>, which: "codes" | "pw") => {
@@ -53,7 +57,7 @@ export default function TeamPage() {
     }
   };
 
-  const codesChanged = !!restaurant && (kitchen !== (restaurant.kitchenCode ?? "") || waiter !== (restaurant.waiterCode ?? ""));
+  const codesChanged = !!restaurant && (kitchen !== (restaurant.kitchenCode ?? "") || waiter !== (restaurant.waiterCode ?? "") || cashier !== (restaurant.cashierCode ?? ""));
   const valid = (c: string) => c === "" || (c.length >= 4 && c.length <= 12);
 
   return (
@@ -74,21 +78,22 @@ export default function TeamPage() {
 
         <WaitersCard />
 
-        <Card title={`${t("kitchenCode")} · ${t("waiterCode")}`}>
+        <Card title={`${t("kitchenCode")} · ${t("waiterCode")} · ${cashierLabel}`}>
           <form
             className="grid gap-5 p-5 sm:grid-cols-2"
             onSubmit={(e) => {
               e.preventDefault();
-              patch({ kitchenCode: kitchen.trim(), waiterCode: waiter.trim() }, "codes");
+              patch({ kitchenCode: kitchen.trim(), waiterCode: waiter.trim(), cashierCode: cashier.trim() }, "codes");
             }}
           >
             {(
               [
                 ["kitchen", t("kitchenCode"), kitchen, setKitchen, "skillet"],
                 ["waiter", t("waiterCode"), waiter, setWaiter, "room_service"],
+                ["cashier", cashierLabel, cashier, setCashier, "point_of_sale"],
               ] as const
             ).map(([id, label, value, set, icon]) => {
-              const original = (id === "kitchen" ? restaurant?.kitchenCode : restaurant?.waiterCode) ?? "";
+              const original = (id === "kitchen" ? restaurant?.kitchenCode : id === "waiter" ? restaurant?.waiterCode : restaurant?.cashierCode) ?? "";
               const changed = value !== original;
               return (
               <div key={id}>
@@ -125,9 +130,9 @@ export default function TeamPage() {
               </div>
               );
             })}
-            <p className="text-[12px] text-s-ink-3 sm:col-span-2">{t("codeHint")}</p>
+            <p className="text-[12px] text-s-ink-3 sm:col-span-2">{t("codeHint")} {cashierHint}</p>
             <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
-              <SButton type="submit" variant="primary" disabled={busy !== null || !valid(kitchen) || !valid(waiter)}>
+              <SButton type="submit" variant="primary" disabled={busy !== null || !valid(kitchen) || !valid(waiter) || !valid(cashier)}>
                 {busy === "codes" ? t("saving") : t("save")}
               </SButton>
               {codesChanged && (
@@ -135,6 +140,7 @@ export default function TeamPage() {
                   onClick={() => {
                     setKitchen(restaurant?.kitchenCode ?? "");
                     setWaiter(restaurant?.waiterCode ?? "");
+                    setCashier(restaurant?.cashierCode ?? "");
                   }}
                   disabled={busy !== null}
                 >

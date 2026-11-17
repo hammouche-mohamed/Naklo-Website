@@ -25,7 +25,7 @@ export async function GET(request: NextRequest) {
   const where = {
     restaurantId: session.restaurantId,
     kind: { in: result === "ok" ? OK : result === "failed" ? BAD : KINDS },
-    ...(["OWNER", "WAITER", "KITCHEN"].includes(role) ? { role } : {}),
+    ...(["OWNER", "WAITER", "CASHIER", "KITCHEN"].includes(role) ? { role } : {}),
     ...(range ? { createdAt: range } : {}),
     ...(q ? { OR: [{ actorName: { contains: q } }, { email: { contains: q } }, { ip: { contains: q } }, { device: { contains: q } }, { detail: { contains: q } }] } : {}),
   };

@@ -34,7 +34,7 @@ export async function GET(request: NextRequest) {
       prisma.platformPlan.findMany({ orderBy: { priceDzd: "asc" } }),
       prisma.invoice.findMany({ where: { restaurantId: session.restaurantId }, orderBy: { createdAt: "desc" }, take: 24 }),
       prisma.table.count({ where: { restaurantId: session.restaurantId } }),
-      prisma.staffMember.count({ where: { restaurantId: session.restaurantId, role: "WAITER", active: true } }),
+      prisma.staffMember.count({ where: { restaurantId: session.restaurantId, role: { in: ["WAITER", "CASHIER"] }, active: true } }),
     ]);
     if (!restaurant) return NextResponse.json({ error: "Restaurant not found", code: "SUB-002" }, { status: 404 });
 
@@ -119,7 +119,7 @@ export async function POST(request: NextRequest) {
     // A plan that is too small for what the restaurant already uses cannot be chosen: remove tables / waiters first, or take a bigger plan
     const [usedTables, usedWaiters] = await Promise.all([
       prisma.table.count({ where: { restaurantId: session.restaurantId } }),
-      prisma.staffMember.count({ where: { restaurantId: session.restaurantId, role: "WAITER", active: true } }),
+      prisma.staffMember.count({ where: { restaurantId: session.restaurantId, role: { in: ["WAITER", "CASHIER"] }, active: true } }),
     ]);
     const cur = await prisma.restaurant.findUnique({ where: { id: session.restaurantId }, select: { plan: true, extraTables: true, extraWaiters: true, extrasPlan: true } });
     // renewing the same plan keeps the extras the platform admin granted; any other plan starts from its own limits

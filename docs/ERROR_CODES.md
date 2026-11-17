@@ -87,7 +87,9 @@ Regenerate this file with `npm run errors:list`. Codes are never reused.
 | `AUT-011` | 400 | auth/select-role | Admin password is required | The request was incomplete or invalid. Ask what they typed; fix the data. |
 | `AUT-012` | 404 | auth/select-role | Restaurant not found | The thing no longer exists (deleted, or wrong restaurant). |
 | `AUT-013` | 400 | auth/select-role | Choose your account and enter your code | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `AUT-013` | 400 | auth/select-role | Choose your account and enter your code | The request was incomplete or invalid. Ask what they typed; fix the data. |
 | `AUT-014` | 400 | auth/select-role | … code is required | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `AUT-014` | 400 | auth/select-role | Till code is required | The request was incomplete or invalid. Ask what they typed; fix the data. |
 | `AUT-015` | 500 | auth/select-role | Failed to select role | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
 | `AUT-016` | 429 | auth/signup | Too many attempts — try again later. | Too many tries from the same person/IP. Wait a few minutes. |
 | `AUT-017` | 400 | auth/signup | Please fill in your restaurant and your name. | The request was incomplete or invalid. Ask what they typed; fix the data. |
@@ -98,6 +100,40 @@ Regenerate this file with `npm run errors:list`. Codes are never reused.
 | `AUT-022` | 401 | auth/waiters | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
 | `AUT-023` | 429 | auth/login | lockMessage(wait) | The account is waiting after wrong passwords (15 s, 60 s, 3 min ... ). Even the right password is refused until the wait ends. The user sees a live countdown. The wait lives in memory: restarting the server clears it. |
 | `AUT-024` | 429 | auth/select-role | lockMessage(lockedMs) | Same wait, for the role / staff-code step (kitchen code, waiter code, admin password). |
+| `AUT-026` | 403 | auth/select-role | No till code is set. Ask the owner (Team page). | A cashier tried to sign in but the restaurant has no personal cashier account and no shared till code. The owner sets one on the Team page. |
+| `AUT-027` | 400 | auth/signup | A code is 4 to 12 letters or digits. | At sign-up a team code (kitchen, waiter or till) is not 4 to 12 letters or digits. |
+| `AUT-028` | 400 | auth/signup | Management password: at least 8 characters. | At sign-up the owner (management) password is shorter than 8 characters. |
+| `AUT-029` | 409 | auth/signup | This code is already used by another restaurant. Choose another one. | At sign-up the kitchen or waiter code is already used by another restaurant: choose a different one. |
+| `AUT-030` | 400 | auth/forgot-password | Enter a valid e-mail address. | Forgot password: the e-mail typed is not a valid address. |
+| `AUT-031` | 429 | auth/reset-password | Too many requests — try again later. | Forgot password, step 2: too many tries from this address. Wait 15 minutes. |
+| `AUT-032` | 400 | auth/reset-password | The code has 6 digits. | Forgot password, step 2: the code is not 6 digits or the e-mail is invalid. |
+| `AUT-033` | 400 | auth/reset-password | Password: at least 8 characters. | Forgot password, step 2: the new password is shorter than 8 characters. |
+| `AUT-034` | 400 | auth/reset-password | This code is wrong or has expired. Ask for a new one. | The reset code is wrong, already used, expired (3 minutes) or dead after 5 wrong tries. The person asks for a new code. |
+| `AUT-035` | 401 | auth/admin-reset/request | Unauthorized | Management password reset: the person is not signed in to a restaurant account. |
+| `AUT-036` | 429 | auth/admin-reset/request | Too many requests — try again later. | Management password reset: too many requests for a code (4 per 15 minutes). |
+| `AUT-037` | 400 | auth/admin-reset/request | This is not the restaurant e-mail. | Management password reset: the e-mail typed is not the restaurant e-mail. Written in the access log. |
+| `AUT-038` | 429 | auth/admin-reset/request | A code was just sent. Wait a minute before asking for another. | A code was just sent (one per minute). Wait before asking for another. |
+| `AUT-039` | 502 | auth/admin-reset/request | The e-mail could not be sent. Contact Naklo support. | The reset e-mail could not be sent: SMTP is not set up or the mail server refused. Check Platform > E-mails. |
+| `AUT-040` | 401 | auth/admin-reset/confirm | Unauthorized | Management password reset, step 2: not signed in to a restaurant account. |
+| `AUT-041` | 429 | auth/admin-reset/confirm | Too many requests — try again later. | Management password reset, step 2: too many tries. Wait 15 minutes. |
+| `AUT-042` | 400 | auth/admin-reset/confirm | The code has 6 digits. | Management password reset, step 2: the code is not 6 digits. |
+| `AUT-043` | 400 | auth/admin-reset/confirm | Password: at least 8 characters. | Management password reset, step 2: the new password is shorter than 8 characters. |
+| `AUT-044` | 400 | auth/admin-reset/confirm | This code is wrong or has expired. Ask for a new one. | Management password reset: the code is wrong, used, expired or dead after 5 wrong tries. |
+
+## BIL
+
+| Code | HTTP | Where | What the user sees | What it means / what to do |
+|---|---|---|---|---|
+| `BIL-001` | 400 | caisse/pay | Choose what is being paid. | Nothing was chosen to pay (no order selected). |
+| `BIL-002` | 404 | lib/bills (payment at the till) | An order was not found. | One of the orders is not in this restaurant or no longer exists. |
+| `BIL-003` | 409 | lib/bills (payment at the till) | This was already paid. | Already paid: another device recorded this payment a moment ago. Refresh the list. |
+| `BIL-004` | 400 | lib/bills (payment at the till) | An order is not ready for payment yet. | An order is not ready yet (the kitchen has not finished it): it cannot be paid. |
+| `BIL-005` | 400 | lib/bills (payment at the till) | A bill is for one table (or one takeaway) at a time. | Orders of two different tables were mixed in one payment. |
+| `BIL-006` | 400 | lib/bills (payment at the till) | Invalid discount. | Invalid discount (percentage between 1 and 100, or an amount larger than the bill). |
+| `BIL-007` | 400 | lib/bills (payment at the till) | A discount needs a reason. | A discount needs a reason (at least 3 characters). |
+| `BIL-008` | 400 | lib/bills (payment at the till) | Invalid payment. | A payment line is invalid (unknown method or amount not a whole number). |
+| `BIL-009` | 400 | lib/bills (payment at the till) | The payments (…) must add up to the amount due (…). | In a split payment the parts must add up exactly to the amount due. |
+| `BIL-010` | 500 | lib/bills (payment at the till) | Could not record the payment. Try again. | The payment could not be recorded (database busy). Try again. |
 
 ## BKP
 
@@ -130,6 +166,25 @@ Regenerate this file with `npm run errors:list`. Codes are never reused.
 |---|---|---|---|---|
 | `CRN-001` | 401 | cron/check-subscriptions | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
 | `CRN-002` | 500 | cron/check-subscriptions | Server error | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
+
+## CSA
+
+| Code | HTTP | Where | What the user sees | What it means / what to do |
+|---|---|---|---|---|
+| `CSA-001` | 401 | caisse | Unauthorized | Not signed in (till worklist). |
+| `CSA-002` | 403 | caisse | Forbidden | Signed in but not allowed (wrong role, or the restaurant is locked). |
+| `CSA-003` | 403 | caisse | Payments are handled by management. | Waiters cannot take payments in this restaurant, or this waiter was not allowed to by the owner (Team page). |
+| `CSA-004` | 401 | caisse/pay | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `CSA-005` | 403 | caisse/pay | Forbidden | Signed in but not allowed (wrong role, or the restaurant is locked). |
+| `CSA-006` | 403 | caisse/pay | You are not allowed to give a discount. | This person may not give discounts (owner setting on the cashier account). |
+| `CSA-007` | 429 | caisse/pay | Too many tries. Wait a few minutes. | Too many wrong owner passwords at the till: wait 10 minutes. |
+| `CSA-008` | 403 | caisse/pay | A discount above …% needs the owner password. | The discount is above the limit (Settings): the owner password must be typed at the till. |
+| `CSA-009` | 403 | caisse/pay | Wrong owner password. | Wrong owner password typed at the till for a large discount (written in the journal). |
+| `CSA-010` | 401 | caisse/bills | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `CSA-011` | 403 | caisse/bills | Forbidden | Signed in but not allowed (wrong role, or the restaurant is locked). |
+| `CSA-012` | 401 | caisse/bills/[id] | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `CSA-013` | 403 | caisse/bills/[id] | Forbidden | Signed in but not allowed (wrong role, or the restaurant is locked). |
+| `CSA-014` | 404 | caisse/bills/[id] | Bill not found. | The thing no longer exists (deleted, or wrong restaurant). |
 
 ## CSH
 
@@ -339,10 +394,12 @@ Regenerate this file with `npm run errors:list`. Codes are never reused.
 | `ORD-011` | 404 | orders/[id] | Order not found | The thing no longer exists (deleted, or wrong restaurant). |
 | `ORD-012` | 400 | orders/[id] | Order can only be cancelled before kitchen starts preparing | The request was incomplete or invalid. Ask what they typed; fix the data. |
 | `ORD-013` | 401 | orders/[id] | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `ORD-013` | 401 | orders/[id] | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `ORD-014` | 403 | caisse/pay | Payments are handled by management. | Signed in but not allowed (wrong role, or the restaurant is locked). |
 | `ORD-014` | 403 | orders/[id] | Payments are handled by management. | Signed in but not allowed (wrong role, or the restaurant is locked). |
 | `ORD-015` | 400 | orders/[id] | Order already paid | The request was incomplete or invalid. Ask what they typed; fix the data. |
 | `ORD-016` | 400 | orders/[id] | Order is not ready for payment yet | The request was incomplete or invalid. Ask what they typed; fix the data. |
-| `ORD-017` | 400 | orders/[id] | Order already paid | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `ORD-017` | 200 | orders/[id] | res.error |  |
 | `ORD-018` | 400 | orders/[id] | Invalid action | The request was incomplete or invalid. Ask what they typed; fix the data. |
 | `ORD-019` | 500 | orders/[id] | Server error | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
 | `ORD-020` | 401 | orders | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
@@ -570,12 +627,13 @@ Regenerate this file with `npm run errors:list`. Codes are never reused.
 | `SET-009` | 409 | admin/settings | This code is already used. Choose another one. | A conflict: it was already done, already used, or the state changed meanwhile. |
 | `SET-010` | 400 | admin/settings | This access code is already used by another restaurant — choose another one. | The request was incomplete or invalid. Ask what they typed; fix the data. |
 | `SET-011` | 500 | admin/settings | Server error | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
+| `SET-012` | 400 | admin/settings | A code is 4 to 12 letters or digits. | A station code (kitchen, waiter or till) is not 4 to 12 letters or digits. |
 
 ## STF
 
 | Code | HTTP | Where | What the user sees | What it means / what to do |
 |---|---|---|---|---|
-| `STF-001` | 403 | admin/waiters | Your plan allows … waiter account(s). Upgrade your plan to add more. | Signed in but not allowed (wrong role, or the restaurant is locked). |
+| `STF-001` | 403 | admin/waiters | Your plan allows … waiter / cashier account(s). Upgrade your plan to add more. | Signed in but not allowed (wrong role, or the restaurant is locked). |
 | `STF-002` | 401 | admin/waiters | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
 | `STF-003` | 403 | admin/waiters | Forbidden | Signed in but not allowed (wrong role, or the restaurant is locked). |
 | `STF-004` | 400 | admin/waiters | Name required | The request was incomplete or invalid. Ask what they typed; fix the data. |

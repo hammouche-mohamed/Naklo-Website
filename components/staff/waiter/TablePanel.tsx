@@ -30,7 +30,9 @@ interface Props {
 
 export default function TablePanel({ table, tables = [], menu, onClose, onChanged, notify }: Props) {
   const { t, price, lang } = useStaffT();
-  const { canPay } = useStaffFlags();
+  const { canPay: mayPay, role } = useStaffFlags();
+  const cashier = role === "CASHIER"; // the cashier pays at the till screen (discounts, split), not here
+  const canPay = mayPay && !cashier;
   const confirm = useConfirm();
   const [ticket, setTicket] = useState<TicketLine[]>([]);
   const [sheet, setSheet] = useState<{ item: StaffMenuItem; line?: TicketLine } | null>(null);
@@ -151,14 +153,13 @@ export default function TablePanel({ table, tables = [], menu, onClose, onChange
     setPayOpen(false);
     setBusy("pay");
     try {
-      for (const o of payable) {
-        const res = await fetch(`/api/orders/${o.id}`, {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "pay", method }),
-        });
-        if (!res.ok) throw new Error();
-      }
+      // one payment for the whole table: one bill, one receipt number, one line in the till
+      const res = await fetch("/api/caisse/pay", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderIds: payable.map((o) => o.id), method }),
+      });
+      if (!res.ok) throw new Error();
       notify(t("paidOk"));
       onChanged();
       onClose();
@@ -391,7 +392,13 @@ export default function TablePanel({ table, tables = [], menu, onClose, onChange
                 </SButton>
               )}
             </div>
-            {!canPay && payable.length > 0 && <p className="mt-2 text-center text-[12px] text-s-ink-3">{t("payByManagement")}</p>}
+            {cashier && payable.length > 0 && (
+              <a href={`/caisse?table=${encodeURIComponent(table.number)}`} className="mt-2 flex min-h-11 items-center justify-center gap-2 rounded-[10px] bg-s-accent px-4 text-[14px] font-medium text-s-on-accent">
+                <Icon name="point_of_sale" size={18} />
+                {t("payBill")}
+              </a>
+            )}
+            {!canPay && !cashier && payable.length > 0 && <p className="mt-2 text-center text-[12px] text-s-ink-3">{t("payByManagement")}</p>}
           </div>
         )}
       </div>

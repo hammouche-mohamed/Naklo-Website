@@ -3,14 +3,16 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import AuthFrame from "@/components/site/AuthFrame";
+import ResetFlow from "@/components/site/ResetFlow";
 import { Icon, SButton } from "@/components/staff/ui";
 import { useAuthT, type AuthKey } from "@/lib/site/auth-i18n";
 
-type Role = "ADMIN" | "KITCHEN" | "WAITER";
+type Role = "ADMIN" | "KITCHEN" | "WAITER" | "CASHIER";
 const ROLES: { role: Role; icon: string; title: AuthKey; desc: AuthKey; secret: AuthKey }[] = [
   { role: "ADMIN", icon: "space_dashboard", title: "manage", desc: "manageDesc", secret: "adminPassword" },
   { role: "KITCHEN", icon: "skillet", title: "kitchen", desc: "kitchenDesc", secret: "staffCode" },
   { role: "WAITER", icon: "room_service", title: "floor", desc: "floorDesc", secret: "staffCode" },
+  { role: "CASHIER", icon: "point_of_sale", title: "cashier", desc: "cashierDesc", secret: "staffCode" },
 ];
 
 export default function SelectRolePage() {
@@ -23,6 +25,7 @@ export default function SelectRolePage() {
   const [busy, setBusy] = useState(false);
   const [accounts, setAccounts] = useState<{ id: string; name: string }[]>([]);
   const [account, setAccount] = useState<{ id: string; name: string } | null>(null);
+  const [adminReset, setAdminReset] = useState(false); // forgot the management password: e-mailed code flow
   const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -68,21 +71,25 @@ export default function SelectRolePage() {
     setError("");
     setAccount(null);
     if (role === "ADMIN") return setPicked(role);
-    if (role === "WAITER") {
-      // restaurants with personal waiter accounts: pick your name first
+    if (role === "WAITER" || role === "CASHIER") {
+      // personal accounts: pick your name first (a cashier always has one)
       setBusy(true);
-      const d = await fetch("/api/auth/waiters", { cache: "no-store" }).then((r) => r.json()).catch(() => ({ accounts: [] }));
+      const d = await fetch(`/api/auth/waiters?role=${role}`, { cache: "no-store" }).then((r) => r.json()).catch(() => ({ accounts: [] }));
       setBusy(false);
       if (d.accounts?.length) {
         setAccounts(d.accounts);
-        return setPicked("WAITER");
+        return setPicked(role);
+      }
+      if (role === "CASHIER") {
+        if (d.shared) return setPicked("CASHIER"); // the shared till code
+        return setError(t("noCashier"));
       }
     }
     // Kitchen/floor may have no code configured: try without one first
     choose(role);
   };
 
-  const accountMode = picked === "WAITER" && accounts.length > 0;
+  const accountMode = (picked === "WAITER" || picked === "CASHIER") && accounts.length > 0;
 
   const logout = async () => {
     await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
@@ -95,8 +102,18 @@ export default function SelectRolePage() {
     <AuthFrame image={false}>
       <h1 className="font-dish text-[44px] leading-none">{t("chooseStation")}</h1>
       <p className="mt-3 text-[15px] text-s-ink-2">{session ? t("chooseSub", { name: session.name }) : "…"}</p>
+      {error && !picked && (
+        <p role="alert" className="mt-4 flex items-center gap-2 text-[14px] text-s-danger">
+          <Icon name="error" size={18} />
+          {error}
+        </p>
+      )}
 
-      {accountMode && !account ? (
+      {adminReset ? (
+        <div className="mt-8">
+          <ResetFlow mode="admin" onBack={() => setAdminReset(false)} />
+        </div>
+      ) : accountMode && !account ? (
         <div className="g-rise mt-8">
           <p className="font-dish text-[28px] leading-none">{t("whoAreYou")}</p>
           <ul className="mt-5 grid gap-2.5 sm:grid-cols-2">
@@ -197,6 +214,11 @@ export default function SelectRolePage() {
               className={`h-12 rounded-[10px] border border-s-line bg-s-bg px-3.5 text-[16px] focus:border-s-accent focus:outline-none aria-[invalid=true]:border-s-danger ${current.role === "ADMIN" ? "" : "tabular tracking-[0.2em]"}`}
             />
           </label>
+          {current.role === "ADMIN" && (
+            <button type="button" onClick={() => setAdminReset(true)} className="mt-3 text-[13px] text-s-accent underline underline-offset-2">
+              {t("forgotAdmin")}
+            </button>
+          )}
           {error && (
             <p id="role-error" role="alert" className="mt-3 flex items-center gap-2 text-[14px] text-s-danger">
               <Icon name="error" size={18} />

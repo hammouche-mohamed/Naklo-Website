@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionFromRequest } from "@/lib/auth";
+import { payerOf } from "@/lib/bills";
 
 export async function GET(request: NextRequest) {
   const session = await getSessionFromRequest(request);
@@ -7,6 +8,9 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ success: false, session: null }, { status: 200 });
   }
 
+  // may this person take payments / give discounts? (the owner decides per waiter and per cashier)
+  const role = session.selectedRole || session.role;
+  const payer = role === "WAITER" || role === "CASHIER" ? await payerOf(session).catch(() => null) : null;
   return NextResponse.json({
     success: true,
     session: {
@@ -20,6 +24,8 @@ export async function GET(request: NextRequest) {
       staffId: session.staffId ?? null,
       staffName: session.staffName ?? null,
       locked: session.locked ?? null,
+      canPay: payer ? payer.canPay : null,
+      canDiscount: payer ? payer.canDiscount : null,
     },
   });
 }

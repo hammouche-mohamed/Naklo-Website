@@ -30,6 +30,7 @@ export interface AdminRestaurant {
   qrBaseUrl?: string | null;
   kitchenCode?: string | null;
   waiterCode?: string | null;
+  cashierCode?: string | null;
   settings?: Record<string, unknown> | null;
 }
 interface SubInfo {

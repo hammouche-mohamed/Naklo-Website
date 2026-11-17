@@ -86,6 +86,7 @@ export default function SettingsPage() {
       vatRate: String(s.vatRate ?? 19),
       serviceCharge: String(s.serviceCharge ?? 0),
       lateAfterMins: String(s.lateAfterMins ?? 15),
+      discountLimitPct: String(s.discountLimitPct ?? 10),
     };
     let fl: Filter[] = [];
     try {
@@ -136,6 +137,7 @@ export default function SettingsPage() {
             vatRate: form.vatRate,
             serviceCharge: form.serviceCharge,
             lateAfterMins: form.lateAfterMins,
+            discountLimitPct: form.discountLimitPct,
             openingHours: JSON.stringify(hours),
             customFilters: JSON.stringify(filters),
             brandColor: brand || null,
@@ -280,6 +282,16 @@ export default function SettingsPage() {
               <Toggle label={t("waiterPay")} hint={t("waiterPayHint")} on={flags.waiterCanPay !== false} onChange={(v) => setFlags((f) => ({ ...f, waiterCanPay: v }))} />
               <Toggle label={t("stockModule")} hint={t("stockModuleHint")} on={!!flags.stockEnabled} onChange={(v) => setFlags((f) => ({ ...f, stockEnabled: v }))} />
               <Toggle label={t("stationsModule")} hint={t("stationsModuleHint")} on={!!flags.stationsEnabled} onChange={(v) => setFlags((f) => ({ ...f, stationsEnabled: v }))} />
+              <label className="flex min-h-12 items-center justify-between gap-4 py-3">
+                <span className="min-w-0">
+                  <span className="block text-[14px]">{t("discountLimit")}</span>
+                  <span className="mt-0.5 block text-[12px] text-s-ink-3">{t("discountLimitHint")}</span>
+                </span>
+                <span className="flex shrink-0 items-center gap-2">
+                  <input type="number" inputMode="numeric" min={0} max={100} value={form.discountLimitPct ?? ""} onChange={set("discountLimitPct")} className={`${field} tabular !h-10 !w-20 text-center`} />
+                  <span className="text-[13px] text-s-ink-3">%</span>
+                </span>
+              </label>
               <label className="flex min-h-12 items-center justify-between gap-4 py-3">
                 <span className="min-w-0">
                   <span className="block text-[14px]">{t("lateAfter")}</span>

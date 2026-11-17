@@ -43,7 +43,7 @@ const EV: Record<string, { key: AdminKey; icon: string; bad?: boolean }> = {
   logout: { key: "evLogout", icon: "logout" },
   locked: { key: "evLocked", icon: "block", bad: true },
 };
-const ROLE_KEY: Record<string, AdminKey> = { OWNER: "roleOwnerS", WAITER: "roleWaiterS", KITCHEN: "roleKitchenS" };
+const ROLE_KEY: Record<string, AdminKey> = { OWNER: "roleOwnerS", WAITER: "roleWaiterS", CASHIER: "roleCashierS", KITCHEN: "roleKitchenS" };
 const PAGE = 50;
 
 /** Who signs in to this restaurant (owner, kitchen, each waiter), and every failed attempt. Read-only. */
@@ -236,6 +236,7 @@ export default function LoginsPage() {
           <option value="">{t("loginsAnyRole")}</option>
           <option value="OWNER">{t("roleOwnerS")}</option>
           <option value="WAITER">{t("roleWaiterS")}</option>
+          <option value="CASHIER">{t("roleCashierS")}</option>
           <option value="KITCHEN">{t("roleKitchenS")}</option>
         </select>
         <label className="flex items-center gap-2 text-[13px] text-s-ink-3">

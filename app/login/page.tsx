@@ -7,7 +7,6 @@ import AuthFrame from "@/components/site/AuthFrame";
 import { Icon, SButton } from "@/components/staff/ui";
 import { useAuthT } from "@/lib/site/auth-i18n";
 import { formatWait } from "@/lib/errorCodes";
-import { NAKLO, telHref } from "@/lib/brand";
 
 const field =
   "h-12 w-full rounded-[10px] border border-s-line bg-s-surface px-3.5 text-[16px] text-s-ink placeholder:text-s-ink-3 transition-colors focus:border-s-accent focus:outline-none aria-[invalid=true]:border-s-danger";
@@ -20,7 +19,6 @@ export default function LoginPage() {
   const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [help, setHelp] = useState(false);
   const [locked, setLocked] = useState<"EXPIRED" | "PAUSED" | null>(null);
   // too many wrong passwords: the wait (seconds) counts down on screen and the button stays off until it ends
   const [wait, setWait] = useState(0);
@@ -112,9 +110,9 @@ export default function LoginPage() {
             <label htmlFor="password" className="text-s-ink-2">
               {t("password")}
             </label>
-            <button type="button" onClick={() => setHelp((h) => !h)} className="text-s-accent hover:underline" aria-expanded={help}>
+            <Link href="/forgot-password" className="text-s-accent hover:underline">
               {t("forgot")}
-            </button>
+            </Link>
           </div>
           <div className="relative">
             <input
@@ -137,20 +135,6 @@ export default function LoginPage() {
             </button>
           </div>
         </div>
-
-        {help && (
-          <div className="g-rise rounded-[12px] border border-s-line bg-s-surface p-4 text-[14px]">
-            <p className="text-s-ink-2">{t("forgotBody")}</p>
-            <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2">
-              <a href={`mailto:${NAKLO.email}`} className="inline-flex items-center gap-1.5 text-s-accent hover:underline" translate="no">
-                <Icon name="mail" size={16} /> {NAKLO.email}
-              </a>
-              <a href={telHref(NAKLO.phone)} className="tabular inline-flex items-center gap-1.5 text-s-accent hover:underline">
-                <Icon name="call" size={16} /> {NAKLO.phone}
-              </a>
-            </div>
-          </div>
-        )}
 
         {error && (
           <p id="login-error" role="alert" className="flex items-center gap-2 text-[14px] text-s-danger">
