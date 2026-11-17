@@ -200,7 +200,7 @@ export default function CashierDesk() {
             autoComplete="off"
             placeholder={x.tableHint}
             aria-label={x.tableNumber}
-            className={`${field} tabular w-56 text-[22px] font-medium`}
+            className={`${field} tabular w-60 text-[20px] font-medium`}
           />
         </label>
       </div>
