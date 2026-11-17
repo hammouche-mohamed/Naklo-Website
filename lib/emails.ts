@@ -50,6 +50,18 @@ export function expiredEmail(r: { restaurant: string; renewUrl: string }) {
   };
 }
 
+export function addressNoticeEmail(r: { restaurant: string; address: string; releaseAt: Date; renewUrl: string; last: boolean }) {
+  const when = day(r.releaseAt);
+  const shown = esc(r.address.replace(/^https?:\/\//, ""));
+  return {
+    subject: r.last ? `Dernier rappel : votre adresse sera libérée le ${when} — ${r.restaurant}` : `Votre adresse est gardée jusqu'au ${when} — ${r.restaurant}`,
+    html: frame(
+      r.last ? "Dernier rappel pour votre adresse" : "Votre essai est terminé",
+      `<p>Bonjour,</p><p>L'essai gratuit de <b>${esc(r.restaurant)}</b> est terminé. Nous gardons votre adresse <b>${shown}</b> pour vous jusqu'au <b>${when}</b>.</p><p>Passé cette date, <b>cette adresse ne sera plus à vous</b> et quelqu'un d'autre pourra la prendre. Abonnez-vous avant, et elle reste la vôtre.</p>${button(r.renewUrl, "Choisir mon abonnement")}`
+    ),
+  };
+}
+
 export function graceEmail(r: { restaurant: string; renewUrl: string; daysLeft: number }) {
   const last = r.daysLeft <= 1;
   return {

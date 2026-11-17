@@ -38,6 +38,16 @@ Regenerate this file with `npm run errors:list`. Codes are never reused.
 | `ADR-111` | 409 | admin/subdomain | You already have a request waiting for an answer. | The restaurant already has an address change request waiting for an answer. |
 | `ADR-112` | 400 | admin/subdomain | Tell us why you want to change your address (a few words). | An address change request needs a reason (a few words). |
 | `ADR-113` | 404 | admin/subdomain | No pending request. | Nothing to cancel: there is no pending address change request. |
+| `ADR-120` | 401 | admin-panel/restaurants/[id]/address | Unauthorized | Not signed in as super admin (restaurant address check). |
+| `ADR-121` | 404 | admin-panel/restaurants/[id]/address | Restaurant not found. | Restaurant not found (address check). |
+| `ADR-122` | 400 | admin-panel/restaurants/[id]/address | Type a name. | The address check was sent without a name. |
+| `ADR-123` | 401 | admin-panel/restaurants/[id]/address | Unauthorized | Not signed in as super admin (address change). |
+| `ADR-124` | 500 | admin-panel/restaurants/[id]/address | Could not release the address. | The address could not be taken back (database problem). Try again. |
+| `ADR-125` | 400 | admin-panel/restaurants/[id]/address | 3 to 30 characters: lowercase letters, digits and hyphens (not at the start or end). | The address typed by the platform has a wrong format (3 to 30 characters: lowercase letters, digits, hyphens inside). |
+| `ADR-126` | 400 | admin-panel/restaurants/[id]/address | This name is reserved for the platform. | The address typed by the platform is reserved (www, admin, api...). |
+| `ADR-127` | 400 | admin-panel/restaurants/[id]/address | This is already its address. | The restaurant already has this address. |
+| `ADR-128` | 409 | admin-panel/restaurants/[id]/address | msg | The address belongs to another restaurant: the message names it. Change that restaurant first (for example when someone took a name that was meant for another). |
+| `ADR-129` | 404 | admin-panel/restaurants/[id]/address | Restaurant not found. | Restaurant not found (address change or release). |
 
 ## ARQ
 
@@ -68,7 +78,7 @@ Regenerate this file with `npm run errors:list`. Codes are never reused.
 | `AUT-002` | 429 | auth/login | Too many attempts — try again in a few minutes. | Too many tries from the same person/IP. Wait a few minutes. |
 | `AUT-003` | 400 | auth/login | Email and password are required | The request was incomplete or invalid. Ask what they typed; fix the data. |
 | `AUT-004` | 401 | auth/login | Invalid credentials | Not signed in, or the session ended. Ask them to sign in again. |
-| `AUT-005` | 401 | auth/login | Invalid credentials | Wrong password. 3 free tries, then a growing wait: 15 s, 60 s, 3 min, 5 min, 10 min, 15 min, 20 min, then +5 min each time (max 12 h). See lib/loginGuard.ts. |
+| `AUT-004` | 401 | auth/login | Invalid credentials | Not signed in, or the session ended. Ask them to sign in again. |
 | `AUT-006` | 403 | auth/login | Your restaurant account has been suspended. Please contact Naklo support. | Signed in but not allowed (wrong role, or the restaurant is locked). |
 | `AUT-007` | 500 | auth/login | Server error | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
 | `AUT-008` | 401 | auth/select-role | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |

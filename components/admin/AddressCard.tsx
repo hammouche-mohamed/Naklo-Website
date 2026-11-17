@@ -19,6 +19,8 @@ const TXT = {
     cfReqTitle: "Envoyer cette demande ?", cfReqBody: "Notre équipe l'examine et vous répond ici. L'ancienne adresse continuera de rediriger.", cfReqBtn: "Envoyer", sent: "Demande envoyée",
     pending: "Demande en attente", cancel: "Annuler la demande", cfCancel: "Annuler votre demande ?", cfCancelBtn: "Annuler la demande", canceled: "Demande annulée",
     approved: "Dernière demande acceptée", rejected: "Dernière demande refusée", reasonShort: "Quelques mots suffisent",
+    contact: "Ce nom ne peut pas être pris. Quelqu'un d'autre l'a peut-être pris avant vous : contactez-nous et nous vérifions.", contactBtn: "Nous contacter",
+    releaseAt: "Votre essai est terminé. Vous gardez cette adresse jusqu'au {d}. Après cette date elle ne sera plus à vous : abonnez-vous avant.", released: "Votre ancienne adresse a été libérée. Dès que vous vous abonnez, vous pourrez en choisir une nouvelle ici.",
   },
   en: {
     title: "Your restaurant address",
@@ -32,6 +34,8 @@ const TXT = {
     cfReqTitle: "Send this request?", cfReqBody: "Our team reviews it and answers you here. The old address keeps redirecting.", cfReqBtn: "Send", sent: "Request sent",
     pending: "Request waiting", cancel: "Cancel the request", cfCancel: "Cancel your request?", cfCancelBtn: "Cancel the request", canceled: "Request canceled",
     approved: "Last request approved", rejected: "Last request declined", reasonShort: "A few words are enough",
+    contact: "This name cannot be taken. Someone else may have taken it before you: contact us and we will check.", contactBtn: "Contact us",
+    releaseAt: "Your trial is over. You keep this address until {d}. After that date it is no longer yours: subscribe before then.", released: "Your old address was released. As soon as you subscribe you can choose a new one here.",
   },
   ar: {
     title: "عنوان مطعمك",
@@ -45,6 +49,8 @@ const TXT = {
     cfReqTitle: "إرسال هذا الطلب؟", cfReqBody: "يراجعه فريقنا ويجيبك هنا. العنوان القديم يظل يعيد التوجيه.", cfReqBtn: "إرسال", sent: "تم إرسال الطلب",
     pending: "طلب قيد الانتظار", cancel: "إلغاء الطلب", cfCancel: "إلغاء طلبك؟", cfCancelBtn: "إلغاء الطلب", canceled: "تم إلغاء الطلب",
     approved: "آخر طلب: مقبول", rejected: "آخر طلب: مرفوض", reasonShort: "بضع كلمات تكفي",
+    contact: "لا يمكن أخذ هذا الاسم. ربما أخذه شخص آخر قبلك: تواصل معنا وسنتحقق.", contactBtn: "تواصل معنا",
+    releaseAt: "انتهت تجربتك المجانية. تحتفظ بهذا العنوان حتى {d}. بعد هذا التاريخ لن يكون لك: اشترك قبل ذلك.", released: "تم تحرير عنوانك القديم. بمجرد اشتراكك يمكنك اختيار عنوان جديد هنا.",
   },
 } as const;
 
@@ -54,6 +60,8 @@ interface Info {
   slug: string;
   origin: string | null;
   mode: "free" | "locked";
+  releaseAt: string | null;
+  released: boolean;
   pending: { id: string; newSlug: string; reason: string } | null;
   last: { status: "approved" | "rejected"; newSlug: string; note: string | null } | null;
 }
@@ -126,6 +134,14 @@ export default function AddressCard() {
       <span className={`text-[13px] ${state === "ok" ? "text-s-free" : state ? "text-s-danger" : "text-s-ink-3"}`} role="status">
         {msg || t.rules}
       </span>
+      {(state === "taken" || state === "reserved") && (
+        <p className="rounded-[10px] bg-s-raised px-3 py-2 text-[13px] text-s-ink-2">
+          {t.contact}{" "}
+          <a href="/support" className="font-medium text-s-accent underline">
+            {t.contactBtn}
+          </a>
+        </p>
+      )}
     </>
   );
 
@@ -136,6 +152,11 @@ export default function AddressCard() {
         <p className="rounded-[10px] bg-s-raised px-3 py-2 text-[15px] text-s-ink" dir="ltr" translate="no">
           {info.slug}.{info.root}
         </p>
+
+        {info.releaseAt && (
+          <p className="rounded-[10px] border border-s-accent/40 bg-s-accent-soft px-3 py-2 text-s-ink">{t.releaseAt.replace("{d}", new Date(info.releaseAt).toLocaleDateString(lang === "ar" ? "ar-DZ" : lang === "en" ? "en-GB" : "fr-FR"))}</p>
+        )}
+        {info.released && <p className="rounded-[10px] border border-s-accent/40 bg-s-accent-soft px-3 py-2 text-s-ink">{t.released}</p>}
 
         {info.mode === "free" && (
           <>

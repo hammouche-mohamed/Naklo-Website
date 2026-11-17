@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { runReminders } from "@/lib/reminders";
@@ -7,6 +8,7 @@ import { pruneErrors } from "@/lib/errorLog";
 import { pruneAccessLogs } from "@/lib/accessLog";
 import { pruneSessions } from "@/lib/sessions";
 import { GRACE_DAYS } from "@/lib/subscription";
+import { runAddressRelease } from "@/lib/address";
 
 // This endpoint should be called by a cron job (e.g., EasyCron, AWS Lambda, etc.)
 // It checks for expired subscriptions and moves them to GRACE_PERIOD or EXPIRED status
@@ -17,7 +19,9 @@ export async function POST(request: NextRequest) {
     const authHeader = request.headers.get("authorization");
     const expectedToken = process.env.CRON_SECRET_TOKEN;
 
-    if (!expectedToken || expectedToken.length < 16 || !authHeader?.startsWith("Bearer ") || authHeader.slice(7) !== expectedToken) {
+    const given = authHeader?.startsWith("Bearer ") ? Buffer.from(authHeader.slice(7)) : null;
+    const want = expectedToken ? Buffer.from(expectedToken) : null;
+    if (!want || want.length < 16 || !given || given.length !== want.length || !timingSafeEqual(given, want)) {
       return NextResponse.json({ error: "Unauthorized", code: "CRN-001" }, { status: 401 });
     }
 
@@ -70,12 +74,14 @@ export async function POST(request: NextRequest) {
     await pruneAccessLogs().catch(() => null);
     await pruneSessions().catch(() => null);
     const reminders = await runReminders(process.env.NEXT_PUBLIC_APP_URL?.replace(/\/+$/, "") || request.nextUrl.origin);
+    const addresses = await runAddressRelease(process.env.NEXT_PUBLIC_APP_URL?.replace(/\/+$/, "") || request.nextUrl.origin).catch(() => null); // unpaid trials: 30 days, then the address is free again
     const online = await reconcilePending().catch(() => null); // online payments whose webhook never arrived
     const summaries = await runSummaries(process.env.NEXT_PUBLIC_APP_URL?.replace(/\/+$/, "") || request.nextUrl.origin).catch(() => null);
 
     return NextResponse.json({
       success: true,
       reminders,
+      addresses,
       online,
       message: "Subscription check completed",
       graceCount,

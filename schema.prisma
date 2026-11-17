@@ -51,6 +51,8 @@ model Restaurant {
   waiterCode     String?       @unique // Simple code for waiter staff access
   qrBaseUrl      String? // LEGACY, unused: restaurants no longer bring their own address
   slugChosenAt   DateTime? // set when the owner has used the one free choice of the restaurant address; later changes need a request
+  slugReleaseAt  DateTime? // trial over and never paid: the address is taken back on this date (30 days after the trial ended)
+  slugReleasedAt DateTime? // the address was taken back: the restaurant has a neutral one until the owner (after paying) or the platform sets a new one
   customDomain   String? @unique // LEGACY, unused: only *.naklo.dz addresses exist
   customDomainStatus String? // LEGACY, unused
   billingEmail   String? // where invoices and reminders are sent (set by the platform admin; defaults to the owner's email)

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getValidatedSession } from "@/lib/auth";
+import { subdomainsEnabled } from "@/lib/hosts";
 
 const OWNER_ROLES = ["RESTAURANT_OWNER", "ADMIN"];
 
@@ -12,7 +13,7 @@ export async function GET(request: NextRequest) {
   const rid = session.restaurantId;
 
   const [restaurant, categories, dishes, withPhoto, tables, staff, orders] = await Promise.all([
-    prisma.restaurant.findUnique({ where: { id: rid }, select: { logo: true } }),
+    prisma.restaurant.findUnique({ where: { id: rid }, select: { logo: true, slugChosenAt: true } }),
     prisma.category.count({ where: { restaurantId: rid } }),
     prisma.menuItem.count({ where: { category: { restaurantId: rid } } }),
     prisma.menuItem.count({ where: { category: { restaurantId: rid }, image: { not: null } } }),
@@ -23,6 +24,7 @@ export async function GET(request: NextRequest) {
 
   // "core" steps must be done before the restaurant can really serve; the others make it better
   const steps = [
+    ...(subdomainsEnabled ? [{ key: "address", done: !!restaurant?.slugChosenAt, n: restaurant?.slugChosenAt ? 1 : 0, of: 1, href: "/settings", core: false }] : []),
     { key: "logo", done: !!restaurant?.logo, n: restaurant?.logo ? 1 : 0, of: 1, href: "/settings", core: false },
     { key: "categories", done: categories >= 1, n: Math.min(categories, 1), of: 1, href: "/menu-manager", core: true },
     { key: "dishes", done: dishes >= 5, n: Math.min(dishes, 5), of: 5, href: "/menu-manager", core: true },

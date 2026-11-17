@@ -28,7 +28,8 @@ export async function POST(request: NextRequest) {
     }
 
     const table = await prisma.table.findFirst({
-      where: { restaurantId, OR: [{ id: String(tableNumber) }, { number: String(tableNumber) }] },
+      // staff may name a table by its number; a guest (no session) must send the table's id, which only someone who scanned its QR has
+      where: { restaurantId, ...(session ? { OR: [{ id: String(tableNumber) }, { number: String(tableNumber) }] } : { id: String(tableNumber) }) },
     });
     if (!table) return NextResponse.json({ error: "Table not found", code: "KIT-003" }, { status: 404 });
 

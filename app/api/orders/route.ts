@@ -103,7 +103,7 @@ export async function POST(request: NextRequest) {
 
     // A retried offline order: hand back the one already created instead of making a duplicate
     if (clientRef) {
-      const dup = await prisma.order.findUnique({ where: { clientRef }, include: { items: true, table: true } });
+      const dup = await prisma.order.findUnique({ where: { clientRef }, include: { items: true, table: { select: { id: true, number: true } } } });
       if (dup && dup.restaurantId === restaurantId) return NextResponse.json({ success: true, order: dup, duplicate: true });
     }
 

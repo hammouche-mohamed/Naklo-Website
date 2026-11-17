@@ -63,7 +63,7 @@ export async function POST(request: NextRequest) {
     if (!valid) {
       loginFailed(normalizedEmail);
       logAccess({ kind: "login_failed", email: normalizedEmail, restaurantId: user.restaurantId, restaurantName: user.restaurant?.name, role: user.role === "SUPER_ADMIN" ? "SUPER_ADMIN" : "OWNER", actorName: user.name, detail: "Wrong password", headers: request.headers });
-      return NextResponse.json({ error: "Invalid credentials", code: "AUT-005" }, { status: 401 });
+      return NextResponse.json({ error: "Invalid credentials", code: "AUT-004" }, { status: 401 }); // same code as an unknown e-mail: the answer must not reveal which e-mails have an account
     }
     loginSucceeded(normalizedEmail);
 

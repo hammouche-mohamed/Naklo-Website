@@ -43,6 +43,8 @@ interface Sub {
   plan: Plan | null;
   state: "ACTIVE" | "GRACE_PERIOD" | "EXPIRED" | "SUSPENDED" | "PAUSED";
   isTrial?: boolean;
+  addressReleaseAt?: string | null;
+  addressReleased?: boolean;
   endDate: string | null;
   daysLeft: number | null;
   graceDaysLeft: number | null;
@@ -226,6 +228,13 @@ export default function SubscriptionPage() {
             <Icon name="play_arrow" size={18} />
             {t("resumeBtn")}
           </SButton>
+        </div>
+      )}
+
+      {(sub.addressReleaseAt || sub.addressReleased) && (
+        <div className="mb-6 flex items-start gap-4 rounded-[16px] border border-s-accent/40 bg-s-accent-soft p-5">
+          <Icon name="link" size={26} className="mt-0.5 text-s-accent" />
+          <p className="text-[14px] text-s-ink">{sub.addressReleaseAt ? t("addrKeepUntil", { d: date(sub.addressReleaseAt, { day: "numeric", month: "long", year: "numeric" }) }) : t("addrReleasedInfo")}</p>
         </div>
       )}
 

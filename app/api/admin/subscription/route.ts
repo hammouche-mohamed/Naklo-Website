@@ -56,6 +56,8 @@ export async function GET(request: NextRequest) {
       invoices,
       isTrial: restaurant.isTrial,
       pausedAt: restaurant.pausedAt,
+      addressReleaseAt: restaurant.slugReleasedAt ? null : restaurant.slugReleaseAt, // unpaid trial: the address is taken back on this date
+      addressReleased: !!restaurant.slugReleasedAt && !restaurant.slugChosenAt,
     });
     return await syncLock(res, session, lockOf(sub.state));
   } catch (error) {

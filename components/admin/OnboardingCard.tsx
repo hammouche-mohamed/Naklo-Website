@@ -15,6 +15,7 @@ interface Step {
   core: boolean;
 }
 const LABEL: Record<string, [AdminKey, AdminKey]> = {
+  address: ["onbAddress", "onbAddressHint"],
   logo: ["onbLogo", "onbLogoHint"],
   categories: ["onbCats", "onbCatsHint"],
   dishes: ["onbDishes", "onbDishesHint"],

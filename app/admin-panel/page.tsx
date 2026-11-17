@@ -19,6 +19,7 @@ import SecurityTab from "@/components/admin-panel/SecurityTab";
 import BlockTab from "@/components/admin-panel/BlockTab";
 import QrIssueTab from "@/components/admin-panel/QrIssueTab";
 import AddressRequestsCard from "@/components/admin-panel/AddressRequestsCard";
+import RestaurantAddressBox from "@/components/admin-panel/RestaurantAddressBox";
 
 /* Platform admin (you): every restaurant, every payment, every plan. French UI. */
 
@@ -27,6 +28,9 @@ interface Restaurant {
   id: string;
   name: string;
   slug: string;
+  slugChosenAt?: string | null;
+  slugReleaseAt?: string | null;
+  slugReleasedAt?: string | null;
   plan: string;
   planName: string;
   active: boolean;
@@ -603,6 +607,8 @@ export default function PlatformAdminPage() {
                   <Icon name="open_in_new" size={16} />
                 </a>
               </div>
+
+              <RestaurantAddressBox r={open} onChanged={load} />
 
               {/* Per-restaurant limits: extra tables / waiters on top of the plan, by hand */}
               {limits && limits.plan && (

@@ -52,7 +52,9 @@ export async function GET(
     const isStaff = !!viewer && viewer.restaurantId === order.restaurantId;
     const { customerPhone, customerName, waiterId, paidById, servedById, clientRef, specialInstructions, ...safe } = order;
     void customerPhone; void customerName; void waiterId; void paidById; void servedById; void clientRef;
-    return NextResponse.json({ success: true, order: { ...(isStaff ? order : { ...safe, specialInstructions }), avgPrepMins, review } });
+    // the table's id / QR code are the key of its link: a guest only needs the table NUMBER
+    const guestView = { ...safe, tableId: null, table: order.table ? { number: order.table.number } : null, specialInstructions };
+    return NextResponse.json({ success: true, order: { ...(isStaff ? order : guestView), avgPrepMins, review } });
   } catch (error) {
     console.error("[GET_ORDER]", error);
     return NextResponse.json({ error: "Server error", code: "ORD-009" }, { status: 500 });

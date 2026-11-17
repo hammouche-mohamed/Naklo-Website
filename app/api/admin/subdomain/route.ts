@@ -27,7 +27,7 @@ const refuse = (s: "format" | "reserved" | "taken") =>
 export async function GET(request: NextRequest) {
   const g = await guard(request);
   if (g.error) return g.error;
-  const r = await prisma.restaurant.findUnique({ where: { id: g.restaurantId }, select: { slug: true, slugChosenAt: true } });
+  const r = await prisma.restaurant.findUnique({ where: { id: g.restaurantId }, select: { slug: true, slugChosenAt: true, slugReleaseAt: true, slugReleasedAt: true } });
   if (!r) return NextResponse.json({ error: "Not found", code: "ADR-103" }, { status: 404 });
   const check = request.nextUrl.searchParams.get("check");
   if (check !== null) {
@@ -47,6 +47,8 @@ export async function GET(request: NextRequest) {
     slug: r.slug,
     origin: restaurantOrigin(r.slug),
     mode,
+    releaseAt: r.slugReleaseAt, // trial over, never paid: the address is taken back on this date
+    released: !!r.slugReleasedAt && !r.slugChosenAt, // the address was taken back: choose a new one
     pending: pending ? { id: pending.id, newSlug: pending.newSlug, reason: pending.reason, createdAt: pending.createdAt } : null,
     last: last ? { status: last.status, newSlug: last.newSlug, note: last.note, decidedAt: last.decidedAt } : null,
   });
