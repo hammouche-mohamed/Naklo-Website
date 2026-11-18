@@ -5,6 +5,7 @@
   "scripts": {
     "errors:list": "node scripts/error-codes.mjs --list",
     "errors:code": "node scripts/error-codes.mjs",
+    "setup": "node scripts/setup-env.mjs",
     "dev": "next dev",
     "dev:lan": "next dev --hostname 0.0.0.0",
     "build": "next build",

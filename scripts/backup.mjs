@@ -4,17 +4,15 @@
  *
  *   node scripts/backup.mjs            make today's backup, then tidy old ones
  *
- * What it keeps (a "grandfather-father-son" rotation, so storage never grows without limit):
- *   - the last 7 DAILY backups        (backups/daily)
- *   - the last 4 WEEKLY backups       (backups/weekly   - the Sunday one)
- *   - the last 3 MONTHLY backups      (backups/monthly  - the 1st of the month)
+ * What it keeps: only the newest BACKUP_KEEP backups (default 3), so storage never grows without limit.
+ * Optional extras, off by default: KEEP_WEEKLY (the Sunday one) and KEEP_MONTHLY (the 1st of the month) long-term copies.
  * Photos never change once uploaded (their file names are unique), so they are MIRRORED, not duplicated:
  * only new photos are copied (backups/uploads), and nothing is stored twice.
  *
  * Settings (all optional, in .env):
  *   BACKUP_DIR        where backups go            (default ./backups)
  *   BACKUP_COPY_TO    a SECOND location, e.g. an external drive or a synced cloud folder (strongly recommended)
- *   KEEP_DAYS                                     (default 14: daily backups older than this are DELETED automatically, but the newest 7 always stay)
+ *   BACKUP_KEEP                                   (default 3: how many of the newest backups stay; older ones are DELETED. Use 2 for one every 15 days)
  *   KEEP_WEEKLY / KEEP_MONTHLY                    (default 0 = off: no long-term copies)
  *   MYSQLDUMP_PATH    full path to mysqldump if it is not on the PATH
  *   UPLOAD_DIR        where photos live (default ./storage/uploads)
@@ -37,8 +35,8 @@ try {
   }
 } catch {}
 
-// never fewer than the last 7 daily backups, whatever .env says
-const KEEP_DAYS = Math.max(7, +(env.KEEP_DAYS || 14));
+// how many of the newest backups stay (never fewer than 1: a backup that just succeeded is never deleted)
+const KEEP_N = Math.max(1, Math.round(+(env.BACKUP_KEEP || 3)));
 const KEEP = { weekly: +(env.KEEP_WEEKLY || 0), monthly: +(env.KEEP_MONTHLY || 0) };
 const backupDir = path.resolve(root, env.BACKUP_DIR || "backups");
 const uploadDir = path.resolve(root, env.UPLOAD_DIR || "storage/uploads");
@@ -72,7 +70,7 @@ mkdirSync(path.join(backupDir, "monthly"), { recursive: true });
 // ---- 1. dump the database, compressed ----
 const target = path.join(backupDir, "daily", `naklo-${day}.sql.gz`);
 {
-  const child = spawn(dump, ["--host", db.host, "--port", db.port, "--user", db.user, "--single-transaction", "--routines", "--default-character-set=utf8mb4", db.name], { env: { ...process.env, MYSQL_PWD: db.pass } });
+  const child = spawn(dump, ["--host", db.host, "--port", db.port, "--user", db.user, "--single-transaction", "--routines", "--hex-blob", "--default-character-set=utf8mb4", db.name], { env: { ...process.env, MYSQL_PWD: db.pass } });
   let err = "";
   child.stderr.on("data", (d) => (err += d));
   const exited = new Promise((resolve) => {
@@ -125,11 +123,11 @@ if (KEEP.weekly > 0 && now.getDay() === 0) { copyTo("weekly", `naklo-${now.getFu
 if (KEEP.monthly > 0 && now.getDate() === 1) { copyTo("monthly", `naklo-${now.getFullYear()}-${pad(now.getMonth() + 1)}.sql.gz`); log("monthly copy saved"); }
 
 // ---- 4. delete old backups: a stolen or leaked old dump is a risk, so nothing lives longer than needed ----
-//  daily: anything older than KEEP_DAYS (default 14) goes, but the newest 7 always stay. weekly / monthly: only if enabled.
+//  daily: only the newest BACKUP_KEEP stay (the new one was checked above, so it is never the one removed). weekly / monthly: only if enabled.
 const dailyFiles = readdirSync(path.join(backupDir, "daily")).filter((f) => f.endsWith(".sql.gz")).sort().reverse();
 dailyFiles.forEach((f, i) => {
   const p = path.join(backupDir, "daily", f);
-  if (i >= 7 && Date.now() - statSync(p).mtimeMs > KEEP_DAYS * 86_400_000) { rmSync(p); log(`removed old daily backup ${f} (older than ${KEEP_DAYS} days)`); }
+  if (i >= KEEP_N) { rmSync(p); log(`removed old backup ${f} (only the newest ${KEEP_N} are kept)`); }
 });
 for (const [dir, keep] of Object.entries(KEEP)) {
   const d = path.join(backupDir, dir);
@@ -137,7 +135,7 @@ for (const [dir, keep] of Object.entries(KEEP)) {
   for (const old of readdirSync(d).filter((f) => f.endsWith(".sql.gz")).sort().reverse().slice(keep)) { rmSync(path.join(d, old)); log(`removed old ${dir} backup ${old}`); }
 }
 
-// ---- 4b. disk guard: if all backups together pass BACKUP_MAX_MB (default 3000), drop the oldest monthly, then weekly copies. The last 7 daily ones are never touched.
+// ---- 4b. disk guard: if all backups together pass BACKUP_MAX_MB (default 3000), drop the oldest monthly, then weekly copies. The newest daily ones are never touched.
 const MAX_BYTES = +(env.BACKUP_MAX_MB || 3000) * 1024 * 1024;
 const dirSize = (d) => (existsSync(d) ? readdirSync(d).reduce((n, f) => n + statSync(path.join(d, f)).size, 0) : 0);
 const totalSize = () => ["daily", "weekly", "monthly", "uploads"].reduce((n, d) => n + dirSize(path.join(backupDir, d)), 0);
@@ -145,7 +143,7 @@ for (const dir of ["monthly", "weekly"]) {
   const files = existsSync(path.join(backupDir, dir)) ? readdirSync(path.join(backupDir, dir)).filter((f) => f.endsWith(".sql.gz")).sort() : [];
   while (totalSize() > MAX_BYTES && files.length) { const old = files.shift(); rmSync(path.join(backupDir, dir, old)); log(`disk guard: removed ${dir} backup ${old}`); }
 }
-if (totalSize() > MAX_BYTES) log(`warning: backups use ${(totalSize() / 1048576).toFixed(0)} MB (limit ${MAX_BYTES / 1048576} MB) even with only the 7 daily ones kept: raise BACKUP_MAX_MB or free disk space`);
+if (totalSize() > MAX_BYTES) log(`warning: backups use ${(totalSize() / 1048576).toFixed(0)} MB (limit ${MAX_BYTES / 1048576} MB) even with only the newest ones kept: raise BACKUP_MAX_MB or free disk space`);
 
 // ---- 5. a second location (external drive / synced cloud folder) ----
 if (env.BACKUP_COPY_TO) {
@@ -154,7 +152,7 @@ if (env.BACKUP_COPY_TO) {
     mkdirSync(second, { recursive: true });
     copyFileSync(target, path.join(second, path.basename(target)));
     const olds = readdirSync(second).filter((f) => f.startsWith("naklo-") && f.endsWith(".sql.gz")).sort().reverse();
-    for (const old of olds.filter((f, i) => i >= 7 && Date.now() - statSync(path.join(second, f)).mtimeMs > KEEP_DAYS * 86_400_000)) rmSync(path.join(second, old));
+    for (const old of olds.filter((f, i) => i >= KEEP_N)) rmSync(path.join(second, old));
     log(`second copy saved to ${second}`);
   } catch (e) { fail(`could not write the second copy: ${e.message}`); }
 } else {

@@ -146,6 +146,8 @@ Regenerate this file with `npm run errors:list`. Codes are never reused.
 | `BKP-005` | 401 | admin-panel/backups | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
 | `BKP-006` | 429 | admin-panel/backups | Too many backups requested, try again later. | Too many tries from the same person/IP. Wait a few minutes. |
 | `BKP-007` | 500 | admin-panel/backups | r.error ?? "Backup failed | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
+| `BKP-008` | 401 | admin-panel/backups | Unauthorized | Not signed in as super admin (backup settings). |
+| `BKP-009` | 400 | admin-panel/backups | Check the numbers: every 1-90 days, keep 1-30 backups, warning after 1-180 days (or empty). | A backup setting is out of range: every 1-90 days, keep 1-30 backups, warning after 1-180 days (or empty for automatic), and automatic must be on or off. |
 
 ## BRN
 
@@ -744,9 +746,12 @@ Regenerate this file with `npm run errors:list`. Codes are never reused.
 | Code | HTTP | Where | What the user sees | What it means / what to do |
 |---|---|---|---|---|
 | `UPL-001` | 401 | admin/upload | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `UPL-001` | 401 | admin/upload | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
+| `UPL-002` | 403 | admin/upload | Forbidden | Signed in but not allowed (wrong role, or the restaurant is locked). |
 | `UPL-002` | 403 | admin/upload | Forbidden | Signed in but not allowed (wrong role, or the restaurant is locked). |
 | `UPL-003` | 400 | admin/upload | No file | The request was incomplete or invalid. Ask what they typed; fix the data. |
 | `UPL-004` | 415 | admin/upload | Use a JPG, PNG or WebP image. |  |
-| `UPL-005` | 413 | admin/upload | Image too large (3 MB max). | File or request too large. |
+| `UPL-005` | 413 | admin/upload | Image too large (900 KB max: photos are shrunk before sending). | File or request too large. |
 | `UPL-006` | 415 | admin/upload | Invalid image file. |  |
 | `UPL-007` | 500 | admin/upload | Upload failed | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
+| `UPL-008` | 413 | admin/upload | Your photo storage is full. Delete photos you no longer use, or contact us. | The restaurant has used all its photo storage (MEDIA_QUOTA_MB, default 100 MB). The owner deletes photos they no longer use; unused photos are also removed by the daily job. |

@@ -116,6 +116,7 @@ export default function PlatformAdminPage() {
   const toast = useStaffToast();
   const [data, setData] = useState<Overview | null>(null);
   const [tab, setTab] = useState<Tab>("dashboard");
+  const [backupWarn, setBackupWarn] = useState<{ ageDays: number | null; warn: number } | null>(null); // the newest backup is too old
   const [sec, setSec] = useState({ open: 0, critical: 0, high: 0 });
   useEffect(() => {
     const load = () =>
@@ -162,6 +163,14 @@ export default function PlatformAdminPage() {
   const [access, setAccess] = useState<{ ownerEmail: string | null; staff: { id: string; name: string; active: boolean }[] } | null>(null);
   const [newEmail, setNewEmail] = useState("");
   const [contact, setContact] = useState({ billingEmail: "", trialDays: "" });
+
+  // a reminder on every tab when the newest backup is too old (re-checked when the tab changes, so it clears after a backup)
+  useEffect(() => {
+    fetch("/api/admin-panel/backups", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => setBackupWarn(d?.health?.overdue ? { ageDays: d.health.ageDays, warn: d.health.warn } : null))
+      .catch(() => {});
+  }, [tab]);
 
   const load = useCallback(async () => {
     try {
@@ -304,6 +313,15 @@ export default function PlatformAdminPage() {
           </div>
         ) : (
           <>
+            {backupWarn && (
+              <button type="button" onClick={() => setTab("backups")} className="mb-4 flex w-full items-center gap-3 rounded-[14px] border border-s-accent/50 bg-s-accent-soft p-4 text-start">
+                <Icon name="backup" size={24} className="shrink-0 text-s-accent" />
+                <span className="flex-1 text-[14px] font-medium">
+                  {backupWarn.ageDays === null ? "Aucune sauvegarde n'existe encore." : `La dernière sauvegarde date d'il y a ${backupWarn.ageDays} jour(s) (seuil : ${backupWarn.warn} jours).`} Lancez-en une et téléchargez-la.
+                </span>
+                <span className="text-[13px] underline">Sauvegardes</span>
+              </button>
+            )}
             {sec.critical + sec.high > 0 && (
               <button type="button" onClick={() => setTab("security")} className="mb-4 flex w-full items-center gap-3 rounded-[14px] border border-s-danger/50 bg-s-danger-soft p-4 text-start text-s-danger">
                 <Icon name="gpp_maybe" size={24} className="shrink-0" />

@@ -52,10 +52,11 @@ if (process.env.NEXT_RUNTIME === "nodejs") {
 }
 
 /**
- * Automatic nightly backups (production, or BACKUP_AUTO=1; switch off with BACKUP_AUTO=0). First check one minute after start,
- * then every 15 minutes: a backup is made when the newest one is more than 23 hours old (after 03:00).
+ * Automatic backups: the schedule is always running, but it does nothing unless they are switched on in the platform panel (Sauvegardes),
+ * or BACKUP_AUTO=1 is in the .env. First check one minute after start, then every 15 minutes: a backup is made when the newest one is
+ * "every N days" old (after 03:00). Changing the settings in the panel takes effect at the next check, with no restart.
  */
-if (process.env.NEXT_RUNTIME === "nodejs" && (process.env.BACKUP_AUTO === "1" || (process.env.NODE_ENV === "production" && process.env.BACKUP_AUTO !== "0"))) {
+if (process.env.NEXT_RUNTIME === "nodejs") {
   const g = globalThis as unknown as { __nakloBackupTimer?: boolean };
   if (!g.__nakloBackupTimer) {
     g.__nakloBackupTimer = true;

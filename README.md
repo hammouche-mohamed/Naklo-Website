@@ -48,7 +48,8 @@ Demo logins (development only, delete before going live):
 | `npm run admin:create` | Create the real platform super-admin |
 | `npm run hash` | Make a bcrypt hash (+ SQL to insert a super-admin) yourself |
 | `npm run db:sql` | Regenerate `database/naklo_schema.sql` |
-| `npm run backup` | Database + photos backup (7 daily, 4 weekly, 3 monthly kept) |
+| `npm run setup` | Creates `.env` and generates the secrets (JWT, cron token, database password); safe to run again |
+| `npm run backup` | Database backup (photos are inside it); the newest `BACKUP_KEEP` (default 3) are kept |
 | `npm run restore` | Restore from a backup |
 | `npm run icons` | Rebuild the icon font after adding a new icon (`-- --check` to verify) |
 | `npm run db:push` / `db:studio` | Apply the schema / browse the data |
@@ -66,15 +67,15 @@ One signed, `HttpOnly`, `SameSite=Lax` cookie (`Secure` in production). Owner/ma
 ## Configuration (`.env`, see `.env.example`)
 
 Required in production: `DATABASE_URL`, `JWT_SECRET`, `CRON_SECRET_TOKEN`, `NEXT_PUBLIC_APP_URL`.
-Recommended: SMTP settings (or set them in the platform panel), `MAIL_FROM_*`, `NEXT_PUBLIC_NAKLO_LEGAL_NAME` (company name on the legal pages), `UPLOAD_DIR`, `BACKUP_COPY_TO` (a second location for backups), `TRUSTED_PROXY_HOPS` (how many reverse proxies sit in front of the app; default 1 in production, set 0 if exposed directly).
+Recommended: SMTP settings (or set them in the platform panel), `MAIL_FROM_*`, `NEXT_PUBLIC_NAKLO_LEGAL_NAME` (company name on the legal pages), `MEDIA_QUOTA_MB` (photo storage per restaurant, default 100), `BACKUP_COPY_TO` (a second location for backups), `TRUSTED_PROXY_HOPS` (how many reverse proxies sit in front of the app; default 1 in production, set 0 if exposed directly).
 
 The server prints a `[SECURITY]` warning at start if something important is missing or demo credentials still exist.
 
-## Backups (automatic)
+## Backups
 
-In production the app backs up the database by itself: one minute after start, then whenever the newest backup is more than 23 hours old (after 03:00). Backups older than **14 days are deleted automatically** (an old dump is a data risk), but the newest 7 always stay. Uploaded photos are mirrored. Files go to `BACKUP_DIR` (default `./backups`).
+Backups are **made by hand** by default (platform panel > Sauvegardes, then download the file), and the panel plus an e-mail warn you when the newest one is older than 7 days. In that same tab you can switch on **automatic backups**, choose **every N days** and **how many to keep** (the older ones are deleted): for example every 15 days, keep 2. It takes effect at once, no restart. The `.env` only holds what belongs to the server: `BACKUP_DIR`, `BACKUP_COPY_TO`, `MYSQLDUMP_PATH`, `BACKUP_MAX_MB` (and the starting values `BACKUP_AUTO`, `BACKUP_EVERY_DAYS`, `BACKUP_KEEP`, `BACKUP_WARN_DAYS`, used until you save settings in the panel). Photos are stored in the database, so they are inside every backup.
 The platform panel has a **Sauvegardes** tab: last backup time, a warning if none is recent, "Sauvegarder maintenant", and a download button per file (super admin only, logged in the journal).
-Settings: `MYSQLDUMP_PATH` (full path to `mysqldump` if it is not on the PATH), `BACKUP_COPY_TO` (a second disk or synced cloud folder, strongly recommended), `KEEP_DAYS` (default 14, minimum 7), `BACKUP_MAX_MB` (default 3000), `BACKUP_AUTO=0` to turn the scheduler off.
+Settings in `.env`: `MYSQLDUMP_PATH` (full path to `mysqldump` if it is not on the PATH), `BACKUP_COPY_TO` (a second disk or synced cloud folder, strongly recommended), `BACKUP_MAX_MB` (default 3000).
 
 **After an attack or a disaster:** put the app on a clean server (or clean the current one and change every secret), download a backup from the panel (or take it from the backup folder / second location) and restore it:
 `node scripts/restore.mjs naklo-2026-11-12.sql.gz --yes` (`npm run restore -- <file> --yes`). It replaces the whole database with the backup. Then change `JWT_SECRET` (this signs everyone out), the database password and the super-admin password.
@@ -103,7 +104,7 @@ It sends subscription reminders, moves restaurants through the grace period (5 d
 
 - Sessions: signed JWT in an HttpOnly cookie; every request re-checks the restaurant's lock and a session epoch, so password/code changes and locks take effect immediately.
 - Brute force: per-account sign-in lock (5 failures → 15 min, doubling up to 2 h, identical for unknown e-mails); the same lock on management password and staff codes; per-IP limits on sign-in, sign-up, password reset, orders, promo codes, reviews; a global per-IP flood limit on the API. Timing is equalised for unknown accounts.
-- CSRF: state-changing API calls must carry a same-site `Origin`. Request bodies are capped (1 MB, 6 MB for photos).
+- CSRF: state-changing API calls must carry a same-site `Origin`. Request bodies are capped (1 MB); photos are shrunk in the browser and refused above 900 KB. Photos live in the database (table `Media`, limit per restaurant `MEDIA_QUOTA_MB`), so MySQL needs `max_allowed_packet` of 8 MB or more (MySQL 8 defaults to 64 MB). Photos nobody uses any more are deleted by the daily job. `node scripts/migrate-media.mjs --yes` moves photos from older disk uploads into the database.
 - Browser: strict CSP, HSTS, no framing, `nosniff`, referrer and permissions policies (production).
 - Money: totals are always computed on the server; payment is recorded only through one audited action, once per order; clients cannot set prices or `paidAt`.
 - Roles: owner-only pages and APIs are enforced in `proxy.ts` and again in each route; waiters and kitchen are limited to their areas.

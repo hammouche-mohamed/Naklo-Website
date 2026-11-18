@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { copyMedia } from "@/lib/media";
 import { getValidatedSession } from "@/lib/auth";
 import { subscriptionState } from "@/lib/subscription";
 import { randomCode } from "@/lib/credentials";
@@ -93,7 +94,7 @@ export async function POST(request: NextRequest) {
       const nc = await prisma.category.create({ data: { restaurantId: branch.id, name: c.name, nameAr: c.nameAr, nameEn: c.nameEn, sortOrder: c.sortOrder } });
       for (const it of c.items) {
         await prisma.menuItem.create({
-          data: { categoryId: nc.id, name: it.name, nameAr: it.nameAr, nameEn: it.nameEn, description: it.description, price: it.price, image: it.image, available: it.available, badges: it.badges, tags: it.tags, ingredients: it.ingredients, sizes: it.sizes, sortOrder: it.sortOrder },
+          data: { categoryId: nc.id, name: it.name, nameAr: it.nameAr, nameEn: it.nameEn, description: it.description, price: it.price, image: await copyMedia(it.image, branch.id), available: it.available, badges: it.badges, tags: it.tags, ingredients: it.ingredients, sizes: it.sizes, sortOrder: it.sortOrder },
         });
       }
     }

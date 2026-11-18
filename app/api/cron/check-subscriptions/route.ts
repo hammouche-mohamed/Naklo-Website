@@ -9,6 +9,8 @@ import { pruneAccessLogs } from "@/lib/accessLog";
 import { pruneSessions } from "@/lib/sessions";
 import { GRACE_DAYS } from "@/lib/subscription";
 import { runAddressRelease } from "@/lib/address";
+import { runBackupReminder } from "@/lib/backupReminder";
+import { sweepMedia } from "@/lib/media";
 
 // This endpoint should be called by a cron job (e.g., EasyCron, AWS Lambda, etc.)
 // It checks for expired subscriptions and moves them to GRACE_PERIOD or EXPIRED status
@@ -75,6 +77,8 @@ export async function POST(request: NextRequest) {
     await pruneSessions().catch(() => null);
     const reminders = await runReminders(process.env.NEXT_PUBLIC_APP_URL?.replace(/\/+$/, "") || request.nextUrl.origin);
     const addresses = await runAddressRelease(process.env.NEXT_PUBLIC_APP_URL?.replace(/\/+$/, "") || request.nextUrl.origin).catch(() => null); // unpaid trials: 30 days, then the address is free again
+    const backupReminder = await runBackupReminder(process.env.NEXT_PUBLIC_APP_URL?.replace(/\/+$/, "") || request.nextUrl.origin).catch(() => "failed"); // the newest backup is too old
+    const media = await sweepMedia().catch(() => null); // photos nothing uses any more
     const online = await reconcilePending().catch(() => null); // online payments whose webhook never arrived
     const summaries = await runSummaries(process.env.NEXT_PUBLIC_APP_URL?.replace(/\/+$/, "") || request.nextUrl.origin).catch(() => null);
 
@@ -82,6 +86,8 @@ export async function POST(request: NextRequest) {
       success: true,
       reminders,
       addresses,
+      backupReminder,
+      media,
       online,
       message: "Subscription check completed",
       graceCount,

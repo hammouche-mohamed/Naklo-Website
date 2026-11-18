@@ -1,10 +1,15 @@
 import { spawn } from "node:child_process";
 import { createReadStream, existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
+import { getPlatformSettings } from "@/lib/platform";
 
 /**
- * Automatic database backups, run by the app itself every night (see instrumentation.ts) with scripts/backup.mjs.
- * Files live in BACKUP_DIR (default ./backups): daily/ (the last 7 at least), weekly/, monthly/. The platform panel lists and downloads them.
+ * Database backups made with scripts/backup.mjs: by hand from the platform panel, or automatically when BACKUP_AUTO=1 (see instrumentation.ts).
+ * Files live in BACKUP_DIR (default ./backups): daily/ (the newest BACKUP_KEEP), weekly/, monthly/. The platform panel lists and downloads them.
+ *
+ * The settings (automatic on/off, every N days, keep N, warn after N days) are set in the platform panel > Sauvegardes.
+ * Until you save them there, the .env gives the starting values: BACKUP_AUTO=1, BACKUP_EVERY_DAYS (default 1), BACKUP_KEEP (default 3), BACKUP_WARN_DAYS.
+ * Where the files go (BACKUP_DIR, BACKUP_COPY_TO, MYSQLDUMP_PATH) belongs to the server and stays in the .env.
  */
 const root = process.cwd();
 export const backupDir = () => path.resolve(root, process.env.BACKUP_DIR || "backups");
@@ -50,15 +55,34 @@ export function backupPath(kind: string, name: string): string | null {
 }
 export const openBackup = (p: string) => createReadStream(p);
 
+/** The settings that apply now: the panel's if saved there, else the .env, else the defaults. */
+export async function backupSettings() {
+  const p = await getPlatformSettings().catch(() => null);
+  const num = (v: unknown, d: number) => Math.max(1, Math.round(Number(v) || d));
+  const auto = p?.backupAuto ?? process.env.BACKUP_AUTO === "1";
+  const every = num(p?.backupEveryDays ?? process.env.BACKUP_EVERY_DAYS, 1);
+  const warnSaved = p?.backupWarnDays ?? (process.env.BACKUP_WARN_DAYS ? Number(process.env.BACKUP_WARN_DAYS) : null);
+  return { auto, every, keep: num(p?.backupKeep ?? process.env.BACKUP_KEEP, 3), warn: warnSaved ? num(warnSaved, 7) : auto ? every + 3 : 7, warnCustom: !!warnSaved };
+}
+
+/** How fresh the newest backup is, against the warning threshold. */
+export async function backupHealth() {
+  const s = await backupSettings();
+  const newest = listBackups()[0] ?? null;
+  const ageDays = newest ? (Date.now() - new Date(newest.at).getTime()) / 86_400_000 : null;
+  return { ...s, lastAt: newest?.at ?? null, ageDays: ageDays === null ? null : Math.floor(ageDays), overdue: ageDays === null || ageDays > s.warn };
+}
+
 const shared = globalThis as unknown as { __nakloBackupRunning?: boolean };
 
 /** Run the backup script once (never two at the same time). Resolves with the result, never throws. */
-export function runBackup(): Promise<{ ok: boolean; error?: string }> {
-  if (shared.__nakloBackupRunning) return Promise.resolve({ ok: false, error: "A backup is already running." });
+export async function runBackup(): Promise<{ ok: boolean; error?: string }> {
+  if (shared.__nakloBackupRunning) return { ok: false, error: "A backup is already running." };
   shared.__nakloBackupRunning = true;
+  const { keep } = await backupSettings();
   return new Promise((resolve) => {
     let out = "";
-    const child = spawn(process.execPath, [path.join(root, "scripts", "backup.mjs")], { cwd: root, env: process.env, windowsHide: true });
+    const child = spawn(process.execPath, [path.join(root, "scripts", "backup.mjs")], { cwd: root, env: { ...process.env, BACKUP_KEEP: String(keep) }, windowsHide: true });
     child.stdout.on("data", (d) => (out += d));
     child.stderr.on("data", (d) => (out += d));
     child.on("error", (e) => {
@@ -72,11 +96,13 @@ export function runBackup(): Promise<{ ok: boolean; error?: string }> {
   });
 }
 
-/** Called by the scheduler: back up when the newest daily file is more than 23 hours old (and it is after 03:00), or more than 36 hours old. */
+/** Called by the scheduler: back up when the newest daily file is one period old (and it is after 03:00), or a day and a half over. */
 export async function backupIfDue(): Promise<void> {
+  const { auto, every } = await backupSettings();
+  if (!auto) return;
   const newest = listBackups().find((b) => b.kind === "daily");
   const age = newest ? Date.now() - new Date(newest.at).getTime() : Infinity;
-  const due = age > 36 * 3_600_000 || (age > 23 * 3_600_000 && new Date().getHours() >= 3);
+  const due = age > (every * 24 + 12) * 3_600_000 || (age > (every * 24 - 1) * 3_600_000 && new Date().getHours() >= 3);
   if (!due) return;
   const r = await runBackup();
   if (!r.ok) console.error("[BACKUP]", new Error(r.error ?? "backup failed"));

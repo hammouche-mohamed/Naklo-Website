@@ -3,8 +3,8 @@
 import { useRef, useState } from "react";
 import { Icon } from "@/components/staff/ui";
 
-/** Downscale in the browser so a 4 MB phone photo uploads as ~200 KB WebP. */
-async function shrink(file: File, max = 1600): Promise<Blob> {
+/** Downscale in the browser so a 4 MB phone photo is stored as a ~100-300 KB WebP (photos live in the database, so every KB counts). */
+async function shrink(file: File, max = 1280): Promise<Blob> {
   const bmp = await createImageBitmap(file);
   const scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
   const w = Math.round(bmp.width * scale);
@@ -13,7 +13,12 @@ async function shrink(file: File, max = 1600): Promise<Blob> {
   canvas.width = w;
   canvas.height = h;
   canvas.getContext("2d")!.drawImage(bmp, 0, 0, w, h);
-  const out = await new Promise<Blob | null>((res) => canvas.toBlob(res, "image/webp", 0.82));
+  // a lower quality step by step until it is small enough (400 KB), never below a still-readable 0.55
+  let out: Blob | null = null;
+  for (const q of [0.82, 0.72, 0.62, 0.55]) {
+    out = await new Promise<Blob | null>((res) => canvas.toBlob(res, "image/webp", q));
+    if (out && out.size <= 400 * 1024) break;
+  }
   return out && out.size < file.size ? out : file;
 }
 

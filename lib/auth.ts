@@ -10,7 +10,7 @@ function jwtSecret(): string {
   if (s && s.length >= 32) return s;
   if (process.env.NODE_ENV === "production") {
     // A guessable secret would let anyone forge a session for any restaurant
-    throw new Error("JWT_SECRET must be set to a random string of at least 32 characters in production.");
+    throw new Error("JWT_SECRET must be set to a random string of at least 32 characters in production. Run `npm run setup` to create it for you.");
   }
   return s || "naklo-dev-only-secret-do-not-use-in-production";
 }

@@ -82,6 +82,7 @@ model Restaurant {
   tables              Table[]
   orders              Order[]
   bills               Bill[]
+  media               Media[]
   settings            RestaurantSettings?
   invoices            Invoice[]
   notifications       Notification[]
@@ -490,6 +491,10 @@ model PlatformSettings {
   supportReplyHours Int     @default(24) // the answer time promised to owners (shown to them; an unanswered message older than this turns red in your inbox)
   supportWelcome    String? @db.Text // sent automatically as the first reply to a new message, in your name
   kitPriceDzd       Int     @default(0) // price of one table kit (NFC card + printed QR stand), bought once and kept; 0 = quoted on request
+  backupAuto        Boolean? // automatic backups on/off, set in the Sauvegardes tab (null = follow BACKUP_AUTO in .env, default off)
+  backupEveryDays   Int? // how often when automatic
+  backupKeep        Int? // how many backups stay on the server
+  backupWarnDays    Int? // warn when the newest backup is older than this (null = automatic: every + 3 days, or 7 by hand)
 }
 
 model SupportThread {
@@ -779,4 +784,20 @@ model ResetCode {
 
   @@index([userId, purpose])
   @@index([expiresAt])
+}
+
+/// An uploaded photo (menu dish, logo, cover) stored in the database: it disappears with its restaurant, and one backup holds everything.
+/// URL: /media/<id>. The bytes never change for an id, so browsers cache it for a year. Unused photos are swept by the daily job.
+model Media {
+  id           String     @id @default(cuid())
+  restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+  restaurantId String
+  mime         String // image/webp | image/jpeg | image/png
+  bytes        Int
+  hash         String // sha256 of the bytes: the same photo twice in one restaurant is stored once
+  data         Bytes
+  createdAt    DateTime   @default(now())
+
+  @@unique([restaurantId, hash])
+  @@index([restaurantId, createdAt])
 }
