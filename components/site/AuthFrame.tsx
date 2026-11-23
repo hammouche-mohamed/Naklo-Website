@@ -16,7 +16,7 @@ export default function AuthFrame({ children, image = true }: { children: ReactN
       <div className="flex min-h-dvh flex-col px-6 py-6 sm:px-10">
         <div className="flex items-center justify-between">
           <Link href="/" aria-label="Naklo" className="block">
-            <LogoFull height={44} />
+            <LogoFull height={64} />
           </Link>
           <div className="flex items-center gap-1">
             <ThemeToggle className="hidden h-10 sm:grid w-10 place-items-center rounded-[10px] text-s-ink-3 hover:bg-s-hover hover:text-s-ink" labels={{ toLight: "Light", toDark: "Dark" }} />

@@ -36,7 +36,7 @@ export default function RestaurantStatus({ kind }: { kind: "missing" | "unavaila
   return (
     <div dir={dir} className="staff min-h-dvh">
       <main className="mx-auto flex min-h-dvh max-w-[34rem] flex-col items-center justify-center gap-6 px-6 text-center">
-        <LogoFull height={56} />
+        <LogoFull height={76} />
         <h1 className="font-dish text-[28px] leading-tight">{t.h}</h1>
         <p className="text-[16px] leading-relaxed text-s-ink-2">{t.p}</p>
         {t.a && (

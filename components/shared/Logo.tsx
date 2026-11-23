@@ -1,6 +1,11 @@
-/** Naklo logo, from the brand files in /public/brand (burnt orange, transparent background). */
-const WORD_RATIO = 260 / 84; // naklo-wordmark.png
-const MARK_RATIO = 149 / 135; // naklo-icon.png
+/**
+ * Naklo logo, from the brand files in /public/brand (burnt orange, transparent background).
+ * The three files are trimmed (no empty margin), so a logo of a given height is really that height and the pieces line up.
+ * After replacing one, run  python scripts/trim-brand.py  (it trims them in place) and update the sizes here:
+ */
+const MARK_RATIO = 1080 / 967; // naklo-icon.png               the N with the fork
+const WORD_RATIO = 2626 / 751; // naklo-wordmark.png            "Naklo"
+const FULL_RATIO = 2626 / 1007; // naklo-full-wordmark.png       "Naklo" with the tagline under it
 
 interface LogoProps {
   /** rendered height in px */
@@ -23,27 +28,25 @@ export function LogoWordmark({ height = 28, className = "" }: LogoProps) {
 }
 
 interface FullProps extends LogoProps {
-  /** hide the tagline on phones, where the header has no room for it */
+  /** on phones show only the word "Naklo" (the tagline would be too small to read in a narrow header) */
   taglineFromSm?: boolean;
 }
 
-/**
- * The N, "Naklo" and the tagline together. The tagline is real text (crisp at any size, in the page font)
- * rather than part of the picture, so it stays readable in headers.
- */
+/** The N, then "Naklo" with the tagline under it (all from the brand pictures). */
 export function LogoFull({ height = 48, className = "", taglineFromSm = false }: FullProps) {
+  const wordH = height * 0.72; // the word alone, vertically centred next to the N, when the tagline is hidden
   return (
-    <span className={`flex shrink-0 items-center gap-[0.14em] ${className}`} style={{ fontSize: height }} aria-label="Naklo, L'QR 9oddamak, wach rak testanna" role="img">
+    <span className={`flex shrink-0 items-center ${className}`} style={{ gap: height * 0.16 }} aria-label="Naklo, L'QR 9oddamak, wach rak testanna" role="img">
       <img src="/brand/naklo-icon.png" alt="" width={Math.round(height * MARK_RATIO)} height={height} draggable={false} className="block shrink-0 select-none" />
-      <span className="flex min-w-0 flex-col" style={{ gap: height * 0.04 }} aria-hidden="true">
-        <img src="/brand/naklo-wordmark.png" alt="" width={Math.round(height * 0.69 * WORD_RATIO)} height={Math.round(height * 0.69)} draggable={false} className="block select-none" />
-        <span
-          className={`whitespace-nowrap font-semibold leading-none tracking-[0.005em] text-s-accent ${taglineFromSm ? "hidden sm:block" : ""}`}
-          style={{ fontSize: Math.max(9, height * 0.2), paddingInlineStart: height * 0.05 }}
-        >
-          L&apos;QR 9oddamak, wach rak testanna
-        </span>
-      </span>
+      {taglineFromSm && <img src="/brand/naklo-wordmark.png" alt="" width={Math.round(wordH * WORD_RATIO)} height={Math.round(wordH)} draggable={false} className="block select-none sm:hidden" />}
+      <img
+        src="/brand/naklo-full-wordmark.png"
+        alt=""
+        width={Math.round(height * FULL_RATIO)}
+        height={height}
+        draggable={false}
+        className={`block select-none ${taglineFromSm ? "hidden sm:block" : ""}`}
+      />
     </span>
   );
 }

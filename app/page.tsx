@@ -579,7 +579,7 @@ export default function LandingPage() {
       <footer className="border-t border-s-line py-10">
         <div className={`${wrap} flex flex-wrap items-center justify-between gap-4 text-[13px] text-s-ink-3`}>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
-            <LogoFull height={56} />
+            <LogoFull height={76} />
             <p>{t("footerLine", { city: NAKLO.city })}</p>
           </div>
           <div className="flex flex-wrap items-center gap-5">
