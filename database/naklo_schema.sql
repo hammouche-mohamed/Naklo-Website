@@ -45,7 +45,11 @@ CREATE TABLE `Restaurant` (
     `adminPassword` VARCHAR(191) NOT NULL DEFAULT 'admin123',
     `kitchenCode` VARCHAR(191) NULL,
     `waiterCode` VARCHAR(191) NULL,
+    `cashierCode` VARCHAR(191) NULL,
     `qrBaseUrl` VARCHAR(191) NULL,
+    `slugChosenAt` DATETIME(3) NULL,
+    `slugReleaseAt` DATETIME(3) NULL,
+    `slugReleasedAt` DATETIME(3) NULL,
     `customDomain` VARCHAR(191) NULL,
     `customDomainStatus` VARCHAR(191) NULL,
     `billingEmail` VARCHAR(191) NULL,
@@ -98,6 +102,7 @@ CREATE TABLE `RestaurantSettings` (
     `notifDailySummary` BOOLEAN NOT NULL DEFAULT true,
     `stockEnabled` BOOLEAN NOT NULL DEFAULT false,
     `waiterCanPay` BOOLEAN NOT NULL DEFAULT true,
+    `discountLimitPct` INTEGER NOT NULL DEFAULT 10,
     `stationsEnabled` BOOLEAN NOT NULL DEFAULT false,
     `lateAfterMins` INTEGER NOT NULL DEFAULT 15,
     `updatedAt` DATETIME(3) NOT NULL,
@@ -150,6 +155,8 @@ CREATE TABLE `Table` (
     `number` VARCHAR(191) NOT NULL,
     `capacity` INTEGER NOT NULL DEFAULT 4,
     `nfcId` VARCHAR(191) NULL,
+    `qrCode` VARCHAR(191) NULL,
+    `activation` VARCHAR(191) NOT NULL DEFAULT 'on',
     `status` VARCHAR(191) NOT NULL DEFAULT 'available',
     `reservedUntil` DATETIME(3) NULL,
     `posX` INTEGER NOT NULL DEFAULT 1,
@@ -161,6 +168,7 @@ CREATE TABLE `Table` (
     `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
 
     UNIQUE INDEX `Table_nfcId_key`(`nfcId`),
+    UNIQUE INDEX `Table_qrCode_key`(`qrCode`),
     PRIMARY KEY (`id`)
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
@@ -181,6 +189,8 @@ CREATE TABLE `Order` (
     `discount` INTEGER NOT NULL DEFAULT 0,
     `promoLabel` VARCHAR(191) NULL,
     `paymentMethod` VARCHAR(191) NULL,
+    `manualDiscount` INTEGER NOT NULL DEFAULT 0,
+    `billId` VARCHAR(191) NULL,
     `startedAt` DATETIME(3) NULL,
     `readyAt` DATETIME(3) NULL,
     `servedAt` DATETIME(3) NULL,
@@ -285,7 +295,7 @@ CREATE TABLE `Notification` (
     `recipientRole` VARCHAR(191) NULL,
     `type` VARCHAR(191) NOT NULL,
     `title` VARCHAR(191) NOT NULL,
-    `description` VARCHAR(191) NOT NULL,
+    `description` TEXT NOT NULL,
     `icon` VARCHAR(191) NOT NULL DEFAULT 'notifications',
     `color` VARCHAR(191) NOT NULL DEFAULT '#ea580c',
     `read` BOOLEAN NOT NULL DEFAULT false,
@@ -329,6 +339,8 @@ CREATE TABLE `StaffMember` (
     `role` VARCHAR(191) NOT NULL DEFAULT 'WAITER',
     `code` VARCHAR(191) NOT NULL,
     `active` BOOLEAN NOT NULL DEFAULT true,
+    `canPay` BOOLEAN NULL,
+    `canDiscount` BOOLEAN NOT NULL DEFAULT true,
     `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
 
     UNIQUE INDEX `StaffMember_restaurantId_code_key`(`restaurantId`, `code`),
@@ -453,6 +465,11 @@ CREATE TABLE `PlatformSettings` (
     `supportMessage` TEXT NULL,
     `supportReplyHours` INTEGER NOT NULL DEFAULT 24,
     `supportWelcome` TEXT NULL,
+    `kitPriceDzd` INTEGER NOT NULL DEFAULT 0,
+    `backupAuto` BOOLEAN NULL,
+    `backupEveryDays` INTEGER NULL,
+    `backupKeep` INTEGER NULL,
+    `backupWarnDays` INTEGER NULL,
 
     PRIMARY KEY (`id`)
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
@@ -633,6 +650,144 @@ CREATE TABLE `BlockedIp` (
     PRIMARY KEY (`ip`)
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 
+-- CreateTable
+CREATE TABLE `SlugAlias` (
+    `slug` VARCHAR(191) NOT NULL,
+    `restaurantId` VARCHAR(191) NOT NULL,
+    `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+
+    INDEX `SlugAlias_restaurantId_idx`(`restaurantId`),
+    PRIMARY KEY (`slug`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `AddressRequest` (
+    `id` VARCHAR(191) NOT NULL,
+    `restaurantId` VARCHAR(191) NOT NULL,
+    `currentSlug` VARCHAR(191) NOT NULL,
+    `newSlug` VARCHAR(191) NOT NULL,
+    `reason` VARCHAR(191) NOT NULL,
+    `status` VARCHAR(191) NOT NULL DEFAULT 'pending',
+    `note` VARCHAR(191) NULL,
+    `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `decidedAt` DATETIME(3) NULL,
+
+    INDEX `AddressRequest_restaurantId_status_idx`(`restaurantId`, `status`),
+    INDEX `AddressRequest_status_createdAt_idx`(`status`, `createdAt`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `KitTask` (
+    `id` VARCHAR(191) NOT NULL,
+    `restaurantId` VARCHAR(191) NOT NULL,
+    `fromPlan` VARCHAR(191) NOT NULL,
+    `toPlan` VARCHAR(191) NOT NULL,
+    `oldLimit` INTEGER NOT NULL,
+    `newLimit` INTEGER NOT NULL,
+    `reactivated` INTEGER NOT NULL,
+    `headroom` INTEGER NOT NULL,
+    `amountDzd` INTEGER NOT NULL DEFAULT 0,
+    `status` VARCHAR(191) NOT NULL DEFAULT 'todo',
+    `note` VARCHAR(191) NULL,
+    `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+    `doneAt` DATETIME(3) NULL,
+
+    INDEX `KitTask_status_createdAt_idx`(`status`, `createdAt`),
+    INDEX `KitTask_restaurantId_idx`(`restaurantId`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `RetiredQr` (
+    `key` VARCHAR(191) NOT NULL,
+    `restaurantId` VARCHAR(191) NOT NULL,
+    `reason` VARCHAR(191) NOT NULL,
+    `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+
+    INDEX `RetiredQr_restaurantId_idx`(`restaurantId`),
+    PRIMARY KEY (`key`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `SpareQr` (
+    `key` VARCHAR(191) NOT NULL,
+    `restaurantId` VARCHAR(191) NOT NULL,
+    `issued` BOOLEAN NOT NULL,
+    `priorityAt` DATETIME(3) NOT NULL,
+    `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+
+    INDEX `SpareQr_restaurantId_issued_priorityAt_idx`(`restaurantId`, `issued`, `priorityAt`),
+    PRIMARY KEY (`key`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `Bill` (
+    `id` VARCHAR(191) NOT NULL,
+    `restaurantId` VARCHAR(191) NOT NULL,
+    `number` INTEGER NOT NULL,
+    `tableLabel` VARCHAR(191) NULL,
+    `subtotal` INTEGER NOT NULL,
+    `discount` INTEGER NOT NULL DEFAULT 0,
+    `discountKind` VARCHAR(191) NULL,
+    `discountValue` INTEGER NULL,
+    `discountReason` VARCHAR(191) NULL,
+    `approvedBy` VARCHAR(191) NULL,
+    `total` INTEGER NOT NULL,
+    `staffId` VARCHAR(191) NULL,
+    `staffName` VARCHAR(191) NOT NULL,
+    `staffRole` VARCHAR(191) NOT NULL,
+    `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+
+    INDEX `Bill_restaurantId_createdAt_idx`(`restaurantId`, `createdAt`),
+    UNIQUE INDEX `Bill_restaurantId_number_key`(`restaurantId`, `number`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `BillPayment` (
+    `id` VARCHAR(191) NOT NULL,
+    `billId` VARCHAR(191) NOT NULL,
+    `restaurantId` VARCHAR(191) NOT NULL,
+    `method` VARCHAR(191) NOT NULL,
+    `amount` INTEGER NOT NULL,
+    `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+
+    INDEX `BillPayment_restaurantId_createdAt_idx`(`restaurantId`, `createdAt`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `ResetCode` (
+    `id` VARCHAR(191) NOT NULL,
+    `userId` VARCHAR(191) NOT NULL,
+    `purpose` VARCHAR(191) NOT NULL,
+    `codeHash` VARCHAR(191) NOT NULL,
+    `expiresAt` DATETIME(3) NOT NULL,
+    `attempts` INTEGER NOT NULL DEFAULT 0,
+    `usedAt` DATETIME(3) NULL,
+    `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+
+    INDEX `ResetCode_userId_purpose_idx`(`userId`, `purpose`),
+    INDEX `ResetCode_expiresAt_idx`(`expiresAt`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
+-- CreateTable
+CREATE TABLE `Media` (
+    `id` VARCHAR(191) NOT NULL,
+    `restaurantId` VARCHAR(191) NOT NULL,
+    `mime` VARCHAR(191) NOT NULL,
+    `bytes` INTEGER NOT NULL,
+    `hash` VARCHAR(191) NOT NULL,
+    `data` LONGBLOB NOT NULL,
+    `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+
+    INDEX `Media_restaurantId_createdAt_idx`(`restaurantId`, `createdAt`),
+    UNIQUE INDEX `Media_restaurantId_hash_key`(`restaurantId`, `hash`),
+    PRIMARY KEY (`id`)
+) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+
 -- AddForeignKey
 ALTER TABLE `User` ADD CONSTRAINT `User_restaurantId_fkey` FOREIGN KEY (`restaurantId`) REFERENCES `Restaurant`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 
@@ -665,6 +820,9 @@ ALTER TABLE `Order` ADD CONSTRAINT `Order_tableId_fkey` FOREIGN KEY (`tableId`) 
 
 -- AddForeignKey
 ALTER TABLE `Order` ADD CONSTRAINT `Order_restaurantId_fkey` FOREIGN KEY (`restaurantId`) REFERENCES `Restaurant`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE `Order` ADD CONSTRAINT `Order_billId_fkey` FOREIGN KEY (`billId`) REFERENCES `Bill`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE `Order` ADD CONSTRAINT `Order_waiterId_fkey` FOREIGN KEY (`waiterId`) REFERENCES `StaffMember`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
@@ -740,4 +898,16 @@ ALTER TABLE `Ingredient` ADD CONSTRAINT `Ingredient_restaurantId_fkey` FOREIGN K
 
 -- AddForeignKey
 ALTER TABLE `AuditLog` ADD CONSTRAINT `AuditLog_restaurantId_fkey` FOREIGN KEY (`restaurantId`) REFERENCES `Restaurant`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE `Bill` ADD CONSTRAINT `Bill_restaurantId_fkey` FOREIGN KEY (`restaurantId`) REFERENCES `Restaurant`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE `Bill` ADD CONSTRAINT `Bill_staffId_fkey` FOREIGN KEY (`staffId`) REFERENCES `StaffMember`(`id`) ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE `BillPayment` ADD CONSTRAINT `BillPayment_billId_fkey` FOREIGN KEY (`billId`) REFERENCES `Bill`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE `Media` ADD CONSTRAINT `Media_restaurantId_fkey` FOREIGN KEY (`restaurantId`) REFERENCES `Restaurant`(`id`) ON DELETE CASCADE ON UPDATE CASCADE;
 

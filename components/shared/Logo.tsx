@@ -1,7 +1,7 @@
 /**
  * Naklo logo, from the brand files in /public/brand (burnt orange, transparent background).
  * The three files are trimmed (no empty margin), so a logo of a given height is really that height and the pieces line up.
- * After replacing one, run  python scripts/trim-brand.py  (it trims them in place) and update the sizes here:
+ * If you replace one, keep it trimmed (no empty margin) and update the sizes here and in lib/brandIcon.tsx:
  */
 const MARK_RATIO = 1080 / 967; // naklo-icon.png               the N with the fork
 const WORD_RATIO = 2626 / 751; // naklo-wordmark.png            "Naklo"

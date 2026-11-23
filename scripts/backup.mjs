@@ -6,8 +6,7 @@
  *
  * What it keeps: only the newest BACKUP_KEEP backups (default 3), so storage never grows without limit.
  * Optional extras, off by default: KEEP_WEEKLY (the Sunday one) and KEEP_MONTHLY (the 1st of the month) long-term copies.
- * Photos never change once uploaded (their file names are unique), so they are MIRRORED, not duplicated:
- * only new photos are copied (backups/uploads), and nothing is stored twice.
+ * Photos live in the database, so every backup already contains them.
  *
  * Settings (all optional, in .env):
  *   BACKUP_DIR        where backups go            (default ./backups)
@@ -15,7 +14,6 @@
  *   BACKUP_KEEP                                   (default 3: how many of the newest backups stay; older ones are DELETED. Use 2 for one every 15 days)
  *   KEEP_WEEKLY / KEEP_MONTHLY                    (default 0 = off: no long-term copies)
  *   MYSQLDUMP_PATH    full path to mysqldump if it is not on the PATH
- *   UPLOAD_DIR        where photos live (default ./storage/uploads)
  */
 import { spawn } from "node:child_process";
 import { createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, statSync, copyFileSync, rmSync, writeFileSync } from "node:fs";
@@ -39,7 +37,6 @@ try {
 const KEEP_N = Math.max(1, Math.round(+(env.BACKUP_KEEP || 3)));
 const KEEP = { weekly: +(env.KEEP_WEEKLY || 0), monthly: +(env.KEEP_MONTHLY || 0) };
 const backupDir = path.resolve(root, env.BACKUP_DIR || "backups");
-const uploadDir = path.resolve(root, env.UPLOAD_DIR || "storage/uploads");
 const now = new Date();
 const pad = (n) => String(n).padStart(2, "0");
 const day = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
@@ -104,18 +101,6 @@ await new Promise((resolve) => {
 if (!sawCreate) fail("the dump does not look like a database backup (no tables found)");
 log(`database dumped: ${path.relative(root, target)} (${(size / 1024).toFixed(0)} KB)`);
 
-// ---- 2. photos: copy only the new ones ----
-const mirror = path.join(backupDir, "uploads");
-let copied = 0;
-if (existsSync(uploadDir)) {
-  mkdirSync(mirror, { recursive: true });
-  for (const f of readdirSync(uploadDir)) {
-    const to = path.join(mirror, f);
-    if (!existsSync(to)) { copyFileSync(path.join(uploadDir, f), to); copied++; }
-  }
-}
-log(`photos: ${copied} new file(s) copied to backups/uploads`);
-
 // ---- 3. weekly (Sunday) and monthly (1st) copies ----
 const copyTo = (dir, name) => copyFileSync(target, path.join(backupDir, dir, name));
 const week = Math.ceil(((now - new Date(now.getFullYear(), 0, 1)) / 86400000 + new Date(now.getFullYear(), 0, 1).getDay() + 1) / 7);
@@ -138,7 +123,7 @@ for (const [dir, keep] of Object.entries(KEEP)) {
 // ---- 4b. disk guard: if all backups together pass BACKUP_MAX_MB (default 3000), drop the oldest monthly, then weekly copies. The newest daily ones are never touched.
 const MAX_BYTES = +(env.BACKUP_MAX_MB || 3000) * 1024 * 1024;
 const dirSize = (d) => (existsSync(d) ? readdirSync(d).reduce((n, f) => n + statSync(path.join(d, f)).size, 0) : 0);
-const totalSize = () => ["daily", "weekly", "monthly", "uploads"].reduce((n, d) => n + dirSize(path.join(backupDir, d)), 0);
+const totalSize = () => ["daily", "weekly", "monthly"].reduce((n, d) => n + dirSize(path.join(backupDir, d)), 0);
 for (const dir of ["monthly", "weekly"]) {
   const files = existsSync(path.join(backupDir, dir)) ? readdirSync(path.join(backupDir, dir)).filter((f) => f.endsWith(".sql.gz")).sort() : [];
   while (totalSize() > MAX_BYTES && files.length) { const old = files.shift(); rmSync(path.join(backupDir, dir, old)); log(`disk guard: removed ${dir} backup ${old}`); }

@@ -5,7 +5,7 @@
  *   node scripts/restore.mjs backups/daily/naklo-2026-11-12.sql.gz --yes
  *
  * ⚠ This REPLACES everything in the database with the backup's content. Without --yes it only shows what it would do.
- * Photos are not touched (they are in backups/uploads: copy them back into the uploads folder if they are missing).
+ * Photos are part of the database, so they come back with it.
  * Always practise a restore on a spare database first: a backup you have never restored is a hope, not a backup.
  */
 import { spawn } from "node:child_process";
