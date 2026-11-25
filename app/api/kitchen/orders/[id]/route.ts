@@ -105,7 +105,6 @@ export async function PATCH(
         recipientRole: "WAITER",
         tableId: order.tableId,
         orderId: order.id,
-        targetStaffId: order.waiterId ?? order.table?.waiterId ?? null,
       });
     }
 

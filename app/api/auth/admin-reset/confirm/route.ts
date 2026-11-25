@@ -29,7 +29,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "This code is wrong or has expired. Ask for a new one.", code: "AUT-044" }, { status: 400 });
   }
 
-  await prisma.restaurant.update({ where: { id: session.restaurantId }, data: { adminPassword: await bcrypt.hash(password, 10) } });
+  await prisma.restaurant.update({ where: { id: session.restaurantId }, data: { adminPassword: await bcrypt.hash(password, 10), accessTemp: false } });
   loginSucceeded(`role:${session.userId}`); // wrong-password waiting time is over
   await audit(session.restaurantId, { name: session.name ?? "Owner", role: "OWNER" }, "access.reset_by_email", "Management password changed with an e-mailed code");
   logAccess({ kind: "reset", email: session.email, restaurantId: session.restaurantId, role: "OWNER", detail: "Management password changed with an e-mailed code", headers: request.headers });

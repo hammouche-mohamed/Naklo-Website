@@ -40,7 +40,6 @@ export async function POST(request: NextRequest) {
       description: reason === "bill" ? `Table ${table.number} is asking for the bill` : reason === "water" ? `Table ${table.number} is asking for water` : `Table ${table.number} is calling for assistance`,
       recipientRole: "WAITER",
       tableId: table.id,
-      targetStaffId: table.waiterId ?? null,
     });
 
     return NextResponse.json({ success: true });

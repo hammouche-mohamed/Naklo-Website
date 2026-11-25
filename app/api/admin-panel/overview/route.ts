@@ -1,13 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getSessionFromRequest } from "@/lib/auth";
+import { platformAccess } from "@/lib/platformAccess";
 import { subscriptionState, planPrice } from "@/lib/subscription";
 import { publicPlan } from "@/lib/plans";
 
 /** Everything the platform admin home needs in one call. */
 export async function GET(request: NextRequest) {
-  const session = await getSessionFromRequest(request);
-  if (session?.role !== "SUPER_ADMIN") return NextResponse.json({ error: "Unauthorized", code: "PLT-007" }, { status: 401 });
+  const session = await platformAccess(request);
+  if (!session) return NextResponse.json({ error: "Unauthorized", code: "PLT-007" }, { status: 401 });
+  // an assistant without the restaurants right still opens the console (for support, QR codes...), on an empty overview
+  if (!session.perms.has("restaurants")) {
+    // only the names, for the pickers of the QR codes / journal screens they may use
+    const pick = session.perms.has("qr") || session.perms.has("logs") ? await prisma.restaurant.findMany({ select: { id: true, name: true }, orderBy: { name: "asc" } }) : [];
+    const none = { state: "ACTIVE", endDate: null, daysLeft: null, graceDaysLeft: null };
+    return NextResponse.json({ success: true, stats: { restaurants: 0, active: 0, grace: 0, blocked: 0, ordersToday: 0 }, restaurants: pick.map((r) => ({ ...r, slug: "", sub: none, owner: null })), plans: [], invoices: [] });
+  }
 
   try {
     const since = new Date();
@@ -47,6 +54,8 @@ export async function GET(request: NextRequest) {
         return s + (p ? planPrice(p, "monthly") : 0);
       }, 0);
 
+    // an assistant without the "money" permission never receives a figure of money
+    const money = session.perms.has("money");
     return NextResponse.json({
       success: true,
       stats: {
@@ -54,14 +63,12 @@ export async function GET(request: NextRequest) {
         active: list.filter((r) => r.sub.state === "ACTIVE").length,
         grace: list.filter((r) => r.sub.state === "GRACE_PERIOD").length,
         blocked: list.filter((r) => r.sub.state === "EXPIRED" || r.sub.state === "SUSPENDED" || r.sub.state === "PAUSED").length,
-        mrr,
-        pending: invoices.filter((i) => i.status === "pending").length,
+        ...(money ? { mrr, pending: invoices.filter((i) => i.status === "pending").length, gmvToday: revenueToday._sum.total ?? 0 } : {}),
         ordersToday,
-        gmvToday: revenueToday._sum.total ?? 0,
       },
       restaurants: list,
-      plans: plans.map(publicPlan),
-      invoices,
+      plans: money ? plans.map(publicPlan) : plans.map((p) => ({ id: p.id, name: p.name })),
+      invoices: money ? invoices : [],
     });
   } catch (error) {
     console.error("[ADMIN_PANEL_OVERVIEW]", error);

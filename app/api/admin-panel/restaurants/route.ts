@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getSessionFromRequest } from "@/lib/auth";
+import { platformAccess } from "@/lib/platformAccess";
 import bcrypt from "bcryptjs";
 import { randomBytes } from "crypto";
 import { randomCode, tempPassword } from "@/lib/credentials";
@@ -18,8 +18,8 @@ function slugify(s: string) {
 }
 
 export async function GET(request: NextRequest) {
-  const session = await getSessionFromRequest(request);
-  if (session?.role !== "SUPER_ADMIN") return NextResponse.json({ error: "Unauthorized", code: "RMG-026" }, { status: 401 });
+  const session = await platformAccess(request, "restaurants");
+  if (!session) return NextResponse.json({ error: "Unauthorized", code: "RMG-026" }, { status: 401 });
   const restaurants = await prisma.restaurant.findMany({
     orderBy: { createdAt: "desc" },
     select: { id: true, name: true, slug: true, plan: true, active: true, subscriptionEndDate: true, createdAt: true },
@@ -29,8 +29,8 @@ export async function GET(request: NextRequest) {
 
 /** Create a restaurant + owner account, optionally with a trial. Returns one-time credentials. */
 export async function POST(request: NextRequest) {
-  const session = await getSessionFromRequest(request);
-  if (session?.role !== "SUPER_ADMIN") return NextResponse.json({ error: "Unauthorized", code: "RMG-027" }, { status: 401 });
+  const session = await platformAccess(request, "restaurants_create");
+  if (!session) return NextResponse.json({ error: "Unauthorized", code: "RMG-027" }, { status: 401 });
 
   try {
     const body = await request.json();
@@ -67,9 +67,10 @@ export async function POST(request: NextRequest) {
         subscriptionEndDate: end,
         isAccessDisabled: trialDays === 0,
         adminPassword: await bcrypt.hash(adminPassword, 10),
+        accessTemp: true, // made by the team: the owner is asked to change the management password and the codes
         kitchenCode: randomCode(),
         waiterCode: randomCode(),
-        users: { create: { email: ownerEmail, name: ownerName, passwordHash: await bcrypt.hash(password, 12), role: "RESTAURANT_OWNER" } },
+        users: { create: { email: ownerEmail, name: ownerName, passwordHash: await bcrypt.hash(password, 12), passwordTemp: true, role: "RESTAURANT_OWNER" } },
         settings: { create: {} },
         subscriptionHistory: trialDays
           ? { create: { action: "TRIAL_STARTED", toTier: plan.id, startDate: now, endDate: end, notes: `${trialDays}-day trial` } }

@@ -18,6 +18,9 @@ import TrafficTab from "@/components/admin-panel/TrafficTab";
 import SecurityTab from "@/components/admin-panel/SecurityTab";
 import BlockTab from "@/components/admin-panel/BlockTab";
 import QrIssueTab from "@/components/admin-panel/QrIssueTab";
+import AssistantsTab from "@/components/admin-panel/AssistantsTab";
+import PlatformAccount from "@/components/admin-panel/PlatformAccount";
+import type { Perm } from "@/lib/platformPerms";
 import AddressRequestsCard from "@/components/admin-panel/AddressRequestsCard";
 import RestaurantAddressBox from "@/components/admin-panel/RestaurantAddressBox";
 
@@ -72,7 +75,7 @@ interface Overview {
   plans: Plan[];
   invoices: Invoice[];
 }
-type Tab = "dashboard" | "restaurants" | "payments" | "traffic" | "journal" | "security" | "blocked" | "qr" | "plans" | "messages" | "errors" | "backups" | "settings";
+type Tab = "dashboard" | "restaurants" | "payments" | "traffic" | "journal" | "security" | "blocked" | "qr" | "plans" | "messages" | "errors" | "backups" | "settings" | "team" | "account";
 
 const da = (n: number) => `${new Intl.NumberFormat("fr-DZ", { numberingSystem: "latn" }).format(n)} DA`;
 const day = (iso: string | null) => (iso ? new Intl.DateTimeFormat("fr-DZ", { day: "numeric", month: "short", year: "numeric", numberingSystem: "latn" }).format(new Date(iso)) : "—");
@@ -116,9 +119,25 @@ export default function PlatformAdminPage() {
   const toast = useStaffToast();
   const [data, setData] = useState<Overview | null>(null);
   const [tab, setTab] = useState<Tab>("dashboard");
+  // who is here and what they may do (an assistant only gets what the super admin ticked; the APIs check it again)
+  const [me, setMe] = useState<{ role: string; email: string; permissions: Perm[]; passwordTemp: boolean } | null>(null);
+  const loadMe = useCallback(() => fetch("/api/admin-panel/me", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((d) => d && setMe(d)).catch(() => {}), []);
+  useEffect(() => {
+    loadMe();
+  }, [loadMe]);
+  const isSuper = me?.role === "SUPER_ADMIN";
+  const can = (p: Perm) => !!me?.permissions.includes(p);
+  // the first section this person may open (an assistant does not start on the money dashboard)
+  useEffect(() => {
+    if (!me || me.role === "SUPER_ADMIN") return;
+    const mine: [Tab, Perm | null][] = [["dashboard", "money"], ["restaurants", "restaurants"], ["payments", "money"], ["traffic", "traffic"], ["journal", "logs"], ["security", "security"], ["blocked", "blocking"], ["qr", "qr"], ["messages", "support"], ["errors", "errors"], ["account", null]];
+    const ok = (t: Tab) => mine.some(([x, p]) => x === t && (p === null || me.permissions.includes(p)));
+    if (!ok(tab)) setTab((me.passwordTemp ? "account" : mine.find(([, p]) => p === null || me.permissions.includes(p))?.[0]) ?? "account");
+  }, [me]); // eslint-disable-line react-hooks/exhaustive-deps
   const [backupWarn, setBackupWarn] = useState<{ ageDays: number | null; warn: number } | null>(null); // the newest backup is too old
   const [sec, setSec] = useState({ open: 0, critical: 0, high: 0 });
   useEffect(() => {
+    if (!can("security")) return;
     const load = () =>
       fetch("/api/admin-panel/security?summary=1", { cache: "no-store" })
         .then((r) => (r.ok ? r.json() : null))
@@ -127,7 +146,7 @@ export default function PlatformAdminPage() {
     load();
     const id = setInterval(load, 60_000);
     return () => clearInterval(id);
-  }, []);
+  }, [me]); // eslint-disable-line react-hooks/exhaustive-deps
   const [query, setQuery] = useState("");
   const [stateFilter, setStateFilter] = useState<"all" | State>("all");
   const [open, setOpen] = useState<Restaurant | null>(null);
@@ -143,11 +162,12 @@ export default function PlatformAdminPage() {
   const [kits, setKits] = useState(0);
   // restaurants that moved to a plan with more tables: kits to make (shown on the QR codes tab, checked every minute)
   useEffect(() => {
+    if (!can("qr")) return;
     const check = () => fetch("/api/admin-panel/kits", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((d) => d && setKits(d.open)).catch(() => {});
     check();
     const id = setInterval(check, 60_000);
     return () => clearInterval(id);
-  }, []);
+  }, [me]); // eslint-disable-line react-hooks/exhaustive-deps
   const [unreadMsgs, setUnreadMsgs] = useState(0);
   const [recentErrors, setRecentErrors] = useState(0);
   interface Limits {
@@ -187,9 +207,9 @@ export default function PlatformAdminPage() {
     load();
   }, [load]);
   useEffect(() => {
-    fetch("/api/admin-panel/support", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((d) => d && setUnreadMsgs(d.unread)).catch(() => {});
-    fetch("/api/admin-panel/errors", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((d) => d && setRecentErrors(d.recent)).catch(() => {});
-  }, []);
+    if (can("support")) fetch("/api/admin-panel/support", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((d) => d && setUnreadMsgs(d.unread)).catch(() => {});
+    if (can("errors")) fetch("/api/admin-panel/errors", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((d) => d && setRecentErrors(d.recent)).catch(() => {});
+  }, [me]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const confirm = useConfirm();
   useEffect(() => {
@@ -295,14 +315,14 @@ export default function PlatformAdminPage() {
             <h1 className="font-dish text-[44px] leading-none">Vue d’ensemble</h1>
             <p className="mt-2 text-[14px] text-s-ink-3">Restaurants, paiements et offres de la plateforme.</p>
           </div>
-          <SButton variant="primary" onClick={() => {
+          {can("restaurants_create") && <SButton variant="primary" onClick={() => {
             setNewR({ name: "", ownerName: "", ownerEmail: "", planId: data?.plans[0]?.id ?? "", trialDays: "14" });
             setCreds(null);
             setCreating(true);
           }}>
             <Icon name="add_business" size={18} />
             Nouveau restaurant
-          </SButton>
+          </SButton>}
         </div>
 
         {!data ? (
@@ -333,39 +353,43 @@ export default function PlatformAdminPage() {
                 <span className="text-[13px] underline">Voir</span>
               </button>
             )}
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-              <StatTile label="Revenu mensuel récurrent" value={da(data.stats.mrr)} hint={`${data.stats.active} actifs`} />
+            {can("restaurants") && <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              {can("money") && <StatTile label="Revenu mensuel récurrent" value={da(data.stats.mrr)} hint={`${data.stats.active} actifs`} />}
               <StatTile label="Restaurants" value={String(data.stats.restaurants)} hint={`${data.stats.grace} en grâce · ${data.stats.blocked} bloqués`} />
-              <StatTile label="Paiements à valider" value={String(data.stats.pending)} />
-              <StatTile label="Commandes aujourd’hui" value={String(data.stats.ordersToday)} hint={da(data.stats.gmvToday)} />
-            </div>
+              {can("money") && <StatTile label="Paiements à valider" value={String(data.stats.pending)} />}
+              <StatTile label="Commandes aujourd’hui" value={String(data.stats.ordersToday)} hint={can("money") ? da(data.stats.gmvToday) : undefined} />
+            </div>}
 
             <div className="mt-8">
               <Tabs<Tab>
                 label="Sections"
                 value={tab}
                 onChange={setTab}
-                options={[
-                  { value: "dashboard", label: "Tableau de bord" },
-                  { value: "restaurants", label: "Restaurants", count: data.restaurants.length },
-                  { value: "payments", label: "Argent", count: pending.length || undefined },
-                  { value: "traffic", label: "Trafic" },
-                  { value: "journal", label: "Journal" },
-                  { value: "security", label: "Sécurité", count: sec.open || undefined },
-                  { value: "blocked", label: "Blocage" },
-                  { value: "qr", label: "QR codes", count: kits || undefined },
-                  { value: "plans", label: "Offres", count: data.plans.length },
-                  { value: "messages", label: "Messages", count: unreadMsgs || undefined },
-                  { value: "errors", label: "Erreurs", count: recentErrors || undefined },
-                  { value: "backups", label: "Sauvegardes" },
-                  { value: "settings", label: "Réglages" },
-                ]}
+                options={([
+                  { value: "dashboard", label: "Tableau de bord", ok: can("money") },
+                  { value: "restaurants", label: "Restaurants", count: data.restaurants.length, ok: can("restaurants") },
+                  { value: "payments", label: "Argent", count: pending.length || undefined, ok: can("money") },
+                  { value: "traffic", label: "Trafic", ok: can("traffic") },
+                  { value: "journal", label: "Journal", ok: can("logs") },
+                  { value: "security", label: "Sécurité", count: sec.open || undefined, ok: can("security") },
+                  { value: "blocked", label: "Blocage", ok: can("blocking") },
+                  { value: "qr", label: "QR codes", count: kits || undefined, ok: can("qr") },
+                  { value: "plans", label: "Offres", count: data.plans.length, ok: isSuper },
+                  { value: "messages", label: "Messages", count: unreadMsgs || undefined, ok: can("support") },
+                  { value: "errors", label: "Erreurs", count: recentErrors || undefined, ok: can("errors") },
+                  { value: "backups", label: "Sauvegardes", ok: isSuper },
+                  { value: "settings", label: "Réglages", ok: isSuper },
+                  { value: "team", label: "Assistants", ok: isSuper },
+                  { value: "account", label: "Mon compte", count: me?.passwordTemp ? 1 : undefined, ok: true },
+                ] as { value: Tab; label: string; count?: number; ok: boolean }[]).filter((o) => o.ok).map(({ ok, ...o }) => { void ok; return o; })}
               />
             </div>
 
             {tab === "dashboard" && (
               <DashboardTab onOpenRestaurant={(id) => { const r = data.restaurants.find((x) => x.id === id); if (r) setOpen(r); }} />
             )}
+            {tab === "team" && isSuper && <AssistantsTab />}
+            {tab === "account" && me && <PlatformAccount email={me.email} temp={me.passwordTemp} onChanged={loadMe} />}
             {tab === "messages" && <MessagesTab onUnread={setUnreadMsgs} />}
             {tab === "errors" && <ErrorsTab onRecent={setRecentErrors} />}
             {tab === "backups" && <BackupsTab />}
@@ -558,6 +582,7 @@ export default function PlatformAdminPage() {
                 </div>
               </dl>
 
+              {can("grants") && (<>
               <div>
                 <p className="s-label mb-2 text-s-ink-3">Prolonger l’abonnement</p>
                 <div className="flex flex-wrap gap-2">
@@ -579,8 +604,9 @@ export default function PlatformAdminPage() {
                   ))}
                 </div>
               </div>
+              </>)}
 
-
+              {can("restaurants_edit") && (
               <div className="space-y-3">
                 <p className="s-label text-s-ink-3">E-mail de facturation</p>
                 <input type="email" value={contact.billingEmail} onChange={(e) => setContact({ ...contact, billingEmail: e.target.value })} placeholder={`E-mail de facturation (par défaut : ${open.owner?.email ?? "—"})`} className={field} />
@@ -588,8 +614,9 @@ export default function PlatformAdminPage() {
                   Enregistrer
                 </SButton>
               </div>
+              )}
 
-              <label className="block">
+              {can("money") && <label className="block">
                 <span className="s-label mb-2 block text-s-ink-3">Offre</span>
                 <select
                   value={open.plan}
@@ -603,14 +630,14 @@ export default function PlatformAdminPage() {
                     </option>
                   ))}
                 </select>
-              </label>
+              </label>}
 
               <div className="flex flex-wrap gap-2">
-                <SButton disabled={busy} onClick={() => call(`/api/admin-panel/restaurants/${open.id}`, "PATCH", { active: !open.active }, open.active ? { title: "Suspendre ce restaurant ?", body: "Ses clients ne pourront plus commander et son équipe n'aura plus accès.", confirmLabel: "Suspendre", danger: true } : { title: "Réactiver ce restaurant ?", confirmLabel: "Réactiver" })} variant={open.active ? "danger" : "primary"}>
+                {can("restaurants_edit") && <SButton disabled={busy} onClick={() => call(`/api/admin-panel/restaurants/${open.id}`, "PATCH", { active: !open.active }, open.active ? { title: "Suspendre ce restaurant ?", body: "Ses clients ne pourront plus commander et son équipe n'aura plus accès.", confirmLabel: "Suspendre", danger: true } : { title: "Réactiver ce restaurant ?", confirmLabel: "Réactiver" })} variant={open.active ? "danger" : "primary"}>
                   <Icon name={open.active ? "block" : "check_circle"} size={18} />
                   {open.active ? "Suspendre" : "Réactiver"}
-                </SButton>
-                <SButton
+                </SButton>}
+                {can("restaurants_access") && <SButton
                   disabled={busy}
                   onClick={async () => {
                     const r = await call(`/api/admin-panel/restaurants/${open.id}`, "PATCH", { resetPassword: true }, { title: "Générer un nouveau mot de passe ?", body: "L'ancien mot de passe ne fonctionnera plus.", confirmLabel: "Générer", danger: true });
@@ -619,17 +646,17 @@ export default function PlatformAdminPage() {
                 >
                   <Icon name="key" size={18} />
                   Nouveau mot de passe
-                </SButton>
+                </SButton>}
                 <a href={`/Rpublicsharelink/${open.slug}`} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-[10px] px-3 text-[14px] text-s-accent hover:bg-s-hover">
                   Menu public
                   <Icon name="open_in_new" size={16} />
                 </a>
               </div>
 
-              <RestaurantAddressBox r={open} onChanged={load} />
+              {can("addresses") && <RestaurantAddressBox r={open} onChanged={load} />}
 
               {/* Per-restaurant limits: extra tables / waiters on top of the plan, by hand */}
-              {limits && limits.plan && (
+              {can("grants") && limits && limits.plan && (
                 <div className="space-y-3 border-t border-s-line pt-6">
                   <p className="s-label text-s-ink-3">Limites de cette offre pour ce restaurant</p>
                   {limits.plan.maxTables === 0 && limits.plan.maxWaiters === 0 ? (
@@ -689,7 +716,7 @@ export default function PlatformAdminPage() {
               )}
 
               {/* Access recovery: the owner forgot a password or a code */}
-              <div className="space-y-3 border-t border-s-line pt-6">
+              {can("restaurants_access") && <div className="space-y-3 border-t border-s-line pt-6">
                 <p className="s-label text-s-ink-3">Accès et mots de passe oubliés</p>
                 <div className="flex flex-wrap gap-2">
                   <SButton
@@ -759,16 +786,16 @@ export default function PlatformAdminPage() {
                     </ul>
                   </div>
                 )}
-              </div>
+              </div>}
 
               {creds && !creating && <Credentials c={creds} onCopy={() => toast.show("Copié")} />}
 
-              <div className="border-t border-s-line pt-6">
+              {isSuper && <div className="border-t border-s-line pt-6">
                 <SButton variant="danger" onClick={() => { setDel(open); setDelText(""); }}>
                   <Icon name="delete_forever" size={18} />
                   Supprimer le restaurant
                 </SButton>
-              </div>
+              </div>}
             </div>
           </>
         )}

@@ -39,7 +39,7 @@ export async function POST(request: NextRequest) {
     return bad();
   }
 
-  await prisma.user.update({ where: { id: user.id }, data: { passwordHash: await bcrypt.hash(password, 12) } });
+  await prisma.user.update({ where: { id: user.id }, data: { passwordHash: await bcrypt.hash(password, 12), passwordTemp: false } });
   if (user.restaurantId) await prisma.restaurant.update({ where: { id: user.restaurantId }, data: { sessionEpoch: { increment: 1 } } }); // ends every older session
   if (user.restaurantId) clearLock(user.restaurantId); // the gateway re-reads the new session epoch at once
   loginSucceeded(email); // a lockout from wrong passwords is over

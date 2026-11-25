@@ -18,6 +18,7 @@ const AREAS = {
   "admin/tables": "TBL", "admin/upload": "UPL", "admin/waiters": "STF",
   "admin-panel/backups": "BKP", "admin-panel/dashboard": "PLT", "admin-panel/errors": "PLT", "admin-panel/invoices": "PAY",
   "admin-panel/overview": "PLT", "admin-panel/platform": "PLT", "admin-panel/restaurants": "RMG", "admin-panel/support": "SUP",
+  "admin-panel/me": "MEP", "admin-panel/assistants": "AST", "admin-panel/account": "ACC",
   webhooks: "HOK",
   auth: "AUT", cron: "CRN", health: "HLT", kitchen: "KIT", "log-error": "LOG", orders: "ORD", plans: "PLN", restaurants: "RST",
 };

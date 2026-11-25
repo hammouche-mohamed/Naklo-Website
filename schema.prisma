@@ -12,9 +12,12 @@ model User {
   email        String      @unique
   passwordHash String
   name         String
-  role         String      @default("RESTAURANT_OWNER") // SUPER_ADMIN | RESTAURANT_OWNER
+  role         String      @default("RESTAURANT_OWNER") // SUPER_ADMIN | PLATFORM_ASSISTANT (hired by the super admin, limited access) | RESTAURANT_OWNER
   restaurant   Restaurant? @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
   restaurantId String?
+  passwordTemp Boolean     @default(false) // the sign-in password was made by the platform team: the owner is asked to change it
+  permissions  String?     @db.Text // PLATFORM_ASSISTANT only: JSON list of what the super admin allowed (see lib/platformPerms.ts)
+  disabledAt   DateTime? // a platform assistant whose access was switched off
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
 
@@ -73,6 +76,7 @@ model Restaurant {
   pausedDaysLeft             Int? // days that were left when it was paused (display)
   pausedMsLeft               Float? // the exact time that was left, given back on resume (no rounding games)
   sessionEpoch               Int       @default(0) // bumped when a password / code is reset: every session signed before that stops working
+  accessTemp                 Boolean   @default(false) // the management password / station codes were made by the platform (restaurant created or reset by the team): the owner is asked to change them
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -324,8 +328,9 @@ model Notification {
   read          Boolean    @default(false)
   tableId       String?
   orderId       String?
-  targetStaffId String? // only this waiter should see it (null = every waiter)
-  claimedById   String? // the waiter who took it: it disappears for the others
+  targetStaffId String? // UNUSED: tasks belong to a role, never to one person
+  claimedById   String? // the staff account of the person who took it (when they have a personal account): for display only
+  claimedBySid  String? // the signed-in session that took it: while it is alive the task is hidden from the others; when it signs out / is cut off / goes quiet the task shows again
   claimedAt     DateTime?
   readRoles     String     @default("") // ,OWNER,WAITER, : who has read it (each role keeps its own count)
   hiddenRoles   String     @default("") // ,OWNER, : who removed it from their own list

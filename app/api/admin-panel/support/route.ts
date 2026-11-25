@@ -1,19 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
+import { platformAccess } from "@/lib/platformAccess";
 import { prisma } from "@/lib/db";
 import { getPlatformSettings } from "@/lib/platform";
-import { getSessionFromRequest } from "@/lib/auth";
 import { createNotification } from "@/lib/notifications";
 import { sendMail } from "@/lib/mailer";
 import { supportReplyEmail } from "@/lib/emails";
 import { billingRecipient } from "@/lib/reminders";
 
-async function isSuper(request: NextRequest) {
-  return (await getSessionFromRequest(request))?.role === "SUPER_ADMIN";
-}
-
 /** Inbox: every restaurant's conversations, unread first (?id=... opens one conversation). */
 export async function GET(request: NextRequest) {
-  if (!(await isSuper(request))) return NextResponse.json({ error: "Unauthorized", code: "SUP-001" }, { status: 401 });
+  if (!(await platformAccess(request, "support"))) return NextResponse.json({ error: "Unauthorized", code: "SUP-001" }, { status: 401 });
   const id = request.nextUrl.searchParams.get("id");
   if (id) {
     const thread = await prisma.supportThread.findUnique({ where: { id }, include: { messages: { orderBy: { createdAt: "asc" } }, restaurant: { select: { name: true, slug: true } } } });
@@ -36,7 +32,7 @@ export async function GET(request: NextRequest) {
 
 /** Reply to a restaurant: they get an in-app alert, and an e-mail when e-mail is set up. */
 export async function POST(request: NextRequest) {
-  if (!(await isSuper(request))) return NextResponse.json({ error: "Unauthorized", code: "SUP-003" }, { status: 401 });
+  if (!(await platformAccess(request, "support"))) return NextResponse.json({ error: "Unauthorized", code: "SUP-003" }, { status: 401 });
   const b = await request.json().catch(() => ({}));
   const body = typeof b.body === "string" ? b.body.trim().slice(0, 4000) : "";
   const thread = await prisma.supportThread.findUnique({ where: { id: String(b.threadId ?? "") }, include: { restaurant: { select: { id: true, name: true } } } });
@@ -59,7 +55,7 @@ export async function POST(request: NextRequest) {
 
 /** Close or reopen a conversation. */
 export async function PATCH(request: NextRequest) {
-  if (!(await isSuper(request))) return NextResponse.json({ error: "Unauthorized", code: "SUP-005" }, { status: 401 });
+  if (!(await platformAccess(request, "support"))) return NextResponse.json({ error: "Unauthorized", code: "SUP-005" }, { status: 401 });
   const b = await request.json().catch(() => ({}));
   const r = await prisma.supportThread.updateMany({ where: { id: String(b.id ?? "") }, data: { status: b.status === "closed" ? "closed" : "open" } });
   return r.count ? NextResponse.json({ success: true }) : NextResponse.json({ error: "Not found", code: "SUP-006" }, { status: 404 });

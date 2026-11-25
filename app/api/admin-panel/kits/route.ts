@@ -1,13 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
+import { platformAccess } from "@/lib/platformAccess";
 import { prisma } from "@/lib/db";
-import { isSuperAdmin, clean } from "@/lib/logFilters";
+import { clean } from "@/lib/logFilters";
 import { audit } from "@/lib/audit";
 
 /** To-dos created when a restaurant moves to a plan with more tables: make the NFC cards and QR stands for the NEW tables.
  *  GET            -> open and recently done tasks.
  *  POST { id, action: "done" | "reopen", note? } */
 export async function GET(request: NextRequest) {
-  if (!(await isSuperAdmin(request))) return NextResponse.json({ error: "Unauthorized", code: "KIT-001" }, { status: 401 });
+  if (!(await platformAccess(request, "qr"))) return NextResponse.json({ error: "Unauthorized", code: "KIT-001" }, { status: 401 });
   const [todo, done] = await Promise.all([
     prisma.kitTask.findMany({ where: { status: "todo" }, orderBy: { createdAt: "asc" }, take: 100 }),
     prisma.kitTask.findMany({ where: { status: "done" }, orderBy: { doneAt: "desc" }, take: 10 }),
@@ -19,7 +20,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const session = await isSuperAdmin(request);
+  const session = await platformAccess(request, "qr");
   if (!session) return NextResponse.json({ error: "Unauthorized", code: "KIT-002" }, { status: 401 });
   const b = await request.json().catch(() => ({}));
   const id = String(b.id ?? "");

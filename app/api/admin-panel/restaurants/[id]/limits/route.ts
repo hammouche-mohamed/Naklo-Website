@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { getSessionFromRequest } from "@/lib/auth";
+import { platformAccess } from "@/lib/platformAccess";
 import { actorOf, audit } from "@/lib/audit";
 import { createNotification } from "@/lib/notifications";
 import { effectiveLimits } from "@/lib/subscription";
@@ -31,16 +31,16 @@ async function load(id: string) {
 }
 
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const session = await getSessionFromRequest(request);
-  if (session?.role !== "SUPER_ADMIN") return NextResponse.json({ error: "Unauthorized", code: "RMG-011" }, { status: 401 });
+  const session = await platformAccess(request, "restaurants");
+  if (!session) return NextResponse.json({ error: "Unauthorized", code: "RMG-011" }, { status: 401 });
   const out = await load((await params).id);
   return out ? NextResponse.json(out.body) : NextResponse.json({ error: "Not found", code: "RMG-012" }, { status: 404 });
 }
 
 /** { extraTables, extraWaiters } sets the extras (0 to 500 each); { reset: true } goes back to the plan's own limits. */
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const session = await getSessionFromRequest(request);
-  if (session?.role !== "SUPER_ADMIN") return NextResponse.json({ error: "Unauthorized", code: "RMG-013" }, { status: 401 });
+  const session = await platformAccess(request, "grants");
+  if (!session) return NextResponse.json({ error: "Unauthorized", code: "RMG-013" }, { status: 401 });
   const { id } = await params;
   const cur = await load(id);
   if (!cur) return NextResponse.json({ error: "Restaurant not found", code: "RMG-014" }, { status: 404 });

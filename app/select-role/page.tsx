@@ -214,6 +214,7 @@ export default function SelectRolePage() {
               className={`h-12 rounded-[10px] border border-s-line bg-s-bg px-3.5 text-[16px] focus:border-s-accent focus:outline-none aria-[invalid=true]:border-s-danger ${current.role === "ADMIN" ? "" : "tabular tracking-[0.2em]"}`}
             />
           </label>
+          {current.role === "ADMIN" && <p className="mt-2 text-[12px] leading-relaxed text-s-ink-3">{t("adminHint")}</p>}
           {current.role === "ADMIN" && (
             <button type="button" onClick={() => setAdminReset(true)} className="mt-3 text-[13px] text-s-accent underline underline-offset-2">
               {t("forgotAdmin")}

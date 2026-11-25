@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
+import { platformAccess } from "@/lib/platformAccess";
 import { prisma } from "@/lib/db";
-import { clampInt, clean, csvCell, dateRange, isSuperAdmin } from "@/lib/logFilters";
+import { clampInt, clean, csvCell, dateRange} from "@/lib/logFilters";
 
 const STATUSES = ["pending", "paid", "failed", "canceled", "expired", "rejected"];
 
@@ -9,7 +10,7 @@ const STATUSES = ["pending", "paid", "failed", "canceled", "expired", "rejected"
  * ?from ?to ?min ?max (DZD) ?take ?skip  &format=csv.  Also the money events of the journal (activations, failures, amount mismatches, manual changes).
  */
 export async function GET(request: NextRequest) {
-  if (!(await isSuperAdmin(request))) return NextResponse.json({ error: "Unauthorized", code: "MNY-001" }, { status: 401 });
+  if (!(await platformAccess(request, "money"))) return NextResponse.json({ error: "Unauthorized", code: "MNY-001" }, { status: 401 });
   const sp = request.nextUrl.searchParams;
   const status = clean(sp.get("status"), 12), provider = clean(sp.get("provider"), 10), q = clean(sp.get("q"));
   const range = dateRange(sp);

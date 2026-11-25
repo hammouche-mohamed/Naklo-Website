@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+import { platformAccess } from "@/lib/platformAccess";
 import { prisma } from "@/lib/db";
-import { getSessionFromRequest } from "@/lib/auth";
 import { subscriptionState, planPrice } from "@/lib/subscription";
 import { getPlatformSettings } from "@/lib/platform";
 
@@ -8,7 +8,7 @@ const DAY = 86_400_000;
 
 /** Platform dashboard: business numbers and restaurants that need your attention. */
 export async function GET(request: NextRequest) {
-  if ((await getSessionFromRequest(request))?.role !== "SUPER_ADMIN") return NextResponse.json({ error: "Unauthorized", code: "PLT-001" }, { status: 401 });
+  if (!(await platformAccess(request, "money"))) return NextResponse.json({ error: "Unauthorized", code: "PLT-001" }, { status: 401 });
   try {
     const settings = await getPlatformSettings();
     const now = new Date();

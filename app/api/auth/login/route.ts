@@ -11,6 +11,8 @@ import { loginFailed, loginLockedFor, loginSucceeded, lockMessage } from "@/lib/
 
 const DUMMY_HASH = bcrypt.hashSync("naklo-timing-equaliser", 10);
 
+const roleLabel = (r: string) => (r === "SUPER_ADMIN" || r === "PLATFORM_ASSISTANT" ? r : "OWNER");
+
 export async function POST(request: NextRequest) {
   {
     const blocked = await blockedResponse(request.headers);
@@ -40,7 +42,7 @@ export async function POST(request: NextRequest) {
     if (wait > 0) {
       // attach the lock to the restaurant, so its owner sees that someone is guessing the password
       const who = await prisma.user.findUnique({ where: { email: normalizedEmail }, select: { restaurantId: true, role: true, name: true } }).catch(() => null);
-      logAccess({ kind: "locked", email: normalizedEmail, restaurantId: who?.restaurantId, role: who ? (who.role === "SUPER_ADMIN" ? "SUPER_ADMIN" : "OWNER") : null, actorName: who?.name, detail: `Try refused: waiting ${Math.ceil(wait / 1000)} s after wrong passwords`, headers: request.headers });
+      logAccess({ kind: "locked", email: normalizedEmail, restaurantId: who?.restaurantId, role: who ? (roleLabel(who.role)) : null, actorName: who?.name, detail: `Try refused: waiting ${Math.ceil(wait / 1000)} s after wrong passwords`, headers: request.headers });
     }
     if (wait > 0) return NextResponse.json({ error: lockMessage(wait), code: "AUT-023", locked: true, retryAfterSeconds: Math.ceil(wait / 1000), vars: { seconds: Math.ceil(wait / 1000) } }, { status: 429, headers: { "Retry-After": String(Math.ceil(wait / 1000)) } });
 
@@ -62,10 +64,15 @@ export async function POST(request: NextRequest) {
     const valid = await bcrypt.compare(password, user.passwordHash);
     if (!valid) {
       loginFailed(normalizedEmail);
-      logAccess({ kind: "login_failed", email: normalizedEmail, restaurantId: user.restaurantId, restaurantName: user.restaurant?.name, role: user.role === "SUPER_ADMIN" ? "SUPER_ADMIN" : "OWNER", actorName: user.name, detail: "Wrong password", headers: request.headers });
+      logAccess({ kind: "login_failed", email: normalizedEmail, restaurantId: user.restaurantId, restaurantName: user.restaurant?.name, role: roleLabel(user.role), actorName: user.name, detail: "Wrong password", headers: request.headers });
       return NextResponse.json({ error: "Invalid credentials", code: "AUT-004" }, { status: 401 }); // same code as an unknown e-mail: the answer must not reveal which e-mails have an account
     }
     loginSucceeded(normalizedEmail);
+
+    if (user.disabledAt) {
+      logAccess({ kind: "login_failed", email: normalizedEmail, role: "PLATFORM_ASSISTANT", actorName: user.name, detail: "Assistant account disabled", headers: request.headers });
+      return NextResponse.json({ error: "This account is disabled. Contact the administrator.", code: "AUT-045" }, { status: 403 });
+    }
 
     if (user.restaurant && !user.restaurant.active) {
       logAccess({ kind: "login_failed", email: normalizedEmail, restaurantId: user.restaurantId, restaurantName: user.restaurant.name, role: "OWNER", actorName: user.name, detail: "Restaurant suspended", headers: request.headers });
@@ -78,7 +85,7 @@ export async function POST(request: NextRequest) {
     const guard = user.restaurantId ? await restaurantGuard(user.restaurantId) : null;
     const locked = guard?.lock ?? null;
 
-    const sid = await createSession({ userId: user.id, email: user.email, name: user.name, role: user.role === "SUPER_ADMIN" ? "SUPER_ADMIN" : "OWNER", restaurantId: user.restaurantId, restaurantName: user.restaurant?.name, headers: request.headers });
+    const sid = await createSession({ userId: user.id, email: user.email, name: user.name, role: roleLabel(user.role), restaurantId: user.restaurantId, restaurantName: user.restaurant?.name, headers: request.headers });
     const token = await signToken({
       sid,
       locked: locked ?? undefined,
@@ -95,11 +102,12 @@ export async function POST(request: NextRequest) {
     // Determine redirect based on role
     const redirectMap: Record<string, string> = {
       SUPER_ADMIN: "/admin-panel",
+      PLATFORM_ASSISTANT: "/admin-panel",
       RESTAURANT_OWNER: "/select-role",
     };
     const redirect = locked ? "/subscription" : redirectMap[user.role] ?? "/dashboard";
 
-    logAccess({ kind: "login", email: user.email, restaurantId: user.restaurantId, restaurantName: user.restaurant?.name, role: user.role === "SUPER_ADMIN" ? "SUPER_ADMIN" : "OWNER", actorName: user.name, detail: locked ? `Signed in, ${locked === "EXPIRED" ? "subscription ended" : "paused"}` : null, headers: request.headers });
+    logAccess({ kind: "login", email: user.email, restaurantId: user.restaurantId, restaurantName: user.restaurant?.name, role: roleLabel(user.role), actorName: user.name, detail: locked ? `Signed in, ${locked === "EXPIRED" ? "subscription ended" : "paused"}` : null, headers: request.headers });
     countTraffic(user.restaurantId, "signIns");
 
     const response = NextResponse.json({

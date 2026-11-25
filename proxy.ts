@@ -73,6 +73,8 @@ const OWNER_PAGES = [
 
 const ROLE_ROUTES: Record<string, string[]> = {
   SUPER_ADMIN: ["/admin-panel", "/api/admin-panel", "/api/plans"],
+  // the super admin's hired assistant: only the console; what it may DO inside is decided per route (lib/platformAccess.ts)
+  PLATFORM_ASSISTANT: ["/admin-panel", "/api/admin-panel"],
   RESTAURANT_OWNER: OWNER_PAGES,
   ADMIN: OWNER_PAGES,
   KITCHEN: ["/kitchen", "/api/kitchen", "/api/admin/menu", "/api/admin/settings", "/api/admin/notifications", "/api/admin/inventory"],
@@ -169,7 +171,11 @@ async function handle(request: NextRequest) {
   }
 
   // Super admin can access everything
-  if (session.role === "SUPER_ADMIN") {
+  if (session.role === "SUPER_ADMIN" || session.role === "PLATFORM_ASSISTANT") {
+    if (session.role === "PLATFORM_ASSISTANT" && !ROLE_ROUTES.PLATFORM_ASSISTANT.some((p) => pathname.startsWith(p))) {
+      if (isApiRoute) return NextResponse.json({ error: "Forbidden", code: "GWY-008" }, { status: 403 });
+      return NextResponse.redirect(new URL("/admin-panel", request.url));
+    }
     // Journal of the platform area: every page opened and every change made there (a repeat within a minute counts once)
     const isPlatformPage = !isApiRoute && pathname.startsWith("/admin-panel");
     const isPlatformChange = isApiRoute && pathname.startsWith("/api/admin-panel") && !["GET", "HEAD", "OPTIONS"].includes(request.method);
@@ -180,7 +186,7 @@ async function handle(request: NextRequest) {
       if (Date.now() - (seen.get(key) ?? 0) > 60_000) {
         seen.set(key, Date.now());
         if (seen.size > 2000) seen.clear();
-        logAccess({ kind: "platform_access", email: session.email, role: "SUPER_ADMIN", actorName: session.name, path: `${request.method} ${pathname}`, headers: request.headers });
+        logAccess({ kind: "platform_access", email: session.email, role: session.role === "SUPER_ADMIN" ? "SUPER_ADMIN" : "PLATFORM_ASSISTANT", actorName: session.name, path: `${request.method} ${pathname}`, headers: request.headers });
       }
     }
     return slide(session);
@@ -286,6 +292,7 @@ export async function proxy(request: NextRequest) {
 function getRoleHome(role: string): string {
   switch (role) {
     case "SUPER_ADMIN":
+    case "PLATFORM_ASSISTANT":
       return "/admin-panel";
     case "RESTAURANT_OWNER":
     case "ADMIN":

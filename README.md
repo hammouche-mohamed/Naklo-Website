@@ -14,7 +14,7 @@ QR-code menu, kitchen display, waiter point-of-sale and back office for restaura
 | Platform panel (`/admin-panel`) | Naklo team | Restaurants, payments approval, plans and add-ons, messages, error log, platform settings |
 | Landing, sign-up, legal | Visitors | Marketing page, free trial sign-up, terms and privacy |
 
-Notifications are e-mail and in-app only. Payments are manual transfer approved in the platform panel.
+Notifications are e-mail and in-app only. Subscriptions are paid online with Chargily Pay (Edahabia / CIB; the webhook confirms the payment, the amount is checked with Chargily, and the plan activates by itself), or by manual transfer that the team approves in the platform panel. In the restaurant, the till only RECORDS what a guest paid (cash, card on the restaurant's own terminal, other): Naklo never moves that money.
 
 ## Stack
 
@@ -98,7 +98,7 @@ It sends subscription reminders, moves restaurants through the grace period (5 d
 - **Prices:** you set a *normal* price and an optional *promo* price per month; restaurants pay the promo price, the normal one is shown crossed out. 3, 6 and 12-month blocks are always monthly price × months (there is no monthly purchase).
 - **Limits** are enforced by the server (tables, waiter accounts). A restaurant cannot pick a plan smaller than what it already uses; it sees upgrade nudges near a limit and when the trial is ending.
 - **Per-restaurant extras:** in the platform panel, on a restaurant, you can add tables / waiter accounts for that restaurant only (with confirmation, journaled, the owner is notified). They stay while the same plan is renewed on time, and disappear when the plan changes, the subscription lapses, or you press *Défaut*.
-- At the end of a period there are 5 grace days; after that the restaurant is locked ("you must pay to continue"). A restaurant can pause (the remaining time is kept exactly). Payment is a manual transfer that you approve; the first approved payment ends the trial.
+- At the end of a period there are 5 grace days; after that the restaurant is locked ("you must pay to continue"). A restaurant can pause (the remaining time is kept exactly). A subscription is paid online with Chargily (confirmed by a signed webhook, amount re-checked with Chargily) or by a manual transfer that you approve in the platform panel; the first approved payment ends the trial.
 
 ## Security
 

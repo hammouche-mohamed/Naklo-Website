@@ -24,6 +24,11 @@ export async function GET(request: NextRequest) {
     const from = sp.get("from");
     const to = sp.get("to");
 
+    // a wrong filter is the caller's mistake (400), never a server error
+    const DAY = /^\d{4}-\d{2}-\d{2}$/;
+    if (status && !["new", "preparing", "ready", "completed", "cancelled"].includes(status)) return NextResponse.json({ error: "Unknown status.", code: "ORD-041" }, { status: 400 });
+    if ((from && !DAY.test(from)) || (to && !DAY.test(to))) return NextResponse.json({ error: "Dates must look like 2026-11-23.", code: "ORD-042" }, { status: 400 });
+
     const where: Record<string, unknown> = { restaurantId: session.restaurantId };
     if (status) where.status = status;
     if (from || to) {

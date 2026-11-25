@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
+import { platformAccess } from "@/lib/platformAccess";
 import { prisma } from "@/lib/db";
-import { clampInt, clean, csvCell, dateRange, isSuperAdmin } from "@/lib/logFilters";
+import { clampInt, clean, csvCell, dateRange} from "@/lib/logFilters";
 
 const GROUPS: Record<string, string[]> = {
   signins: ["login", "role", "logout", "signup"],
@@ -14,7 +15,7 @@ const GROUPS: Record<string, string[]> = {
  * Filters: kind (group or exact), q (text), restaurant (id), role, ip, from, to, take, skip.  &format=csv downloads what the filter shows.
  */
 export async function GET(request: NextRequest) {
-  if (!(await isSuperAdmin(request))) return NextResponse.json({ error: "Unauthorized", code: "LOG-001" }, { status: 401 });
+  if (!(await platformAccess(request, "logs"))) return NextResponse.json({ error: "Unauthorized", code: "LOG-001" }, { status: 401 });
   const sp = request.nextUrl.searchParams;
   const source = clean(sp.get("source"), 10) === "audit" ? "audit" : "access";
   const q = clean(sp.get("q"));

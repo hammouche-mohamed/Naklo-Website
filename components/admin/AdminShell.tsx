@@ -31,6 +31,8 @@ export interface AdminRestaurant {
   kitchenCode?: string | null;
   waiterCode?: string | null;
   cashierCode?: string | null;
+  accessTemp?: boolean; // the management password / codes were made by the platform team
+  passwordTemp?: boolean; // the sign-in password was made by the platform team
   settings?: Record<string, unknown> | null;
 }
 interface SubInfo {
@@ -297,6 +299,40 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
 }
 
 /** Gentle nudge towards Pro: the trial is about to end, or the restaurant is close to a limit that Pro does not have. Hidden on the subscription page, once per session. */
+const TEMP_TXT = {
+  fr: { title: "Vos accès sont provisoires", body: "Ils ont été créés par l'équipe Naklo et circulent peut-être encore dans des messages. Choisissez les vôtres maintenant :", pw: "Mot de passe de connexion", admin: "Mot de passe de gestion et codes de l'équipe" },
+  en: { title: "Your access is temporary", body: "It was made by the Naklo team and may still be in messages. Choose your own now:", pw: "Sign-in password", admin: "Management password and team codes" },
+  ar: { title: "بيانات دخولك مؤقتة", body: "أنشأها فريق Naklo وقد تكون ما زالت في الرسائل. اختر بياناتك الخاصة الآن:", pw: "كلمة مرور الدخول", admin: "كلمة مرور الإدارة ورموز الفريق" },
+} as const;
+
+/** Shown on every page until the owner has changed what the Naklo team made for them (sign-in password, management password). */
+function TempAccessBanner() {
+  const { restaurant } = useAdmin();
+  const { lang } = useAdminT();
+  if (!restaurant || (!restaurant.passwordTemp && !restaurant.accessTemp)) return null;
+  const x = TEMP_TXT[lang];
+  return (
+    <div role="alert" className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-s-danger/40 bg-s-danger-soft px-4 py-3 text-[13px] text-s-ink md:px-8">
+      <Icon name="key" size={20} className="text-s-danger" />
+      <span className="min-w-0 flex-1">
+        <b className="font-medium">{x.title}.</b> {x.body}
+      </span>
+      <span className="flex flex-wrap gap-2">
+        {restaurant.passwordTemp && (
+          <Link href="/settings#account" className="rounded-[8px] bg-s-danger px-3 py-1.5 font-medium text-white hover:opacity-90">
+            {x.pw}
+          </Link>
+        )}
+        {restaurant.accessTemp && (
+          <Link href="/staff" className="rounded-[8px] bg-s-danger px-3 py-1.5 font-medium text-white hover:opacity-90">
+            {x.admin}
+          </Link>
+        )}
+      </span>
+    </div>
+  );
+}
+
 function UpgradeBanner() {
   const { sub } = useAdmin();
   const { t } = useAdminT();
@@ -524,6 +560,7 @@ export default function AdminShell({ children }: { children: ReactNode }) {
             <div className="print:hidden">
               <TopBar onMenu={() => setDrawer(true)} />
               <ConnectionBanner />
+            <TempAccessBanner />
             <SubBanner />
             <UpgradeBanner />
             </div>

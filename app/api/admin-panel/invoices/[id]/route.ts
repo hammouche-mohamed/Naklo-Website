@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { audit } from "@/lib/audit";
-import { getSessionFromRequest } from "@/lib/auth";
+import { platformAccess } from "@/lib/platformAccess";
 import { createNotification } from "@/lib/notifications";
 import { activateInvoice } from "@/lib/billing";
 
@@ -11,8 +11,8 @@ import { activateInvoice } from "@/lib/billing";
  * Approving activates the plan and sets the paid-until date.
  */
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const session = await getSessionFromRequest(request);
-  if (session?.role !== "SUPER_ADMIN") return NextResponse.json({ error: "Unauthorized", code: "PAY-001" }, { status: 401 });
+  const session = await platformAccess(request, "money");
+  if (!session) return NextResponse.json({ error: "Unauthorized", code: "PAY-001" }, { status: 401 });
 
   try {
     const { id } = await params;

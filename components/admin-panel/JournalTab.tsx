@@ -41,7 +41,7 @@ const KIND: Record<string, { label: string; icon: string; bad?: boolean }> = {
   reset: { label: "Mot de passe réinitialisé", icon: "lock_reset" },
   platform_access: { label: "Zone plateforme", icon: "admin_panel_settings" },
 };
-const ROLE: Record<string, string> = { OWNER: "Propriétaire", WAITER: "Serveur", KITCHEN: "Cuisine", SUPER_ADMIN: "Super admin", PLATFORM: "Naklo", GUEST: "Client", CLIENT: "Client" };
+const ROLE: Record<string, string> = { OWNER: "Propriétaire", WAITER: "Serveur", KITCHEN: "Cuisine", SUPER_ADMIN: "Super admin", PLATFORM_ASSISTANT: "Assistant", PLATFORM: "Naklo", GUEST: "Client", CLIENT: "Client" };
 const PAGE = 50;
 
 /** The platform journal: every sign-in and failed try, who opened the platform pages, and what people did (payments, cancellations, settings). */
@@ -175,7 +175,7 @@ export default function JournalTab({ restaurants }: { restaurants: { id: string;
             </select>
             <select aria-label="Rôle" value={role} onChange={(e) => setRole(e.target.value)} className={fieldCls}>
               <option value="">Tous les rôles</option>
-              {(view === "audit" ? ["OWNER", "WAITER", "KITCHEN", "PLATFORM", "GUEST"] : ["OWNER", "WAITER", "KITCHEN", "SUPER_ADMIN"]).map((r) => (
+              {(view === "audit" ? ["OWNER", "WAITER", "KITCHEN", "PLATFORM", "GUEST"] : ["OWNER", "WAITER", "KITCHEN", "SUPER_ADMIN", "PLATFORM_ASSISTANT"]).map((r) => (
                 <option key={r} value={r}>
                   {ROLE[r]}
                 </option>

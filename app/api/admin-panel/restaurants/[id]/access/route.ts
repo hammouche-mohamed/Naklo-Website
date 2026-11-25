@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/db";
-import { getSessionFromRequest } from "@/lib/auth";
+import { platformAccess } from "@/lib/platformAccess";
 import { randomCode, tempPassword } from "@/lib/credentials";
 import { createNotification } from "@/lib/notifications";
 import { clearLock } from "@/lib/lock";
@@ -12,9 +12,7 @@ import { audit } from "@/lib/audit";
  * Every new secret is generated here and shown ONCE; nothing old is ever readable.
  * (The owner's sign-in password itself is reset with PATCH { resetPassword: true } on the restaurant.)
  */
-async function superOnly(request: NextRequest) {
-  return (await getSessionFromRequest(request))?.role === "SUPER_ADMIN";
-}
+const superOnly = (request: NextRequest) => platformAccess(request, "restaurants_access");
 
 /** The owner's e-mail and the waiter accounts (names only: codes are never shown). */
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -29,7 +27,9 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 }
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  if (!(await superOnly(request))) return NextResponse.json({ error: "Unauthorized", code: "RMG-003" }, { status: 401 });
+  const actorSession = await superOnly(request);
+  if (!actorSession) return NextResponse.json({ error: "Unauthorized", code: "RMG-003" }, { status: 401 });
+  const who = actorSession.name;
   try {
     const { id } = await params;
     const b = await request.json().catch(() => ({}));
@@ -39,14 +39,14 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const endSessions = async (what: string) => {
       await prisma.restaurant.update({ where: { id }, data: { sessionEpoch: { increment: 1 } } });
       clearLock(id);
-      await audit(id, { name: "Naklo", role: "PLATFORM" }, "access.reset", what);
+      await audit(id, { name: who ?? "Naklo", role: "PLATFORM" }, "access.reset", what);
     };
     const tell = (description: string) => createNotification({ restaurantId: id, type: "staff_announcement", title: "Accès modifié par l'équipe Naklo", description, recipientRole: "OWNER" }).catch(() => null);
 
     // the "Gestion" (admin area) password
     if (b.action === "adminPassword") {
       const pw = tempPassword();
-      await prisma.restaurant.update({ where: { id }, data: { adminPassword: await bcrypt.hash(pw, 10) } });
+      await prisma.restaurant.update({ where: { id }, data: { adminPassword: await bcrypt.hash(pw, 10), accessTemp: true } });
       await endSessions("Management password reset");
       await tell("Le mot de passe « Gestion » a été réinitialisé.");
       return NextResponse.json({ success: true, credentials: { "Mot de passe Gestion": pw } });
@@ -68,7 +68,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       };
       if (which !== "waiter") data.kitchenCode = await fresh([r.waiterCode]);
       if (which !== "kitchen") data.waiterCode = await fresh([data.kitchenCode ?? r.kitchenCode]);
-      await prisma.restaurant.update({ where: { id }, data });
+      await prisma.restaurant.update({ where: { id }, data: { ...data, accessTemp: true } });
       await endSessions(`Station codes reset (${which})`);
       await tell(which === "kitchen" ? "Le code cuisine a été changé." : which === "waiter" ? "Le code serveur a été changé." : "Les codes cuisine et serveur ont été changés.");
       return NextResponse.json({ success: true, credentials: { ...(data.kitchenCode ? { "Code cuisine": data.kitchenCode } : {}), ...(data.waiterCode ? { "Code serveur": data.waiterCode } : {}) } });

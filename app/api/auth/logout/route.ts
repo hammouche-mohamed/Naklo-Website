@@ -7,7 +7,7 @@ export async function POST(request: NextRequest) {
   const s = await getSessionFromRequest(request).catch(() => null);
   if (s) {
     if (s.sid) await revokeSessions({ id: s.sid }, "self").catch(() => {});
-    const role = s.role === "SUPER_ADMIN" ? "SUPER_ADMIN" : s.selectedRole === "ADMIN" || s.selectedRole === "RESTAURANT_OWNER" ? "OWNER" : s.selectedRole ?? "OWNER";
+    const role = s.role === "SUPER_ADMIN" || s.role === "PLATFORM_ASSISTANT" ? s.role : s.selectedRole === "ADMIN" || s.selectedRole === "RESTAURANT_OWNER" ? "OWNER" : s.selectedRole ?? "OWNER";
     logAccess({ kind: "logout", email: s.email, restaurantId: s.restaurantId, role, actorName: s.staffName || s.name, headers: request.headers });
   }
   const response = NextResponse.json({ success: true });

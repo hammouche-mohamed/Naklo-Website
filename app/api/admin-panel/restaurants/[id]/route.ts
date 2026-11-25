@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/db";
 import { clearLock } from "@/lib/lock";
 import { audit } from "@/lib/audit";
+import { platformAccess } from "@/lib/platformAccess";
 import { getSessionFromRequest } from "@/lib/auth";
 import { addMonths } from "@/lib/subscription";
 import { tempPassword } from "@/lib/credentials";
@@ -14,12 +15,20 @@ import { tempPassword } from "@/lib/credentials";
  *  { resetPassword: true }           new owner password, returned once
  */
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const session = await getSessionFromRequest(request);
-  if (session?.role !== "SUPER_ADMIN") return NextResponse.json({ error: "Unauthorized", code: "RMG-017" }, { status: 401 });
+  // any platform user may reach this; each FIELD then needs its own permission
+  const session = await platformAccess(request);
+  if (!session) return NextResponse.json({ error: "Unauthorized", code: "RMG-017" }, { status: 401 });
 
   try {
     const { id } = await params;
     const body = await request.json();
+    const denied = (p: "restaurants_edit" | "money" | "grants" | "restaurants_access") => !session.perms.has(p);
+    if (
+      ((body.name !== undefined || body.active !== undefined || body.billingEmail !== undefined) && denied("restaurants_edit")) ||
+      (body.plan !== undefined && denied("money")) ||
+      ((body.extendMonths !== undefined || body.extendDays !== undefined || body.endDate !== undefined) && denied("grants")) ||
+      (body.resetPassword && denied("restaurants_access"))
+    ) return NextResponse.json({ error: "Your account is not allowed to do this.", code: "RMG-032" }, { status: 403 });
     const r = await prisma.restaurant.findUnique({ where: { id }, include: { users: { where: { role: "RESTAURANT_OWNER" } } } });
     if (!r) return NextResponse.json({ error: "Restaurant not found", code: "RMG-018" }, { status: 404 });
 
@@ -65,11 +74,11 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     let credentials: { email: string; password: string } | null = null;
     if (body.resetPassword && r.users[0]) {
       const password = tempPassword();
-      await prisma.user.update({ where: { id: r.users[0].id }, data: { passwordHash: await bcrypt.hash(password, 12) } });
+      await prisma.user.update({ where: { id: r.users[0].id }, data: { passwordHash: await bcrypt.hash(password, 12), passwordTemp: true } });
       credentials = { email: r.users[0].email, password };
       // the old password may be in someone else's hands: end every session signed in before this reset
       await prisma.restaurant.update({ where: { id }, data: { sessionEpoch: { increment: 1 } } });
-      await audit(id, { name: "Naklo", role: "PLATFORM" }, "access.reset", "Owner password reset");
+      await audit(id, { name: session.name ?? "Naklo", role: "PLATFORM" }, "access.reset", "Owner password reset");
     }
 
     const updated = await prisma.restaurant.update({ where: { id }, data });

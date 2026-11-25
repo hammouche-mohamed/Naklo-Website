@@ -23,11 +23,15 @@ export async function GET(request: NextRequest) {
     // The admin password hash and the station codes never go to the browser (codes only to the owner).
     const { adminPassword, kitchenCode, waiterCode, cashierCode, ...safe } = restaurant;
     const isOwner = OWNER_ROLES.includes(session.selectedRole || session.role);
+    // is the owner's sign-in password one the platform team made? (then an alert asks them to change it)
+    const me = isOwner && session.userId ? await prisma.user.findUnique({ where: { id: session.userId }, select: { passwordTemp: true } }) : null;
     return NextResponse.json({
       success: true,
       restaurant: {
         ...safe,
         hasAdminPassword: !!adminPassword,
+        passwordTemp: me?.passwordTemp ?? false,
+        accessTemp: isOwner ? safe.accessTemp : false,
         // Staff stations don't need the access codes
         kitchenCode: isOwner ? kitchenCode : undefined,
         waiterCode: isOwner ? waiterCode : undefined,
@@ -72,6 +76,7 @@ export async function PATCH(request: NextRequest) {
     if (typeof adminPassword === "string" && adminPassword.length > 0) {
       if (adminPassword.length < 8) return NextResponse.json({ error: "Password must be at least 8 characters.", code: "SET-008" }, { status: 400 });
       data.adminPassword = await bcrypt.hash(adminPassword, 10);
+      data.accessTemp = false; // the owner chose it: the "temporary access" alert goes away
     }
 
     if (settings && typeof settings === "object") {

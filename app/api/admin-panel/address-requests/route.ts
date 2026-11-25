@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
+import { platformAccess } from "@/lib/platformAccess";
 import { prisma } from "@/lib/db";
-import { isSuperAdmin, clean } from "@/lib/logFilters";
+import { clean } from "@/lib/logFilters";
 import { audit } from "@/lib/audit";
 import { createNotification } from "@/lib/notifications";
 import { slugStatus, applySlugChange } from "@/lib/address";
@@ -9,7 +10,7 @@ import { slugStatus, applySlugChange } from "@/lib/address";
  *  GET            -> pending requests and the latest decisions.
  *  POST { id, action: "approve" | "reject", note? } */
 export async function GET(request: NextRequest) {
-  if (!(await isSuperAdmin(request))) return NextResponse.json({ error: "Unauthorized", code: "ARQ-001" }, { status: 401 });
+  if (!(await platformAccess(request, "addresses"))) return NextResponse.json({ error: "Unauthorized", code: "ARQ-001" }, { status: 401 });
   const [pending, recent] = await Promise.all([
     prisma.addressRequest.findMany({ where: { status: "pending" }, orderBy: { createdAt: "asc" }, take: 100 }),
     prisma.addressRequest.findMany({ where: { status: { in: ["approved", "rejected"] } }, orderBy: { decidedAt: "desc" }, take: 15 }),
@@ -21,7 +22,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const session = await isSuperAdmin(request);
+  const session = await platformAccess(request, "addresses");
   if (!session) return NextResponse.json({ error: "Unauthorized", code: "ARQ-002" }, { status: 401 });
   const b = await request.json().catch(() => ({}));
   const id = String(b.id ?? "");

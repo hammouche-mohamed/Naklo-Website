@@ -5,6 +5,7 @@ import { Card, PageHeader, useAdmin } from "@/components/admin/AdminShell";
 import ImagePicker from "@/components/admin/ImagePicker";
 import StationsCard from "@/components/admin/StationsCard";
 import AddressCard from "@/components/admin/AddressCard";
+import AccountPasswordCard from "@/components/admin/AccountPasswordCard";
 import { Icon, SButton, useStaffToast } from "@/components/staff/ui";
 import { resetStaffFlags } from "@/lib/staff/flags";
 import { useConfirm, useUnsavedChanges } from "@/lib/confirm";
@@ -367,6 +368,8 @@ export default function SettingsPage() {
         </Card>
 
         <AddressCard />
+
+        <AccountPasswordCard />
       </div>
 
       {/* Sticky save bar */}

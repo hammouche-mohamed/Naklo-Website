@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
-import { isSuperAdmin } from "@/lib/logFilters";
+import { platformAccess } from "@/lib/platformAccess";
 import { audit } from "@/lib/audit";
 import { createNotification } from "@/lib/notifications";
 import { slugProblem, restaurantOrigin } from "@/lib/hosts";
@@ -13,7 +13,7 @@ import { setAddressByPlatform, releaseAddress } from "@/lib/address";
  *   POST { action: "release" }    take the address back: the name is free again, the restaurant is unreachable by name until you set a new one
  */
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  if (!(await isSuperAdmin(request))) return NextResponse.json({ error: "Unauthorized", code: "ADR-120" }, { status: 401 });
+  if (!(await platformAccess(request, "addresses"))) return NextResponse.json({ error: "Unauthorized", code: "ADR-120" }, { status: 401 });
   const { id } = await params;
   const name = (request.nextUrl.searchParams.get("check") ?? "").trim().toLowerCase();
   const r = await prisma.restaurant.findUnique({ where: { id }, select: { slug: true } });
@@ -32,7 +32,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 }
 
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
-  const session = await isSuperAdmin(request);
+  const session = await platformAccess(request, "addresses");
   if (!session) return NextResponse.json({ error: "Unauthorized", code: "ADR-123" }, { status: 401 });
   const { id } = await params;
   const b = await request.json().catch(() => ({}));

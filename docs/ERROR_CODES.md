@@ -9,8 +9,19 @@ Regenerate this file with `npm run errors:list`. Codes are never reused.
 
 | Code | HTTP | Where | What the user sees | What it means / what to do |
 |---|---|---|---|---|
-| `ACC-001` | 401 | admin/access | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
-| `ACC-002` | 403 | admin/access | Forbidden | Signed in but not allowed (wrong role, or the restaurant is locked). |
+| `ACC-001` | 401 | admin/access | Unauthorized | Not signed in (owner changing the sign-in password). |
+| `ACC-001` | 401 | admin/account/password | Unauthorized | Not signed in (owner changing the sign-in password). |
+| `ACC-002` | 403 | admin/access | Forbidden | Only the owner can change the sign-in password. |
+| `ACC-002` | 403 | admin/account/password | Forbidden | Only the owner can change the sign-in password. |
+| `ACC-003` | 429 | admin/account/password | Too many tries. Wait a few minutes. | Too many tries to change the sign-in password: wait 15 minutes. |
+| `ACC-004` | 400 | admin/account/password | Password: at least 8 characters. | The new sign-in password is shorter than 8 characters. |
+| `ACC-005` | 400 | admin/account/password | The new password must be different from the current one. | The new sign-in password is the same as the current one. |
+| `ACC-006` | 403 | admin/account/password | The current password is wrong. | The current password typed is wrong (nothing was changed). |
+| `ACC-020` | 401 | admin-panel/account/password | Unauthorized | Changing the platform password: the session ended. Sign in again. |
+| `ACC-021` | 429 | admin-panel/account/password | Too many tries. Wait a few minutes. | Changing the platform password: too many tries in 15 minutes. Wait. |
+| `ACC-022` | 400 | admin-panel/account/password | Password: at least 8 characters. | The new platform password is shorter than 8 characters. |
+| `ACC-023` | 400 | admin-panel/account/password | The new password must be different from the current one. | The new platform password is the same as the current one. |
+| `ACC-024` | 403 | admin-panel/account/password | The current password is wrong. | The current platform password typed is wrong. |
 
 ## ADD
 
@@ -62,6 +73,21 @@ Regenerate this file with `npm run errors:list`. Codes are never reused.
 | `ARQ-005` | 409 | admin-panel/address-requests | s === "taken" ? "This name was taken in the meantime. Reject the request and tell the owner." : "This name is no longer valid or is reserved. | The requested name was taken or became invalid since the request was made: reject it and tell the owner. |
 | `ARQ-006` | 409 | admin-panel/address-requests | The change could not be applied (the name was just taken). Try again. | The change could not be applied because the name was just taken; the request is back to pending. |
 | `ARQ-007` | 400 | admin-panel/address-requests | Invalid action | Invalid action for an address request. |
+
+## AST
+
+| Code | HTTP | Where | What the user sees | What it means / what to do |
+|---|---|---|---|---|
+| `AST-001` | 401 | admin-panel/assistants | Unauthorized | Listing assistants: only the super admin can. An assistant account tried it. |
+| `AST-002` | 401 | admin-panel/assistants | Unauthorized | Creating an assistant: only the super admin can. |
+| `AST-003` | 400 | admin-panel/assistants | Enter a name. | Assistant form: the name is empty. |
+| `AST-004` | 400 | admin-panel/assistants | Enter a valid e-mail address. | Assistant form: the e-mail is not a valid address. |
+| `AST-005` | 400 | admin-panel/assistants | Password: at least 8 characters. | Assistant form: the typed password is shorter than 8 characters. |
+| `AST-006` | 409 | admin-panel/assistants | This e-mail already has an account. | Assistant form: this e-mail already has an account (any role). |
+| `AST-007` | 401 | admin-panel/assistants | Unauthorized | Changing an assistant: only the super admin can. |
+| `AST-008` | 404 | admin-panel/assistants | Not found | The assistant no longer exists (deleted in another tab). |
+| `AST-009` | 401 | admin-panel/assistants | Unauthorized | Removing an assistant: only the super admin can. |
+| `AST-010` | 404 | admin-panel/assistants | Not found | The assistant to remove no longer exists. |
 
 ## AUD
 
@@ -119,6 +145,7 @@ Regenerate this file with `npm run errors:list`. Codes are never reused.
 | `AUT-042` | 400 | auth/admin-reset/confirm | The code has 6 digits. | Management password reset, step 2: the code is not 6 digits. |
 | `AUT-043` | 400 | auth/admin-reset/confirm | Password: at least 8 characters. | Management password reset, step 2: the new password is shorter than 8 characters. |
 | `AUT-044` | 400 | auth/admin-reset/confirm | This code is wrong or has expired. Ask for a new one. | Management password reset: the code is wrong, used, expired or dead after 5 wrong tries. |
+| `AUT-045` | 403 | auth/login | This account is disabled. Contact the administrator. | A disabled assistant account tried to sign in. Re-enable it in Plateforme > Assistants. |
 
 ## BIL
 
@@ -231,6 +258,7 @@ Regenerate this file with `npm run errors:list`. Codes are never reused.
 | `GWY-006` | 402 | proxy.ts (gateway) | Subscription ended or paused | The restaurant is locked: subscription not paid after the 5-day grace period, or paused. Only the payment page works. Pay (or approve their payment) to unlock. |
 | `GWY-007` | 403 | proxy.ts (gateway) | Select a role first | Signed in but no role chosen yet (after an unlock the owner must pick a role and type the admin password again). |
 | `GWY-008` | 403 | proxy.ts (gateway) | Forbidden | This role is not allowed on this area (e.g. a waiter on an owner page). |
+| `GWY-008` | 403 | proxy.ts (gateway) | Forbidden | This role is not allowed on this area (e.g. a waiter on an owner page). |
 | `GWY-009` | 200 | proxy.ts (gateway) | status === 404 ? "Restaurant not found" : "Restaurant unavailable | A restaurant address (pizza.naklo.dz) has no restaurant behind it, or the path is not served on restaurant addresses (staff and platform pages live on the main domain only). |
 | `GWY-009` | 404 | proxy.ts (gateway) | Not found | A restaurant address (pizza.naklo.dz) has no restaurant behind it, or the path is not served on restaurant addresses (staff and platform pages live on the main domain only). |
 | `GWY-011` | 403 | proxy.ts (gateway) | Access from this address is blocked. | The visitor address is blocked in the platform console (Blocage tab): no page and no API answers it. |
@@ -313,6 +341,12 @@ Regenerate this file with `npm run errors:list`. Codes are never reused.
 |---|---|---|---|---|
 | `LOG-001` | 401 | admin-panel/logs | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
 
+## MEP
+
+| Code | HTTP | Where | What the user sees | What it means / what to do |
+|---|---|---|---|---|
+| `MEP-001` | 401 | admin-panel/me | Unauthorized | The console asked who is signed in, but the session ended or the assistant was disabled. Sign in again. |
+
 ## MNU
 
 | Code | HTTP | Where | What the user sees | What it means / what to do |
@@ -359,7 +393,7 @@ Regenerate this file with `npm run errors:list`. Codes are never reused.
 | `NTF-001` | 401 | admin/notifications | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
 | `NTF-002` | 500 | admin/notifications | Server error | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
 | `NTF-003` | 401 | admin/notifications | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
-| `NTF-004` | 400 | admin/notifications | Sign in with your waiter account to take this. | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `NTF-004` | 400 | admin/notifications | Only the floor and the kitchen take tasks. | The request was incomplete or invalid. Ask what they typed; fix the data. |
 | `NTF-005` | 404 | admin/notifications | Not found | The thing no longer exists (deleted, or wrong restaurant). |
 | `NTF-006` | 409 | admin/notifications | A colleague already took this. | A conflict: it was already done, already used, or the state changed meanwhile. |
 | `NTF-007` | 400 | admin/notifications | Invalid request | The request was incomplete or invalid. Ask what they typed; fix the data. |
@@ -371,6 +405,7 @@ Regenerate this file with `npm run errors:list`. Codes are never reused.
 | `NTF-013` | 401 | admin/notifications | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
 | `NTF-014` | 500 | admin/notifications | Server error | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
 | `NTF-015` | 500 | admin/notifications | message | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
+| `NTF-016` | 409 | admin/notifications | You did not take this one. | Someone tried to give back a task that this device did not take (only the device that took it can give it back). |
 
 ## ONB
 
@@ -425,6 +460,8 @@ Regenerate this file with `npm run errors:list`. Codes are never reused.
 | `ORD-038` | 400 | orders | … can't be removed from …. | The request was incomplete or invalid. Ask what they typed; fix the data. |
 | `ORD-039` | 500 | orders | Server error | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
 | `ORD-040` | 409 | orders | This table is switched off for now. Please ask the staff. | The table is switched off: the restaurant's plan allows fewer tables than it has, and this one is among the newest. It works again after an upgrade. |
+| `ORD-041` | 400 | orders | Unknown status. | The order history was asked for with a status that does not exist (new, preparing, ready, completed, cancelled). |
+| `ORD-042` | 400 | orders | Dates must look like 2026-11-23. | The order history was asked for with a date that is not written YYYY-MM-DD. |
 
 ## PAY
 
@@ -566,6 +603,7 @@ Regenerate this file with `npm run errors:list`. Codes are never reused.
 | `RMG-029` | 400 | admin-panel/restaurants | This email already has an account. | The request was incomplete or invalid. Ask what they typed; fix the data. |
 | `RMG-030` | 400 | admin-panel/restaurants | Create a plan first. | The request was incomplete or invalid. Ask what they typed; fix the data. |
 | `RMG-031` | 500 | admin-panel/restaurants | Server error | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
+| `RMG-032` | 403 | admin-panel/restaurants/[id] | Your account is not allowed to do this. | An assistant tried to change something its rights do not cover (plan, extension, reset or edit). Tick the right in Plateforme > Assistants, or do it yourself. |
 
 ## RST
 

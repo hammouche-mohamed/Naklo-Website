@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
+import { platformAccess } from "@/lib/platformAccess";
 import { prisma } from "@/lib/db";
-import { clampInt, clean, isSuperAdmin } from "@/lib/logFilters";
+import { clampInt, clean} from "@/lib/logFilters";
 
 /** Traffic per restaurant over the last N days (menu views, orders, sign-ins) plus the day-by-day total.  ?days=7|30|90 ?q= */
 export async function GET(request: NextRequest) {
-  if (!(await isSuperAdmin(request))) return NextResponse.json({ error: "Unauthorized", code: "TRF-001" }, { status: 401 });
+  if (!(await platformAccess(request, "traffic"))) return NextResponse.json({ error: "Unauthorized", code: "TRF-001" }, { status: 401 });
   const sp = request.nextUrl.searchParams;
   const days = clampInt(sp.get("days"), 7, 1, 90), q = clean(sp.get("q"));
   const since = new Date(Date.now() - (days - 1) * 86_400_000).toISOString().slice(0, 10);

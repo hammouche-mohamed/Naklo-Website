@@ -3,7 +3,7 @@ import { prisma } from "@/lib/db";
 import { getValidatedSession } from "@/lib/auth";
 import { createNotification } from "@/lib/notifications";
 
-type Scope = { restaurantId: string; staffId?: string; roleKey: "OWNER" | "WAITER" | "KITCHEN"; where: Record<string, unknown> };
+type Scope = { restaurantId: string; staffId?: string; sid?: string; staff: boolean; roleKey: "OWNER" | "WAITER" | "KITCHEN"; where: Record<string, unknown> };
 
 /**
  * Who is asking and which notifications are theirs. Read and "removed" are kept per role (owner / waiter / kitchen),
@@ -27,16 +27,24 @@ async function scope(request: NextRequest): Promise<Scope | null> {
     } else {
       and.push({ recipientRole: null });
     }
-    if (effectiveRole === "WAITER") {
-      // A waiter sees what is for everybody or for them, and no longer sees what a colleague already took
-      const me = session.staffId;
-      and.push({ OR: me ? [{ targetStaffId: null }, { targetStaffId: me }] : [{ targetStaffId: null }] });
-      and.push({ OR: me ? [{ claimedById: null }, { claimedById: me }] : [{ claimedById: null }] });
-    }
+    // Tasks belong to a ROLE: any waiter (or kitchen screen) can do them. Once somebody takes one, the others stop seeing it,
+    // until that person signs out / is cut off / goes quiet without finishing it (releaseDeadClaims), and then it shows again.
+    and.push({ OR: session.sid ? [{ claimedBySid: null }, { claimedBySid: session.sid }] : [{ claimedBySid: null }] });
   }
   const where: Record<string, unknown> = { restaurantId: session.restaurantId, AND: and };
   if (!isOwnerOrAdmin) where.type = { not: "staff_login" };
-  return { restaurantId: session.restaurantId, staffId: session.staffId, roleKey, where };
+  return { restaurantId: session.restaurantId, staffId: session.staffId, sid: session.sid, staff: !isOwnerOrAdmin, roleKey, where };
+}
+
+/** A task taken by a session that is no longer signed in (signed out, cut off by the owner, or quiet for 10 minutes) goes back to everybody. */
+async function releaseDeadClaims(restaurantId: string) {
+  const held = await prisma.notification.findMany({ where: { restaurantId, claimedBySid: { not: null } }, select: { claimedBySid: true }, distinct: ["claimedBySid"] });
+  if (!held.length) return;
+  const sids = held.map((h) => h.claimedBySid as string);
+  const alive = await prisma.authSession.findMany({ where: { id: { in: sids }, revokedAt: null, lastSeenAt: { gt: new Date(Date.now() - 10 * 60_000) } }, select: { id: true } });
+  const ok = new Set(alive.map((a) => a.id));
+  const dead = sids.filter((s) => !ok.has(s));
+  if (dead.length) await prisma.notification.updateMany({ where: { restaurantId, claimedBySid: { in: dead } }, data: { claimedBySid: null, claimedById: null, claimedAt: null } });
 }
 
 const add = (csv: string, role: string) => (csv.includes(`,${role},`) ? csv : `${csv || ","}${role},`);
@@ -45,11 +53,14 @@ export async function GET(request: NextRequest) {
   try {
     const sc = await scope(request);
     if (!sc) return NextResponse.json({ error: "Unauthorized", code: "NTF-001" }, { status: 401 });
+    await releaseDeadClaims(sc.restaurantId).catch(() => {});
     const rows = await prisma.notification.findMany({ where: sc.where, orderBy: { createdAt: "desc" }, take: 50 });
-    const notifications = rows.map(({ readRoles, hiddenRoles, read, ...n }) => {
+    const notifications = rows.map(({ readRoles, hiddenRoles, read, claimedBySid, targetStaffId, ...n }) => {
       void hiddenRoles;
       void read;
-      return { ...n, read: readRoles.includes(`,${sc.roleKey},`) };
+      void targetStaffId;
+      // the person's own device is told "you took it"; nobody gets another device's session id
+      return { ...n, read: readRoles.includes(`,${sc.roleKey},`), claimedByMe: !!claimedBySid && claimedBySid === sc.sid };
     });
     return NextResponse.json({ success: true, notifications });
   } catch (error) {
@@ -65,18 +76,25 @@ export async function PATCH(request: NextRequest) {
     const body = await request.json();
     const { id, markAll } = body;
 
-    // "I'll take care of it": the first waiter to claim wins, the others stop seeing it
+    // "I'll take care of it": the first one to claim wins, the others stop seeing it. Any waiter / kitchen screen can, with a personal account or not.
     if (id && body.claim) {
-      const me = sc.staffId;
-      if (!me) return NextResponse.json({ error: "Sign in with your waiter account to take this.", code: "NTF-004" }, { status: 400 });
-      const n = await prisma.notification.findFirst({ where: { id, restaurantId: sc.restaurantId } });
+      if (!sc.staff || !sc.sid) return NextResponse.json({ error: "Only the floor and the kitchen take tasks.", code: "NTF-004" }, { status: 400 });
+      await releaseDeadClaims(sc.restaurantId).catch(() => {});
+      const n = await prisma.notification.findFirst({ where: { ...sc.where, id } as never });
       if (!n) return NextResponse.json({ error: "Not found", code: "NTF-005" }, { status: 404 });
-      const res = await prisma.notification.updateMany({ where: { id, restaurantId: sc.restaurantId, claimedById: null }, data: { claimedById: me, claimedAt: new Date() } });
-      if (res.count === 0 && n.claimedById !== me) {
+      const res = await prisma.notification.updateMany({ where: { id, restaurantId: sc.restaurantId, claimedBySid: null }, data: { claimedBySid: sc.sid, claimedById: sc.staffId ?? null, claimedAt: new Date() } });
+      if (res.count === 0 && n.claimedBySid !== sc.sid) {
         return NextResponse.json({ error: "A colleague already took this.", code: "NTF-006", taken: true }, { status: 409 });
       }
-      if (n.tableId) await prisma.table.updateMany({ where: { id: n.tableId, restaurantId: sc.restaurantId }, data: { waiterId: me } });
+      // the person looking after a table is seen by everybody on that table (only when they have a personal account)
+      if (n.tableId && sc.staffId) await prisma.table.updateMany({ where: { id: n.tableId, restaurantId: sc.restaurantId }, data: { waiterId: sc.staffId } });
       return NextResponse.json({ success: true });
+    }
+
+    // "I cannot do it after all": give the task back to everybody
+    if (id && body.release) {
+      const r = await prisma.notification.updateMany({ where: { id, restaurantId: sc.restaurantId, claimedBySid: sc.sid ?? "-" }, data: { claimedBySid: null, claimedById: null, claimedAt: null } });
+      return r.count ? NextResponse.json({ success: true }) : NextResponse.json({ error: "You did not take this one.", code: "NTF-016" }, { status: 409 });
     }
 
     if (!markAll && !id) return NextResponse.json({ error: "Invalid request", code: "NTF-007" }, { status: 400 });

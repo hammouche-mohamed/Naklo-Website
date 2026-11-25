@@ -24,8 +24,11 @@ const TYPE_TITLE: Record<string, StaffKey> = { waiter_call: "waiterCall", order_
 export default function AlertsView() {
   const { t, time } = useStaffT();
   const toast = useStaffToast();
-  const { notifications, unread, loaded, soundOn, volume, setSoundOn, setVolume, markRead, claim, clearAll, remove } = useAlerts();
-  const { staffId } = useStaffFlags();
+  const { notifications, unread, loaded, soundOn, volume, setSoundOn, setVolume, markRead, claim, release, clearAll, remove } = useAlerts();
+  const { role } = useStaffFlags();
+  const { lang } = useStaffT();
+  const giveBack = lang === "ar" ? "إرجاع للجميع" : lang === "en" ? "Give back" : "Rendre";
+  const staffRole = role === "WAITER" || role === "KITCHEN" || role === "CASHIER"; // the owner does not take tasks
   const [confirmClear, setConfirmClear] = useState(false);
   const [busy, setBusy] = useState(false);
 
@@ -123,8 +126,8 @@ export default function AlertsView() {
         <ul className="mt-6 divide-y divide-s-line border-y border-s-line">
           {notifications.map((n, idx) => {
             const urgent = URGENT.has(n.type) && !n.read;
-            const claimable = !!staffId && URGENT.has(n.type) && !n.read && !n.claimedById;
-            const mine = !!staffId && n.claimedById === staffId;
+            const claimable = staffRole && URGENT.has(n.type) && !n.read && !n.claimedById && !n.claimedByMe;
+            const mine = staffRole && !!n.claimedByMe;
             return (
               <li key={n.id} style={{ "--i": idx } as React.CSSProperties} className="a-rise relative">
                 <button
@@ -168,9 +171,14 @@ export default function AlertsView() {
                         {t("takeIt")}
                       </SButton>
                     ) : (
-                      <span className="flex items-center gap-1.5 text-[13px] text-s-free">
-                        <Icon name="check_circle" size={16} />
-                        {t("takenByYou")}
+                      <span className="flex items-center gap-3 text-[13px] text-s-free">
+                        <span className="flex items-center gap-1.5">
+                          <Icon name="check_circle" size={16} />
+                          {t("takenByYou")}
+                        </span>
+                        <button type="button" onClick={() => release(n.id)} className="text-s-ink-3 underline underline-offset-2 hover:text-s-ink">
+                          {giveBack}
+                        </button>
                       </span>
                     )}
                   </div>

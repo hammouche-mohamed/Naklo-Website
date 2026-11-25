@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { clientIp } from "@/lib/rateLimit";
-import { clampInt, clean, isSuperAdmin } from "@/lib/logFilters";
+import { clampInt, clean } from "@/lib/logFilters";
+import { platformAccess } from "@/lib/platformAccess";
 import { activeSince, revokeSessions } from "@/lib/sessions";
 import { refreshBlocked, securityRecipients, urgentEmail, parseCidr, rangeHas } from "@/lib/security";
 import { getPlatformSettings } from "@/lib/platform";
@@ -14,8 +15,9 @@ const RANK = { critical: 3, high: 2, medium: 1, low: 0 } as const;
  * POST { action }: ack | ackAll | block | unblock | revoke | revokeUser | setEmail | test
  */
 export async function GET(request: NextRequest) {
-  if (!(await isSuperAdmin(request))) return NextResponse.json({ error: "Unauthorized", code: "SEC-001" }, { status: 401 });
   const sp = request.nextUrl.searchParams;
+  const viewer = await platformAccess(request, sp.get("only") === "blocked" ? "blocking" : "security");
+  if (!viewer) return NextResponse.json({ error: "Unauthorized", code: "SEC-001" }, { status: 401 });
   if (sp.get("only") === "blocked") return NextResponse.json({ blocked: await prisma.blockedIp.findMany({ where: { until: { gt: new Date() } }, orderBy: { createdAt: "desc" }, take: 500 }), yourIp: clientIp(request.headers) });
   const open = await prisma.securityAlert.findMany({ where: { status: "open" }, select: { severity: true } });
   const counts = { open: open.length, critical: open.filter((a) => a.severity === "critical").length, high: open.filter((a) => a.severity === "high").length };
@@ -37,13 +39,15 @@ export async function GET(request: NextRequest) {
   ]);
   const alerts = alertsRaw.sort((a, b) => RANK[b.severity as keyof typeof RANK] - RANK[a.severity as keyof typeof RANK] || b.updatedAt.getTime() - a.updatedAt.getTime());
   const sessions = sessionsRaw.filter((s) => s.lastSeenAt >= activeSince(s.role));
-  return NextResponse.json({ counts, alerts, blocked, sessions, emailTo: recipients, securityEmail: settings.securityEmail ?? "" });
+  return NextResponse.json({ counts, alerts, blocked: viewer.perms.has("blocking") ? blocked : [], sessions, emailTo: recipients, securityEmail: settings.securityEmail ?? "" });
 }
 
 export async function POST(request: NextRequest) {
-  const session = await isSuperAdmin(request);
-  if (!session) return NextResponse.json({ error: "Unauthorized", code: "SEC-002" }, { status: 401 });
   const body = await request.json().catch(() => ({}));
+  // acknowledging needs "security", blocking needs "blocking"; ending sessions, the alert e-mail and the test are the super admin only
+  const need = body.action === "ack" || body.action === "ackAll" ? "security" : body.action === "block" || body.action === "unblock" ? "blocking" : "super";
+  const session = await platformAccess(request, need);
+  if (!session) return NextResponse.json({ error: "Unauthorized", code: "SEC-002" }, { status: 401 });
   const actor = { name: session.name ?? "Super admin", role: "PLATFORM" as const };
 
   try {

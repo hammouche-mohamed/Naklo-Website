@@ -55,7 +55,7 @@ const SEV = {
   medium: { label: "MOYEN", cls: "bg-s-hover text-s-ink", ring: "border-s-line" },
   low: { label: "FAIBLE", cls: "bg-s-hover text-s-ink-2", ring: "border-s-line" },
 } as const;
-const ROLE: Record<string, string> = { OWNER: "Propriétaire", WAITER: "Serveur", KITCHEN: "Cuisine", SUPER_ADMIN: "Super admin" };
+const ROLE: Record<string, string> = { OWNER: "Propriétaire", WAITER: "Serveur", KITCHEN: "Cuisine", SUPER_ADMIN: "Super admin", PLATFORM_ASSISTANT: "Assistant" };
 
 async function post(body: Record<string, unknown>) {
   const r = await fetch("/api/admin-panel/security", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });

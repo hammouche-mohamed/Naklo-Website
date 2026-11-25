@@ -10,7 +10,7 @@ export type Actor = { name: string; role: "OWNER" | "WAITER" | "CASHIER" | "KITC
 
 export function actorOf(session: Pick<SessionPayload, "name" | "role" | "selectedRole" | "staffName"> | null | undefined): Actor {
   if (!session) return { name: "Guest", role: "GUEST" };
-  const role = session.role === "SUPER_ADMIN" ? "PLATFORM" : session.selectedRole === "WAITER" ? "WAITER" : session.selectedRole === "CASHIER" ? "CASHIER" : session.selectedRole === "KITCHEN" ? "KITCHEN" : "OWNER";
+  const role = session.role === "SUPER_ADMIN" || session.role === "PLATFORM_ASSISTANT" ? "PLATFORM" : session.selectedRole === "WAITER" ? "WAITER" : session.selectedRole === "CASHIER" ? "CASHIER" : session.selectedRole === "KITCHEN" ? "KITCHEN" : "OWNER";
   return { name: session.staffName || session.name || role, role };
 }
 

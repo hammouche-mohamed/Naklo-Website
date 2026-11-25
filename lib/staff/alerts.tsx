@@ -14,6 +14,8 @@ export interface StaffNotification {
   createdAt: string;
   tableId?: string | null;
   claimedById?: string | null;
+  /** this very device took the task */
+  claimedByMe?: boolean;
 }
 
 interface AlertsCtx {
@@ -28,6 +30,8 @@ interface AlertsCtx {
   markRead: (id?: string) => Promise<boolean>;
   /** waiter accounts: take a task so colleagues stop seeing it. Returns "ok" | "taken" | "error". */
   claim: (id: string) => Promise<"ok" | "taken" | "error">;
+  /** give a task back to everybody */
+  release: (id: string) => Promise<boolean>;
   clearAll: () => Promise<boolean>;
   /** remove one alert from my own list (others keep theirs) */
   remove: (id: string) => Promise<boolean>;
@@ -127,6 +131,19 @@ export function AlertsProvider({ role, children }: { role: "WAITER" | "KITCHEN" 
     [refresh]
   );
 
+  const release = useCallback(
+    async (id: string) => {
+      try {
+        const res = await fetch("/api/admin/notifications", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, release: true }) });
+        await refresh();
+        return res.ok;
+      } catch {
+        return false;
+      }
+    },
+    [refresh]
+  );
+
   const remove = useCallback(
     async (id: string) => {
       setNotifications((list) => list.filter((n) => n.id !== id));
@@ -178,6 +195,7 @@ export function AlertsProvider({ role, children }: { role: "WAITER" | "KITCHEN" 
         refresh,
         markRead,
         claim,
+        release,
         clearAll,
         remove,
       }}

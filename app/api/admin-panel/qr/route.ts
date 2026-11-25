@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
+import { platformAccess } from "@/lib/platformAccess";
 import { prisma } from "@/lib/db";
-import { isSuperAdmin, clean } from "@/lib/logFilters";
+import { clean } from "@/lib/logFilters";
 import { audit } from "@/lib/audit";
 import { createNotification } from "@/lib/notifications";
 import { qrCodeProblem, qrKey } from "@/lib/tableQr";
@@ -11,7 +12,7 @@ import { qrCodeProblem, qrKey } from "@/lib/tableQr";
  *   POST { tableId, code } give a table a new typed code: the link becomes /scan/<code> and the old link stops working.
  */
 export async function GET(request: NextRequest) {
-  if (!(await isSuperAdmin(request))) return NextResponse.json({ error: "Unauthorized", code: "QRI-001" }, { status: 401 });
+  if (!(await platformAccess(request, "qr"))) return NextResponse.json({ error: "Unauthorized", code: "QRI-001" }, { status: 401 });
   const restaurantId = clean(request.nextUrl.searchParams.get("restaurantId"), 40);
   if (!restaurantId) return NextResponse.json({ error: "Choose a restaurant.", code: "QRI-002" }, { status: 400 });
   const restaurant = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { id: true, name: true, slug: true } });
@@ -23,7 +24,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const session = await isSuperAdmin(request);
+  const session = await platformAccess(request, "qr");
   if (!session) return NextResponse.json({ error: "Unauthorized", code: "QRI-004" }, { status: 401 });
   const b = await request.json().catch(() => ({}));
   const code = clean(b.code, 80).toLowerCase();
