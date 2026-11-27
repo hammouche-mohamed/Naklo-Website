@@ -193,7 +193,7 @@ export default function PacksPage() {
             </button>
           </div>
           <div className="flex flex-1 flex-col gap-5 overflow-y-auto px-6 py-6">
-            <ImagePicker label={t("photo")} value={form.image} onChange={(image) => setForm((f) => ({ ...f, image }))} labels={imgLabels} onError={(m) => toast.show(m, "error")} />
+            <ImagePicker studio label={t("photo")} value={form.image} onChange={(image) => setForm((f) => ({ ...f, image }))} labels={imgLabels} onError={(m) => toast.show(m, "error")} />
 
             <label className="flex flex-col gap-1.5 text-[13px] text-s-ink-2">
               {t("packName")}

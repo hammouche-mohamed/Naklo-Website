@@ -289,7 +289,7 @@ export default function DishEditor({
 
         <div className="min-h-0 flex-1 overflow-y-auto" style={{ overscrollBehavior: "contain" }}>
           <div className="grid gap-5 px-6 py-6 sm:grid-cols-[200px_1fr]">
-            <ImagePicker label={t("photo")} value={image} onChange={setImage} labels={imgLabels} aspect="aspect-square" onError={(m) => notify(m, "error")} />
+            <ImagePicker studio label={t("photo")} value={image} onChange={setImage} labels={imgLabels} aspect="aspect-square" onError={(m) => notify(m, "error")} />
             <div className="flex flex-col gap-4">
               <label className="flex flex-col gap-1.5 text-[13px] text-s-ink-2">
                 {t("dishName")}

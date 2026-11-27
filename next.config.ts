@@ -41,6 +41,18 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false, // do not advertise the framework
+  // the dish photo background tool (lib/subjectModel.ts) loads its engine and model at run time, from a separate thread:
+  // they must be shipped with that route on hosts that pack each route on its own
+  outputFileTracingIncludes: {
+    "/api/admin/photo-background": [
+      "./models/u2netp.onnx",
+      "./node_modules/onnxruntime-web/package.json",
+      "./node_modules/onnxruntime-web/dist/ort.node.min.js",
+      "./node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.{wasm,mjs}",
+      "./node_modules/onnxruntime-common/package.json",
+      "./node_modules/onnxruntime-common/dist/cjs/**/*",
+    ],
+  },
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },

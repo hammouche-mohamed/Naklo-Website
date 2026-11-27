@@ -487,6 +487,19 @@ Regenerate this file with `npm run errors:list`. Codes are never reused.
 | `PCK-005` | 400 | admin/packs | c.error | The request was incomplete or invalid. Ask what they typed; fix the data. |
 | `PCK-006` | 400 | admin/packs | c.error | The request was incomplete or invalid. Ask what they typed; fix the data. |
 
+## PHB
+
+| Code | HTTP | Where | What the user sees | What it means / what to do |
+|---|---|---|---|---|
+| `PHB-001` | 401 | admin/photo-background | Unauthorized | Dish photo background: the owner's session ended. Sign in again. |
+| `PHB-002` | 403 | admin/photo-background | Forbidden | Dish photo background: only the owner area can use it. |
+| `PHB-003` | 429 | admin/photo-background | Too many photos in a row. Wait a few minutes. | Dish photo background: more than 40 photos in 10 minutes for this restaurant. Wait a few minutes. |
+| `PHB-004` | 400 | admin/photo-background | Unexpected data. | Dish photo background: the app sent data of the wrong size (an old page still open). Reload the page. |
+| `PHB-005` | 400 | admin/photo-background | Unexpected data. | Dish photo background: the data received was cut short. Check the connection and try again. |
+| `PHB-006` | 422 | admin/photo-background | No dish found in this photo. | Dish photo background: no dish was recognised. Use a photo where the plate is clearly visible. |
+| `PHB-007` | 503 | admin/photo-background | Other photos are being processed. Try again in a moment. | Dish photo background: several photos are already waiting. Try again in a moment. |
+| `PHB-008` | 500 | admin/photo-background | The photo could not be processed. | Dish photo background failed on the server. Look for [PHOTO_BACKGROUND] in the log; check that models/u2netp.onnx and onnxruntime-web are deployed and that the server has enough memory. |
+
 ## PLN
 
 | Code | HTTP | Where | What the user sees | What it means / what to do |

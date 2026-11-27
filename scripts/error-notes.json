@@ -177,5 +177,13 @@
  "ACC-021": "Changing the platform password: too many tries in 15 minutes. Wait.",
  "ACC-022": "The new platform password is shorter than 8 characters.",
  "ACC-023": "The new platform password is the same as the current one.",
- "ACC-024": "The current platform password typed is wrong."
+ "ACC-024": "The current platform password typed is wrong.",
+ "PHB-001": "Dish photo background: the owner's session ended. Sign in again.",
+ "PHB-002": "Dish photo background: only the owner area can use it.",
+ "PHB-003": "Dish photo background: more than 40 photos in 10 minutes for this restaurant. Wait a few minutes.",
+ "PHB-004": "Dish photo background: the app sent data of the wrong size (an old page still open). Reload the page.",
+ "PHB-005": "Dish photo background: the data received was cut short. Check the connection and try again.",
+ "PHB-006": "Dish photo background: no dish was recognised. Use a photo where the plate is clearly visible.",
+ "PHB-007": "Dish photo background: several photos are already waiting. Try again in a moment.",
+ "PHB-008": "Dish photo background failed on the server. Look for [PHOTO_BACKGROUND] in the log; check that models/u2netp.onnx and onnxruntime-web are deployed and that the server has enough memory."
 }

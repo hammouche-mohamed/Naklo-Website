@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { Icon } from "@/components/staff/ui";
+import EnhancePhoto from "@/components/admin/EnhancePhoto";
 
 /** Downscale in the browser so a 4 MB phone photo is stored as a ~100-300 KB WebP (photos live in the database, so every KB counts). */
 async function shrink(file: File, max = 1280): Promise<Blob> {
@@ -19,7 +20,12 @@ async function shrink(file: File, max = 1280): Promise<Blob> {
     out = await new Promise<Blob | null>((res) => canvas.toBlob(res, "image/webp", q));
     if (out && out.size <= 400 * 1024) break;
   }
-  return out && out.size < file.size ? out : file;
+  // the original is kept when it is already lighter, but only if it really is a format the server takes:
+  // an AVIF or HEIC photo (even one named .png) must go as the converted copy
+  const head = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+  const text = String.fromCharCode(...head);
+  const accepted = (head[0] === 0xff && head[1] === 0xd8) || (head[0] === 0x89 && head[1] === 0x50) || (text.startsWith("RIFF") && text.slice(8, 12) === "WEBP");
+  return out && (out.size < file.size || !accepted) ? out : file;
 }
 
 export async function uploadImage(file: File): Promise<string> {
@@ -40,6 +46,7 @@ export default function ImagePicker({
   aspect = "aspect-[4/3]",
   labels,
   onError,
+  studio = false,
 }: {
   value: string | null | undefined;
   onChange: (url: string | null) => void;
@@ -48,6 +55,8 @@ export default function ImagePicker({
   aspect?: string;
   labels: { change: string; remove: string };
   onError?: (msg: string) => void;
+  /** dish photos: offer to put the plate on a clean background */
+  studio?: boolean;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
@@ -101,6 +110,8 @@ export default function ImagePicker({
         )}
         {hint && <span className="ms-auto text-[11px] text-s-ink-3">{hint}</span>}
       </div>
+      {/* only photos stored by the app can be read back by the page, so only those can be enhanced */}
+      {studio && value?.startsWith("/") && <EnhancePhoto value={value} onChange={onChange} upload={uploadImage} onBusy={setBusy} onError={onError} />}
       <input ref={input} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" tabIndex={-1} aria-label={label} onChange={(e) => pick(e.target.files?.[0])} />
     </div>
   );

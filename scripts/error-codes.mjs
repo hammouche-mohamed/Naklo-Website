@@ -13,7 +13,7 @@ const AREAS = {
   "admin/access": "ACC", "admin-panel/logs": "LOG", "admin-panel/money": "MNY", "admin-panel/traffic": "TRF",
   "admin/addons": "ADD", "admin/audit": "AUD", "admin/branches": "BRN", "admin/cash": "CSH", "admin/customers": "CUS",
   "admin/dashboard": "DSH", "admin/ingredients": "ING", "admin/inventory": "INV", "admin/inventory-usage": "INV", "admin/menu": "MNU",
-  "admin/notifications": "NTF", "admin/onboarding": "ONB", "admin/packs": "PCK", "admin/promotions": "PRM", "admin/reservations": "RSV",
+  "admin/notifications": "NTF", "admin/photo-background": "PHB", "admin/onboarding": "ONB", "admin/packs": "PCK", "admin/promotions": "PRM", "admin/reservations": "RSV",
   "admin/reviews": "REV", "admin/settings": "SET", "admin/stations": "STN", "admin/subscription": "SUB", "admin/support": "SUP",
   "admin/tables": "TBL", "admin/upload": "UPL", "admin/waiters": "STF",
   "admin-panel/backups": "BKP", "admin-panel/dashboard": "PLT", "admin-panel/errors": "PLT", "admin-panel/invoices": "PAY",
