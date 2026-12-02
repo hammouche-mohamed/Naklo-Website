@@ -1,24 +1,61 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { Icon } from "@/components/staff/ui";
 import { dismissRejected, useOutbox } from "@/lib/offline/outbox";
+import { installNetWatch, useTrouble } from "@/lib/offline/netWatch";
 import { useStaffT } from "@/lib/staff/i18n";
+
+// started when this file loads, before any screen asks for its data, so the first calls are watched too
+installNetWatch();
 
 /** Thin status strip under the header: offline, sending queued actions, all sent, or refused actions. */
 export default function ConnectionBanner() {
   const { t } = useStaffT();
   const { online, pending, sending, rejected, justSent } = useOutbox();
+  const trouble = useTrouble();
+  // sent back here from a page this role may not open (see proxy.ts): say so once, then clean the address
+  const [pageDenied, setPageDenied] = useState(false);
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    if (q.get("denied") !== "1") return;
+    setPageDenied(true);
+    q.delete("denied");
+    const rest = q.toString();
+    window.history.replaceState(null, "", window.location.pathname + (rest ? `?${rest}` : ""));
+    const id = setTimeout(() => setPageDenied(false), 9000);
+    return () => clearTimeout(id);
+  }, []);
 
   let tone: "warn" | "info" | "ok" | "error" | null = null;
   let text = "";
   let icon = "cloud_off";
-  if (rejected > 0) {
+  let action: { label: string; run: () => void } | null = null;
+  if (trouble === "expired") {
+    tone = "error";
+    text = t("sessionExpired");
+    icon = "lock_clock";
+    action = { label: t("signInAgain"), run: () => window.location.assign("/login?expired=1") };
+  } else if (rejected > 0) {
     tone = "error";
     text = t("queueRejected", { n: rejected });
     icon = "error";
   } else if (!online) {
     tone = "warn";
     text = pending > 0 ? `${t("offlineBanner")} ${t("offlineQueued", { n: pending })}` : t("offlineBanner");
+  } else if (trouble === "server") {
+    tone = "warn";
+    text = t("serverTrouble");
+    icon = "warning";
+    action = { label: t("reloadPage"), run: () => window.location.reload() };
+  } else if (pageDenied) {
+    tone = "error";
+    text = t("pageDenied");
+    icon = "block";
+  } else if (trouble === "denied") {
+    tone = "error";
+    text = t("accessDenied");
+    icon = "block";
   } else if (pending > 0) {
     tone = "info";
     text = t("sendingQueue", { n: pending });
@@ -43,7 +80,12 @@ export default function ConnectionBanner() {
       <div className="mx-auto flex max-w-[90rem] items-center gap-3 px-4 py-2 text-[13px] md:px-6">
         <Icon name={icon} size={18} className={iconCls} />
         <span className="min-w-0 flex-1">{text}</span>
-        {tone === "error" && (
+        {action && (
+          <button type="button" onClick={action.run} className="shrink-0 rounded-[8px] border border-current px-3 py-1 text-[13px] font-medium hover:bg-s-hover">
+            {action.label}
+          </button>
+        )}
+        {tone === "error" && rejected > 0 && (
           <button type="button" onClick={dismissRejected} aria-label="OK" className="grid h-7 w-7 place-items-center rounded-full hover:bg-s-hover">
             <Icon name="close" size={16} />
           </button>

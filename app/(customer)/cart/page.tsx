@@ -169,7 +169,8 @@ export default function CartPage() {
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        throw new Error(data.error);
+        // what the server says (closed, dish gone...) is shown as it is; anything else is a connection problem
+        throw Object.assign(new Error(typeof data.error === "string" ? data.error : ""), { fromServer: true });
       }
       const data = await res.json();
       try {
@@ -185,7 +186,8 @@ export default function CartPage() {
     } catch (err) {
       setPlacing(false);
       setConfirmOpen(false);
-      toast.show(err instanceof Error && err.message ? err.message : t("orderFailed"), "error");
+      // a browser's own wording ("Failed to fetch") means nothing to a guest: say the order did not go through
+      toast.show(err instanceof Error && (err as { fromServer?: boolean }).fromServer && err.message ? err.message : t("orderFailed"), "error");
     }
   };
 

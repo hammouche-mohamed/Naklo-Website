@@ -114,7 +114,7 @@ export default function CustomersPage() {
         <div className="mt-6 h-40 animate-pulse rounded-[16px] bg-s-surface" aria-busy="true" />
       ) : data.customers.length === 0 ? (
         <div className="mt-6">
-          <Empty icon="groups" title={t("custNone")} body={t("custNoneBody")} />
+          {q.trim() ? <Empty icon="search_off" title={t("ingNoMatch")} /> : <Empty icon="groups" title={t("custNone")} body={t("custNoneBody")} />}
         </div>
       ) : (
         <ul className="mt-5 divide-y divide-s-line overflow-hidden rounded-[14px] border border-s-line bg-s-surface">

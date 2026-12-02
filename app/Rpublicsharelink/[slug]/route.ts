@@ -23,8 +23,9 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   url.search = "";
   if (url.hostname === "0.0.0.0") url.hostname = "localhost";
 
+  // a guest who scanned a wrong or old link is told so (and a closed account says "unavailable"), not dropped on the marketing site
   if (!restaurant || !restaurant.active || restaurant.isAccessDisabled) {
-    url.pathname = "/";
+    url.pathname = !restaurant ? "/restaurant-not-found" : "/restaurant-unavailable";
     return NextResponse.redirect(url);
   }
 

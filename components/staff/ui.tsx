@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Icon } from "@/components/guest/ui";
+import { useLanguage } from "@/lib/LanguageContext";
 
 export { Icon };
 
@@ -240,6 +241,28 @@ export function Tabs<T extends string>({
           </button>
         );
       })}
+    </div>
+  );
+}
+
+const LOAD_FAILED = {
+  fr: { title: "Impossible de charger cet écran", body: "Ce n'est pas que la liste est vide : les données n'ont pas pu être lues. Vérifiez la connexion, puis réessayez.", retry: "Réessayer" },
+  en: { title: "This screen could not be loaded", body: "It is not that the list is empty: the data could not be read. Check the connection, then try again.", retry: "Try again" },
+  ar: { title: "تعذّر تحميل هذه الشاشة", body: "ليست القائمة فارغة: تعذّرت قراءة البيانات. تحقق من الاتصال ثم أعد المحاولة.", retry: "إعادة المحاولة" },
+} as const;
+
+/** What a screen shows when its FIRST load failed: never the "nothing here" message, which would be a lie. */
+export function LoadFailed({ onRetry }: { onRetry: () => void }) {
+  const { lang } = useLanguage();
+  const x = LOAD_FAILED[lang === "ar" ? "ar" : lang === "en" ? "en" : "fr"];
+  return (
+    <div role="alert" className="flex flex-col items-center justify-center rounded-[16px] border border-dashed border-s-danger/40 px-6 py-14 text-center">
+      <Icon name="cloud_off" size={32} className="text-s-danger" />
+      <p className="font-dish mt-4 text-[24px]">{x.title}</p>
+      <p className="mt-1 max-w-[40ch] text-[14px] text-s-ink-3 text-pretty">{x.body}</p>
+      <button type="button" onClick={onRetry} className="mt-5 min-h-11 rounded-[10px] border border-s-line-strong px-5 text-[14px] font-medium hover:bg-s-hover">
+        {x.retry}
+      </button>
     </div>
   );
 }

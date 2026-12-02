@@ -174,7 +174,7 @@ async function handle(request: NextRequest) {
   if (session.role === "SUPER_ADMIN" || session.role === "PLATFORM_ASSISTANT") {
     if (session.role === "PLATFORM_ASSISTANT" && !ROLE_ROUTES.PLATFORM_ASSISTANT.some((p) => pathname.startsWith(p))) {
       if (isApiRoute) return NextResponse.json({ error: "Forbidden", code: "GWY-008" }, { status: 403 });
-      return NextResponse.redirect(new URL("/admin-panel", request.url));
+      return NextResponse.redirect(new URL("/admin-panel?denied=1", request.url));
     }
     // Journal of the platform area: every page opened and every change made there (a repeat within a minute counts once)
     const isPlatformPage = !isApiRoute && pathname.startsWith("/admin-panel");
@@ -225,9 +225,10 @@ async function handle(request: NextRequest) {
       return NextResponse.json({ error: "Forbidden", code: "GWY-008" }, { status: 403 });
     }
 
-    // Redirect to their home based on selected role
-    const home = getRoleHome(effectiveRole);
-    return NextResponse.redirect(new URL(home, request.url));
+    // Redirect to their home based on selected role, with a notice (a silent jump looks like a bug)
+    const homeUrl = new URL(getRoleHome(effectiveRole), request.url);
+    homeUrl.searchParams.set("denied", "1");
+    return NextResponse.redirect(homeUrl);
   }
 
   return slide(session);

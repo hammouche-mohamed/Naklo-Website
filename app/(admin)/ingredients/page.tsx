@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { PageHeader } from "@/components/admin/AdminShell";
-import { Confirm, Drawer, Empty, Icon, SButton, useStaffToast } from "@/components/staff/ui";
+import { Confirm, Drawer, Empty, Icon, LoadFailed, SButton, useStaffToast } from "@/components/staff/ui";
 import { useAdminT } from "@/lib/admin/i18n";
 import { useConfirm, useGuardedClose } from "@/lib/confirm";
 import { useStaffT } from "@/lib/staff/i18n";
@@ -33,11 +33,17 @@ export default function IngredientsPage() {
   const [del, setDel] = useState<Ingredient | null>(null);
   const [busy, setBusy] = useState(false);
 
+  const [failed, setFailed] = useState(false);
   const load = useCallback(async () => {
     try {
       const r = await fetch("/api/admin/ingredients", { cache: "no-store" });
-      if (r.ok) setList((await r.json()).ingredients);
-    } catch {}
+      if (r.ok) {
+        setList((await r.json()).ingredients);
+        setFailed(false);
+      } else setFailed(true);
+    } catch {
+      setFailed(true);
+    }
   }, []);
   useEffect(() => {
     load();
@@ -111,7 +117,9 @@ export default function IngredientsPage() {
       />
       <p className="-mt-2 mb-6 max-w-[62ch] text-[14px] text-s-ink-3">{t("ingIntro")}</p>
 
-      {list === null ? (
+      {list === null && failed ? (
+        <LoadFailed onRetry={load} />
+      ) : list === null ? (
         <div className="h-72 animate-pulse rounded-[16px] bg-s-surface" aria-busy="true" />
       ) : list.length === 0 ? (
         <Empty icon="nutrition" title={t("ingEmptyTitle")} body={t("ingEmptyBody")} />

@@ -22,6 +22,8 @@ interface AlertsCtx {
   notifications: StaffNotification[];
   unread: number;
   loaded: boolean;
+  /** the first load failed (so "no alerts" would be untrue) */
+  failed: boolean;
   soundOn: boolean;
   volume: number;
   setSoundOn: (v: boolean) => void;
@@ -49,6 +51,7 @@ const VOL_KEY = "naklo_staff_volume";
 export function AlertsProvider({ role, children }: { role: "WAITER" | "KITCHEN" | "OWNER"; children: ReactNode }) {
   const [notifications, setNotifications] = useState<StaffNotification[]>([]);
   const [loaded, setLoaded] = useState(false);
+  const [failed, setFailed] = useState(false);
   const [soundOn, setSoundOnState] = useState(true);
   const [volume, setVolumeState] = useState(0.5);
   const seen = useRef<Set<string>>(new Set());
@@ -74,7 +77,7 @@ export function AlertsProvider({ role, children }: { role: "WAITER" | "KITCHEN" 
   const refresh = useCallback(async () => {
     try {
       const res = await fetch(`/api/admin/notifications?role=${role}`, { cache: "no-store" });
-      if (!res.ok) return;
+      if (!res.ok) return setFailed(true);
       const data = await res.json();
       const list: StaffNotification[] = data.notifications ?? [];
       const fresh = list.filter((n) => !n.read && !seen.current.has(n.id));
@@ -88,7 +91,10 @@ export function AlertsProvider({ role, children }: { role: "WAITER" | "KITCHEN" 
       first.current = false;
       setNotifications(list);
       setLoaded(true);
-    } catch {}
+      setFailed(false);
+    } catch {
+      setFailed(true);
+    }
   }, [role]);
 
   useEffect(() => {
@@ -188,6 +194,7 @@ export function AlertsProvider({ role, children }: { role: "WAITER" | "KITCHEN" 
         notifications,
         unread: notifications.filter((n) => !n.read).length,
         loaded,
+        failed,
         soundOn,
         volume,
         setSoundOn,

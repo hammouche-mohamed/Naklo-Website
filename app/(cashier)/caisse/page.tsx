@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Empty, Icon, SButton, useStaffToast } from "@/components/staff/ui";
+import { Empty, Icon, LoadFailed, SButton, useStaffToast } from "@/components/staff/ui";
 import { CASHIER_TXT, fill } from "@/components/cashier/text";
 import { discountAmount } from "@/lib/billMath";
 import { useConfirm } from "@/lib/confirm";
@@ -70,6 +70,7 @@ export default function CashierDesk() {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<{ billId: string; number: number; total: number } | null>(null);
 
+  const [failed, setFailed] = useState(false);
   const load = useCallback(async () => {
     try {
       const r = await fetch("/api/caisse", { cache: "no-store" });
@@ -77,8 +78,11 @@ export default function CashierDesk() {
       if (r.ok) {
         setData(await r.json());
         setError("");
-      }
-    } catch {}
+        setFailed(false);
+      } else setFailed(true);
+    } catch {
+      setFailed(true);
+    }
   }, [lang]);
   useEffect(() => {
     load();
@@ -204,6 +208,8 @@ export default function CashierDesk() {
           />
         </label>
       </div>
+
+      {!data && !error && (failed ? <div className="mt-5"><LoadFailed onRetry={load} /></div> : <div className="mt-5 h-40 animate-pulse rounded-[14px] bg-s-surface" aria-busy="true" />)}
 
       {data && !data.till && (
         <div className="mt-5 flex flex-wrap items-center gap-3 rounded-[12px] border border-s-accent/40 bg-s-accent-soft px-4 py-3 text-[14px]">

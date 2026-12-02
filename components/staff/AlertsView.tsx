@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Confirm, Empty, Icon, SButton, useStaffToast } from "@/components/staff/ui";
+import { Confirm, Empty, Icon, LoadFailed, SButton, useStaffToast } from "@/components/staff/ui";
 import { useAlerts } from "@/lib/staff/alerts";
 import { useStaffFlags } from "@/lib/staff/flags";
 import { useStaffT, minutesSince, type StaffKey } from "@/lib/staff/i18n";
@@ -24,7 +24,7 @@ const TYPE_TITLE: Record<string, StaffKey> = { waiter_call: "waiterCall", order_
 export default function AlertsView() {
   const { t, time } = useStaffT();
   const toast = useStaffToast();
-  const { notifications, unread, loaded, soundOn, volume, setSoundOn, setVolume, markRead, claim, release, clearAll, remove } = useAlerts();
+  const { notifications, unread, loaded, failed, refresh, soundOn, volume, setSoundOn, setVolume, markRead, claim, release, clearAll, remove } = useAlerts();
   const { role } = useStaffFlags();
   const { lang } = useStaffT();
   const giveBack = lang === "ar" ? "إرجاع للجميع" : lang === "en" ? "Give back" : "Rendre";
@@ -112,7 +112,11 @@ export default function AlertsView() {
       </div>
 
       {/* List */}
-      {!loaded ? (
+      {!loaded && failed ? (
+        <div className="mt-6">
+          <LoadFailed onRetry={refresh} />
+        </div>
+      ) : !loaded ? (
         <div className="mt-6 flex flex-col gap-2" aria-busy="true">
           {[0, 1, 2].map((i) => (
             <div key={i} className="h-16 animate-pulse rounded-[12px] bg-s-surface" />

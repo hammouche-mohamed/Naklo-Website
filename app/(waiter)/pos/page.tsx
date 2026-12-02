@@ -181,7 +181,7 @@ export default function WaiterFloorPage() {
       {/* Tables */}
       {shown.length === 0 ? (
         <div className="mt-8">
-          <Empty icon="table_restaurant" title={t("floor")} />
+          {tables.length === 0 ? <Empty icon="table_restaurant" title={t("noTables")} body={t("noTablesBody")} /> : <Empty icon="table_restaurant" title={t("noTablesFilter")} />}
         </div>
       ) : (
         <ul className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6">

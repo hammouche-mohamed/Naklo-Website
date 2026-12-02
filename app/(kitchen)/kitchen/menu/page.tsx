@@ -153,7 +153,7 @@ export default function KitchenMenuPage() {
       ) : view === "dishes" ? (
         cats.length === 0 ? (
           <div className="mt-8">
-            <Empty icon="menu_book" title={t("empty")} />
+            <Empty icon="menu_book" title={t("noDishes")} body={t("noDishesBody")} />
           </div>
         ) : (
           <div className="mt-6 flex flex-col gap-8">

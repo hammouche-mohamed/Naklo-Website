@@ -48,8 +48,10 @@ interface Ctx {
   restaurant: AdminRestaurant | null;
   sub: SubInfo | null;
   reload: () => Promise<void>;
+  /** the restaurant could not be read (so a screen waiting for it must not stay on a loading skeleton) */
+  failed: boolean;
 }
-const AdminCtx = createContext<Ctx>({ restaurant: null, sub: null, reload: async () => {} });
+const AdminCtx = createContext<Ctx>({ restaurant: null, sub: null, reload: async () => {}, failed: false });
 export const useAdmin = () => useContext(AdminCtx);
 
 
@@ -508,6 +510,7 @@ export default function AdminShell({ children }: { children: ReactNode }) {
   const { dir } = useAdminT();
   const [restaurant, setRestaurant] = useState<AdminRestaurant | null>(null);
   const [sub, setSub] = useState<SubInfo | null>(null);
+  const [failed, setFailed] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const pathname = usePathname();
 
@@ -517,9 +520,14 @@ export default function AdminShell({ children }: { children: ReactNode }) {
         fetch("/api/admin/settings", { cache: "no-store" }),
         fetch("/api/admin/subscription", { cache: "no-store" }),
       ]);
-      if (r.ok) setRestaurant((await r.json()).restaurant);
+      if (r.ok) {
+        setRestaurant((await r.json()).restaurant);
+        setFailed(false);
+      } else setFailed(true);
       if (s.ok) setSub(await s.json());
-    } catch {}
+    } catch {
+      setFailed(true);
+    }
   }, []);
 
   useEffect(() => {
@@ -540,7 +548,7 @@ export default function AdminShell({ children }: { children: ReactNode }) {
   useEffect(() => setDrawer(false), [pathname]);
 
   return (
-    <AdminCtx.Provider value={{ restaurant, sub, reload }}>
+    <AdminCtx.Provider value={{ restaurant, sub, reload, failed }}>
       <AlertsProvider role="OWNER">
         <div dir={dir} className="staff flex min-h-dvh">
           <aside className="sticky top-0 hidden h-dvh w-[260px] shrink-0 border-e border-s-line bg-s-bg lg:block print:hidden">

@@ -7,7 +7,7 @@ import OnboardingCard from "@/components/admin/OnboardingCard";
 import { ColumnChart, StatTile } from "@/components/admin/charts";
 import { QrSvg, QrAddressNotice, downloadQrPng } from "@/components/admin/Qr";
 import { takeawayUrl } from "@/lib/publicUrl";
-import { Icon, SButton, StatusDot, useStaffToast } from "@/components/staff/ui";
+import { Icon, LoadFailed, SButton, StatusDot, useStaffToast } from "@/components/staff/ui";
 import type { StaffOrder, StaffTable } from "@/components/staff/types";
 import { useAdminT, type AdminKey } from "@/lib/admin/i18n";
 import { minutesSince } from "@/lib/staff/i18n";
@@ -41,6 +41,7 @@ export default function DashboardPage() {
   const [live, setLive] = useState<StaffOrder[]>([]);
   const [stock, setStock] = useState<StockItem[]>([]);
 
+  const [failed, setFailed] = useState(false);
   const load = useCallback(async () => {
     const get = (u: string) => fetch(u, { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
     const [d, a, tb, o, s] = await Promise.all([
@@ -50,6 +51,8 @@ export default function DashboardPage() {
       get("/api/kitchen/orders?status=active"),
       restaurant?.settings?.stockEnabled === true ? get("/api/admin/inventory") : Promise.resolve(null),
     ]);
+    // the first load gave nothing at all: say so, instead of showing dashes and a grey chart for ever
+    setFailed(!d && !a);
     if (d?.stats) setToday(d.stats);
     if (a?.metrics) setWeek(a);
     if (tb?.tables) setTables(tb.tables);
@@ -135,7 +138,7 @@ export default function DashboardPage() {
             }
           >
             <div className="px-5 pb-4 pt-6">
-              {week ? <ColumnChart data={chart} format={price} caption={t("revenueByDay")} /> : <div className="h-[220px] animate-pulse rounded-[10px] bg-s-raised" />}
+              {week ? <ColumnChart data={chart} format={price} caption={t("revenueByDay")} /> : failed ? <LoadFailed onRetry={load} /> : <div className="h-[220px] animate-pulse rounded-[10px] bg-s-raised" />}
             </div>
           </Card>
 

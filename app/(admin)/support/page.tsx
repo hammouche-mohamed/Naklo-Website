@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Card, PageHeader } from "@/components/admin/AdminShell";
-import { Empty, Icon, SButton, useStaffToast } from "@/components/staff/ui";
+import { Empty, Icon, LoadFailed, SButton, useStaffToast } from "@/components/staff/ui";
 import { useConfirm } from "@/lib/confirm";
 import { useAdminT } from "@/lib/admin/i18n";
 import { telLink } from "@/lib/phone";
@@ -26,12 +26,18 @@ export default function SupportPage() {
   const [body, setBody] = useState("");
   const [busy, setBusy] = useState(false);
 
+  const [failed, setFailed] = useState(false);
   const load = useCallback(async () => {
-    const r = await fetch("/api/admin/support", { cache: "no-store" });
-    if (!r.ok) return;
-    const d = await r.json();
-    setContact(d.contact);
-    setRows(d.threads);
+    try {
+      const r = await fetch("/api/admin/support", { cache: "no-store" });
+      if (!r.ok) return setFailed(true);
+      const d = await r.json();
+      setContact(d.contact);
+      setRows(d.threads);
+      setFailed(false);
+    } catch {
+      setFailed(true);
+    }
   }, []);
   useEffect(() => {
     load();
@@ -86,7 +92,9 @@ export default function SupportPage() {
 
       <div className="grid gap-5 lg:grid-cols-[320px_1fr]">
         <div>
-          {rows && rows.length === 0 && !composing ? (
+          {rows === null ? (
+            failed ? <LoadFailed onRetry={load} /> : <div className="h-40 animate-pulse rounded-[14px] bg-s-surface" aria-busy="true" />
+          ) : rows.length === 0 && !composing ? (
             <Empty icon="forum" title={t("supportNone")} />
           ) : (
             <ul className="divide-y divide-s-line rounded-[14px] border border-s-line">

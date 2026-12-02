@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import ThemeToggle from "@/components/shared/ThemeToggle";
 import { StatTile } from "@/components/admin/charts";
-import { Drawer, Empty, Icon, SButton, Tabs, useStaffToast } from "@/components/staff/ui";
+import { Drawer, Empty, Icon, LoadFailed, SButton, Tabs, useStaffToast } from "@/components/staff/ui";
 import { useConfirm, useGuardedClose, type ConfirmOptions } from "@/lib/confirm";
 import DashboardTab from "@/components/admin-panel/DashboardTab";
 import PlatformSettingsTab from "@/components/admin-panel/PlatformSettingsTab";
@@ -192,16 +192,20 @@ export default function PlatformAdminPage() {
       .catch(() => {});
   }, [tab]);
 
+  const [failed, setFailed] = useState(false);
   const load = useCallback(async () => {
     try {
       const r = await fetch("/api/admin-panel/overview", { cache: "no-store" });
-      if (r.status === 401) return router.replace("/login");
+      if (r.status === 401) return router.replace("/login?expired=1");
       if (r.ok) {
         const d: Overview = await r.json();
         setData(d);
+        setFailed(false);
         setOpen((o) => (o ? d.restaurants.find((x) => x.id === o.id) ?? null : null));
-      }
-    } catch {}
+      } else setFailed(true);
+    } catch {
+      setFailed(true);
+    }
   }, [router]);
   useEffect(() => {
     load();
@@ -325,7 +329,9 @@ export default function PlatformAdminPage() {
           </SButton>}
         </div>
 
-        {!data ? (
+        {!data && failed ? (
+          <LoadFailed onRetry={load} />
+        ) : !data ? (
           <div className="grid gap-3 lg:grid-cols-4" aria-busy="true">
             {[0, 1, 2, 3].map((i) => (
               <div key={i} className="h-32 animate-pulse rounded-[16px] bg-s-surface" />

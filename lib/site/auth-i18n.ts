@@ -19,6 +19,7 @@ const fr = {
   requestAccess: "Essayer gratuitement",
   backHome: "Retour à l’accueil",
   fillAll: "Saisissez votre e-mail et votre mot de passe.",
+  sessionEnded: "Votre session a pris fin (fermée depuis un autre appareil, mot de passe changé ou trop ancienne). Connectez-vous de nouveau.",
   failed: "Connexion impossible — vérifiez votre connexion et réessayez.",
   quote: "Le menu, la salle et la cuisine — enfin au même rythme.",
   // select role
@@ -107,6 +108,7 @@ const en: D = {
   requestAccess: "Try it free",
   backHome: "Back to home",
   fillAll: "Enter your email and password.",
+  sessionEnded: "Your session has ended (closed from another device, password changed, or too old). Please sign in again.",
   failed: "Couldn’t sign in — check your connection and try again.",
   quote: "The menu, the floor and the kitchen — finally in step.",
   chooseStation: "Choose your station",
@@ -192,6 +194,7 @@ const ar: D = {
   requestAccess: "جرّب مجاناً",
   backHome: "العودة للرئيسية",
   fillAll: "أدخل بريدك الإلكتروني وكلمة المرور.",
+  sessionEnded: "انتهت جلستك (أُغلقت من جهاز آخر أو تغيّرت كلمة المرور أو أصبحت قديمة). سجّل الدخول من جديد.",
   failed: "تعذر تسجيل الدخول — تحقق من الاتصال وحاول مجدداً.",
   quote: "القائمة والقاعة والمطبخ — أخيراً بإيقاع واحد.",
   chooseStation: "اختر مركزك",

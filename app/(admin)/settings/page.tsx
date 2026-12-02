@@ -6,7 +6,7 @@ import ImagePicker from "@/components/admin/ImagePicker";
 import StationsCard from "@/components/admin/StationsCard";
 import AddressCard from "@/components/admin/AddressCard";
 import AccountPasswordCard from "@/components/admin/AccountPasswordCard";
-import { Icon, SButton, useStaffToast } from "@/components/staff/ui";
+import { Icon, LoadFailed, SButton, useStaffToast } from "@/components/staff/ui";
 import { resetStaffFlags } from "@/lib/staff/flags";
 import { useConfirm, useUnsavedChanges } from "@/lib/confirm";
 import { useStaffT } from "@/lib/staff/i18n";
@@ -61,7 +61,7 @@ function Toggle({ on, onChange, label, hint }: { on: boolean; onChange: (v: bool
 
 export default function SettingsPage() {
   const { t, day } = useAdminT();
-  const { restaurant, reload } = useAdmin();
+  const { restaurant, reload, failed } = useAdmin();
   const toast = useStaffToast();
   const { t: ts } = useStaffT();
   const confirm = useConfirm();
@@ -157,6 +157,7 @@ export default function SettingsPage() {
     }
   };
 
+  if (!restaurant && failed) return <div className="mx-auto max-w-[56rem]"><LoadFailed onRetry={reload} /></div>;
   if (!restaurant) return <div className="mx-auto h-96 max-w-[56rem] animate-pulse rounded-[16px] bg-s-surface" aria-busy="true" />;
 
   return (

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { planText } from "@/lib/planText";
 import { Card, PageHeader, useAdmin } from "@/components/admin/AdminShell";
-import { Drawer, Icon, SButton, Tabs, useStaffToast } from "@/components/staff/ui";
+import { Drawer, Icon, LoadFailed, SButton, Tabs, useStaffToast } from "@/components/staff/ui";
 import { useAdminT, type AdminKey } from "@/lib/admin/i18n";
 import { useConfirm } from "@/lib/confirm";
 import { useStaffT } from "@/lib/staff/i18n";
@@ -89,11 +89,17 @@ export default function SubscriptionPage() {
   const [returning, setReturning] = useState(false);
   const [busy, setBusy] = useState(false);
 
+  const [failed, setFailed] = useState(false);
   const load = useCallback(async () => {
     try {
       const r = await fetch("/api/admin/subscription", { cache: "no-store" });
-      if (r.ok) setSub(await r.json());
-    } catch {}
+      if (r.ok) {
+        setSub(await r.json());
+        setFailed(false);
+      } else setFailed(true);
+    } catch {
+      setFailed(true);
+    }
   }, []);
   useEffect(() => {
     load();
@@ -193,6 +199,7 @@ export default function SubscriptionPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  if (!sub && failed) return <div className="mx-auto max-w-[72rem]"><LoadFailed onRetry={load} /></div>;
   if (!sub) return <div className="mx-auto h-96 max-w-[72rem] animate-pulse rounded-[16px] bg-s-surface" aria-busy="true" />;
 
   const pending = sub.invoices.find((i) => i.status === "pending");
