@@ -89,7 +89,7 @@ function PhoneMenu({ tableLabel, orderLabel }: { tableLabel: string; orderLabel:
               <p className="tabular text-[11px] text-[#5f574d]">{d.p}</p>
             </div>
             <span className="relative">
-              <img src={`/photos/${d.img}.jpg`} alt="" width={44} height={44} loading="lazy" className="h-11 w-11 rounded-[4px] object-cover" />
+              <img src={`/optimized/${d.img}.webp`} alt={`Exemple de plat au menu : ${d.n}`} width={44} height={44} loading="lazy" className="h-11 w-11 rounded-[4px] object-cover" />
               <span className={`absolute -bottom-1.5 -end-1.5 grid h-5 w-5 place-items-center rounded-full border text-[10px] ${d.q ? "border-[#17130f] bg-[#17130f] text-white" : "border-[#e3dbce] bg-white"}`}>{d.q ?? "+"}</span>
             </span>
           </li>
@@ -441,8 +441,8 @@ export default function LandingPage({ initialPlans = [], initialTrial = null }: 
           <div className="grid lg:grid-cols-2">
             <div className="relative min-h-[360px] overflow-hidden lg:min-h-[640px]">
               <img
-                src="/photos/salle.jpg"
-                alt=""
+                src="/optimized/salle.webp"
+                alt="Salle de restaurant aménagée pour accueillir les clients"
                 loading="lazy"
                 className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 hover:scale-[1.02]"
               />

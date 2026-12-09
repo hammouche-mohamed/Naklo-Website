@@ -51,8 +51,8 @@ export default function AuthFrame({ children, image = true }: { children: ReactN
       {image && (
         <div className="relative hidden overflow-hidden lg:block">
           <img
-            src="/photos/table.jpg"
-            alt=""
+            src="/optimized/table.webp"
+            alt="Table de restaurant dressée pour accueillir les clients"
             className="absolute inset-0 h-full w-full object-cover"
           />
           <div className="absolute inset-0 bg-[linear-gradient(180deg,rgb(12_10_8/0.15),rgb(12_10_8/0.7))]" aria-hidden="true" />
