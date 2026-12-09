@@ -254,9 +254,10 @@ async function hostStep(request: NextRequest): Promise<{ res?: NextResponse; slu
   const label = subdomainOf(request.headers.get("host"));
   if (!label || label === "www") return {}; // the main site (www.naklo.dz shows the same marketing site)
   const { pathname } = request.nextUrl;
+  const publicOrigin = `https://${request.headers.get("host")}`;
   const isApi = pathname.startsWith("/api/");
   const page = (path: string, status: number, headers?: Record<string, string>) =>
-    isApi ? NextResponse.json({ error: status === 404 ? "Restaurant not found" : "Restaurant unavailable", code: status === 404 ? "GWY-009" : "GWY-010" }, { status, headers }) : NextResponse.rewrite(new URL(path, request.url), { status, headers });
+    isApi ? NextResponse.json({ error: status === 404 ? "Restaurant not found" : "Restaurant unavailable", code: status === 404 ? "GWY-009" : "GWY-010" }, { status, headers }) : NextResponse.rewrite(new URL(path, publicOrigin), { status, headers });
 
   const target = await resolveHost(label);
   if (target.kind === "missing") {
@@ -271,9 +272,9 @@ async function hostStep(request: NextRequest): Promise<{ res?: NextResponse; slu
   if (target.kind === "unavailable") return { res: page("/restaurant-unavailable", 503, { "Retry-After": "600" }) };
 
   // the restaurant's address itself = its takeaway menu
-  if (pathname === "/") return { res: NextResponse.redirect(new URL(`/Rpublicsharelink/${target.slug}`, request.url)) };
+  if (pathname === "/") return { res: NextResponse.redirect(new URL(`/Rpublicsharelink/${target.slug}`, publicOrigin)) };
   if (!GUEST_PREFIXES.some((p) => pathname === p || pathname.startsWith(p + "/") || (p === "/_next" && pathname.startsWith("/_next")))) {
-    return { res: isApi ? NextResponse.json({ error: "Not found", code: "GWY-009" }, { status: 404 }) : NextResponse.rewrite(new URL("/restaurant-not-found", request.url), { status: 404 }) };
+    return { res: isApi ? NextResponse.json({ error: "Not found", code: "GWY-009" }, { status: 404 }) : NextResponse.rewrite(new URL("/restaurant-not-found", publicOrigin), { status: 404 }) };
   }
   return { slug: target.slug };
 }

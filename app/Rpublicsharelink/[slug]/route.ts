@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+  import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
 
@@ -19,10 +19,13 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     if (old) restaurant = await prisma.restaurant.findUnique({ where: { id: old.restaurantId }, select: { slug: true, active: true, isAccessDisabled: true } }).catch(() => null);
   }
 
-  const url = request.nextUrl.clone();
-  url.search = "";
-  if (url.hostname === "0.0.0.0") url.hostname = "localhost";
+  const host =
+  request.headers.get("x-forwarded-host") ||
+  request.headers.get("host") ||
+  "nakloapp.com";
 
+  const origin = `https://${host}`;
+  const url = new URL("/", origin);
   // a guest who scanned a wrong or old link is told so (and a closed account says "unavailable"), not dropped on the marketing site
   if (!restaurant || !restaurant.active || restaurant.isAccessDisabled) {
     url.pathname = !restaurant ? "/restaurant-not-found" : "/restaurant-unavailable";
