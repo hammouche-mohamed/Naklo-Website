@@ -99,12 +99,12 @@ export default function ImagePicker({
           </div>
         )}
       </div>
-      <div className="mt-2 flex items-center gap-3">
-        <button type="button" onClick={() => input.current?.click()} className="text-[13px] text-s-accent hover:underline" disabled={busy}>
+      <div className="mt-1 flex flex-wrap items-center gap-x-4">
+        <button type="button" onClick={() => input.current?.click()} className="min-h-9 whitespace-nowrap text-[13px] text-s-accent hover:underline" disabled={busy}>
           {labels.change}
         </button>
         {value && (
-          <button type="button" onClick={() => onChange(null)} className="text-[13px] text-s-ink-3 hover:text-s-danger">
+          <button type="button" onClick={() => onChange(null)} className="min-h-9 whitespace-nowrap text-[13px] text-s-ink-3 hover:text-s-danger">
             {labels.remove}
           </button>
         )}

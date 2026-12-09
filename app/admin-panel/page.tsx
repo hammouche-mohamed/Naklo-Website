@@ -305,7 +305,7 @@ export default function PlatformAdminPage() {
           <LogoFull height={40} taglineFromSm />
           <span className="s-label text-s-ink-3">Plateforme</span>
           <div className="ms-auto flex items-center gap-1">
-            <ThemeToggle className="hidden h-10 w-10 sm:grid place-items-center rounded-[10px] text-s-ink-3 hover:bg-s-hover hover:text-s-ink" labels={{ toLight: "Mode clair", toDark: "Mode sombre" }} />
+            <ThemeToggle className="grid h-10 w-10 place-items-center rounded-[10px] text-s-ink-3 hover:bg-s-hover hover:text-s-ink" labels={{ toLight: "Mode clair", toDark: "Mode sombre" }} />
             <button type="button" onClick={logout} aria-label="Déconnexion" className="grid h-10 w-10 place-items-center rounded-[10px] text-s-ink-3 hover:bg-s-hover hover:text-s-ink">
               <Icon name="logout" size={20} />
             </button>

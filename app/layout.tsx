@@ -4,6 +4,7 @@ import "./globals.css";
 import ErrorCodes from "@/components/shared/ErrorCodes";
 import { LanguageProvider } from "@/lib/LanguageContext";
 import { ConfirmProvider } from "@/lib/confirm";
+import { HOME_DESCRIPTION as DESCRIPTION, HOME_TITLE as TITLE, SITE_URL } from "@/lib/site/seo";
 import PwaRegister from "@/components/shared/PwaRegister";
 import ErrorReporter from "@/components/shared/ErrorReporter";
 
@@ -42,12 +43,9 @@ export const viewport: Viewport = {
   ],
 };
 
-const TITLE = "Naklo — Menu QR et caisse pour restaurants";
-const DESCRIPTION = "Menu QR, écran cuisine et caisse pour restaurants en Algérie. Vos clients scannent la table et commandent depuis leur téléphone.";
-
 export const metadata: Metadata = {
   // shared links need full addresses for the preview picture (app/opengraph-image.tsx)
-  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "https://nakloapp.com"),
+  metadataBase: new URL(SITE_URL),
   applicationName: "Naklo",
   appleWebApp: { capable: true, title: "Naklo", statusBarStyle: "default" },
   title: {

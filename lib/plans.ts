@@ -43,6 +43,12 @@ export function publicPlan(p: PlatformPlan) {
   };
 }
 
+/** The plan a free trial opens: the basic one (the cheapest paid plan). A bigger plan is bought from the Subscription page. */
+export async function trialPlan() {
+  const { prisma } = await import("@/lib/db");
+  return (await prisma.platformPlan.findFirst({ where: { priceDzd: { gt: 0 } }, orderBy: { priceDzd: "asc" } })) ?? (await prisma.platformPlan.findFirst({ orderBy: { priceDzd: "asc" } }));
+}
+
 /** The three standard plans, created only when the platform has none (a fresh install). Prices are placeholders: set yours in the platform panel. */
 export async function ensureDefaultPlans() {
   const { prisma } = await import("@/lib/db");

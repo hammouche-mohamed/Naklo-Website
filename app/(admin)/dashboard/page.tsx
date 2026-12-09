@@ -145,7 +145,7 @@ export default function DashboardPage() {
           <Card
             title={t("rightNow")}
             action={
-              <Link href="/orders" className="text-[13px] text-s-accent hover:underline">
+              <Link href="/orders" className="-my-2 py-2 text-[13px] text-s-accent hover:underline">
                 {t("seeAll")}
               </Link>
             }
@@ -159,7 +159,7 @@ export default function DashboardPage() {
                     <span className="font-dish w-24 shrink-0 text-[20px]">
                       {o.table ? `${t("table")} ${o.table.number}` : t("takeaway")}
                     </span>
-                    <span className="min-w-0 flex-1 truncate text-[13px] text-s-ink-2">{o.items.map((i) => `${i.qty}× ${i.name}`).join(", ")}</span>
+                    <span className="min-w-0 flex-1 text-[13px] leading-snug text-s-ink-2 line-clamp-2">{o.items.map((i) => `${i.qty}× ${i.name}`).join(", ")}</span>
                     <span className="flex shrink-0 items-center gap-1.5 text-[12px] text-s-ink-2">
                       <StatusDot status={o.status} pulse={o.status === "ready"} />
                       {t(STATUS_KEY[o.status] ?? "statusNew")}
@@ -180,7 +180,7 @@ export default function DashboardPage() {
               {shareUrl && <QrSvg value={shareUrl} size={104} className="shrink-0 border border-s-line" />}
               <div className="min-w-0">
                 <p className="text-[13px] leading-relaxed text-s-ink-2">{t("shareBody")}</p>
-                <p className="mt-2 truncate text-[13px] text-s-ink" translate="no">
+                <p className="mt-2 break-all text-[13px] text-s-ink" translate="no">
                   {shareUrl.replace(/^https?:\/\//, "")}
                 </p>
               </div>
@@ -209,7 +209,7 @@ export default function DashboardPage() {
                 {today.topItems.map((it, i) => (
                   <li key={it.name} className="flex items-center gap-3 px-5 py-2.5 text-[14px]">
                     <span className="tabular w-5 text-s-ink-3">{i + 1}</span>
-                    <span className="min-w-0 flex-1 truncate">{it.name}</span>
+                    <span className="min-w-0 flex-1 break-words">{it.name}</span>
                     <span className="tabular text-s-ink-3">×{it.qty}</span>
                     <span className="tabular w-24 text-end text-s-ink-2">{price(it.revenue)}</span>
                   </li>

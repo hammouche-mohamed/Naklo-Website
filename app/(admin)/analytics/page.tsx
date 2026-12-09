@@ -210,7 +210,7 @@ export default function AnalyticsPage() {
               <Empty icon="monitoring" title={t("noData")} />
             </div>
           ) : (
-            <div className="mt-6 grid gap-6 lg:grid-cols-2">
+            <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
               <Card title={t("revenueByDay")} className="lg:col-span-2">
                 <div className="px-5 pb-4 pt-6">
                   <ColumnChart data={daily} format={price} caption={t("revenueByDay")} height={240} labelEvery={data.days <= 7 ? 1 : Math.ceil(data.days / 7)} />

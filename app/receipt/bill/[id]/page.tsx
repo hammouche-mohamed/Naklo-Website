@@ -1,5 +1,6 @@
 "use client";
 
+import ThemeToggle from "@/components/shared/ThemeToggle";
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import { useGuestLang, formatPrice } from "@/lib/guest/i18n";
@@ -67,6 +68,7 @@ export default function BillReceiptPage() {
         <button type="button" onClick={() => (window.opener ? window.close() : history.back())} className="min-h-11 rounded-full px-4 text-[15px] font-semibold hover:bg-g-sunken">
           {t.close}
         </button>
+        <ThemeToggle className="grid h-11 w-11 place-items-center rounded-full hover:bg-g-sunken" />
         <button type="button" onClick={() => window.print()} className="min-h-11 rounded-full bg-g-ink px-5 text-[15px] font-semibold text-g-bg hover:opacity-90">
           {t.print}
         </button>

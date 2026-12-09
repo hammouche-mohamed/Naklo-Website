@@ -149,7 +149,7 @@ export default function AlertsView() {
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="flex items-baseline justify-between gap-3">
-                      <span className={`truncate text-[15px] ${n.read ? "text-s-ink-2" : "font-medium text-s-ink"}`}>{titleOf(n)}</span>
+                      <span className={`min-w-0 break-words text-[15px] ${n.read ? "text-s-ink-2" : "font-medium text-s-ink"}`}>{titleOf(n)}</span>
                       <span className="tabular shrink-0 text-[12px] text-s-ink-3">{ago(n.createdAt)}</span>
                     </span>
                     <span className={`mt-0.5 block text-[13px] ${n.read ? "text-s-ink-3" : "text-s-ink-2"}`}>{n.description}</span>

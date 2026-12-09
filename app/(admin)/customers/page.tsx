@@ -78,13 +78,13 @@ export default function CustomersPage() {
       />
 
       {data && data.summary.count > 0 && (
-        <div className="mb-5 grid grid-cols-3 gap-3">
+        <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
           {[
             [t("customersNav"), num(data.summary.count)],
             [t("custActive30"), num(data.summary.active30)],
             [t("custTotal"), price(data.summary.totalSpent)],
           ].map(([label, value]) => (
-            <div key={label} className="rounded-[14px] border border-s-line bg-s-surface p-4">
+            <div key={label} className="min-w-0 rounded-[14px] border border-s-line bg-s-surface p-4 last:col-span-2 sm:last:col-span-1">
               <p className="s-label !text-[10px] text-s-ink-3">{label}</p>
               <p className="font-dish tabular mt-2 text-[26px] leading-none sm:text-[32px]">{value}</p>
             </div>
@@ -119,8 +119,8 @@ export default function CustomersPage() {
       ) : (
         <ul className="mt-5 divide-y divide-s-line overflow-hidden rounded-[14px] border border-s-line bg-s-surface">
           {data.customers.map((c) => (
-            <li key={c.id} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4">
-              <span className="font-dish grid h-11 w-11 shrink-0 place-items-center rounded-full bg-s-accent-soft text-[22px] text-s-accent">{(c.name || "#").charAt(0).toUpperCase()}</span>
+            <li key={c.id} className="flex items-center gap-x-3 sm:gap-x-4 gap-y-2 px-5 py-4">
+              <span className="font-dish grid h-11 w-11 shrink-0 max-[419px]:hidden place-items-center rounded-full bg-s-accent-soft text-[22px] text-s-accent">{(c.name || "#").charAt(0).toUpperCase()}</span>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[16px] font-medium">{c.name || t("custNoName")}</p>
                 <p className="tabular text-[13px] text-s-ink-3">
@@ -128,11 +128,11 @@ export default function CustomersPage() {
                   {c.lastOrderAt && ` · ${t("custLast")} ${date(c.lastOrderAt, { day: "numeric", month: "short" })}`}
                 </p>
               </div>
-              <div className="flex items-center gap-1.5">
-                <a href={telLink(c.phone)} aria-label={`${t("custCall")} ${c.name || c.phone}`} className="grid h-9 w-9 place-items-center rounded-[10px] text-s-ink-3 hover:bg-s-hover hover:text-s-ink">
+              <div className="flex shrink-0 items-center gap-1.5">
+                <a href={telLink(c.phone)} aria-label={`${t("custCall")} ${c.name || c.phone}`} className="grid h-10 w-10 place-items-center rounded-[10px] text-s-ink-3 hover:bg-s-hover hover:text-s-ink">
                   <Icon name="call" size={17} />
                 </a>
-                <button type="button" onClick={() => forget(c)} aria-label={`${t("custForget")} ${c.name || c.phone}`} className="grid h-9 w-9 place-items-center rounded-[10px] text-s-ink-3 hover:bg-s-danger-soft hover:text-s-danger">
+                <button type="button" onClick={() => forget(c)} aria-label={`${t("custForget")} ${c.name || c.phone}`} className="grid h-10 w-10 place-items-center rounded-[10px] text-s-ink-3 hover:bg-s-danger-soft hover:text-s-danger">
                   <Icon name="person_remove" size={17} />
                 </button>
               </div>

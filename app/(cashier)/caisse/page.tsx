@@ -215,7 +215,7 @@ export default function CashierDesk() {
         <div className="mt-5 flex flex-wrap items-center gap-3 rounded-[12px] border border-s-accent/40 bg-s-accent-soft px-4 py-3 text-[14px]">
           <Icon name="lock" size={20} className="text-s-accent" />
           <span className="min-w-0 flex-1">{x.tillClosed}</span>
-          <Link href="/caisse/till" className="font-medium text-s-accent underline underline-offset-2">
+          <Link href="/caisse/till" className="py-2 font-medium text-s-accent underline underline-offset-2">
             {x.openTill}
           </Link>
         </div>
@@ -238,14 +238,12 @@ export default function CashierDesk() {
                         type="button"
                         onClick={() => pick(g.key)}
                         aria-pressed={active}
-                        className={`flex aspect-[5/4] w-full flex-col justify-between rounded-[14px] border p-4 text-start transition-colors active:scale-[0.98] ${active ? "border-s-accent bg-s-accent-soft" : g.payable > 0 ? "border-s-line-strong bg-s-surface hover:bg-s-raised" : "border-s-line bg-s-bg opacity-70 hover:bg-s-surface"}`}
+                        className={`flex h-full min-h-[8.5rem] w-full flex-col justify-between gap-2 rounded-[14px] border p-4 text-start transition-colors active:scale-[0.98] ${active ? "border-s-accent bg-s-accent-soft" : g.payable > 0 ? "border-s-line-strong bg-s-surface hover:bg-s-raised" : "border-s-line bg-s-bg opacity-70 hover:bg-s-surface"}`}
                       >
-                        <span className="flex items-center justify-between gap-2 text-[11px] text-s-ink-3">
-                          <span className="s-label !text-[10px]">{g.takeaway ? x.takeaway : x.table}</span>
-                          {g.waiting > 0 && <span className="rounded-full border border-s-line-strong px-2 py-0.5 text-[10px]">{fill(x.waiting, { n: g.waiting })}</span>}
-                        </span>
+                        <span className="s-label !text-[10px] text-s-ink-3">{g.takeaway ? x.takeaway : x.table}</span>
                         <span className="font-dish tabular text-[44px] leading-none">{g.takeaway ? (g.customerName ?? "·") : g.label}</span>
                         <span className="tabular text-[16px] font-medium">{price(g.payable)}</span>
+                        {g.waiting > 0 && <span className="text-[11px] leading-snug text-s-ink-3">{fill(x.waiting, { n: g.waiting })}</span>}
                       </button>
                     </li>
                   );

@@ -16,10 +16,15 @@ export default function AuthFrame({ children, image = true }: { children: ReactN
       <div className="flex min-h-dvh flex-col px-6 py-6 sm:px-10">
         <div className="flex items-center justify-between">
           <Link href="/" aria-label="Naklo" className="block">
-            <LogoFull height={64} />
+            <span className="block sm:hidden">
+              <LogoFull height={40} taglineFromSm />
+            </span>
+            <span className="hidden sm:block">
+              <LogoFull height={64} />
+            </span>
           </Link>
           <div className="flex items-center gap-1">
-            <ThemeToggle className="hidden h-10 sm:grid w-10 place-items-center rounded-[10px] text-s-ink-3 hover:bg-s-hover hover:text-s-ink" labels={{ toLight: "Light", toDark: "Dark" }} />
+            <ThemeToggle className="grid h-10 w-10 place-items-center rounded-[10px] text-s-ink-3 hover:bg-s-hover hover:text-s-ink" labels={{ toLight: "Light", toDark: "Dark" }} />
             <label className="relative">
               <span className="sr-only">Langue</span>
               <select
@@ -38,7 +43,7 @@ export default function AuthFrame({ children, image = true }: { children: ReactN
         <div className="flex flex-1 items-center justify-center py-10">
           <div className="w-full max-w-[26rem]"><div className="a-rise">{children}</div></div>
         </div>
-        <Link href="/" className="inline-flex items-center gap-1.5 self-start text-[13px] text-s-ink-3 hover:text-s-ink">
+        <Link href="/" className="inline-flex min-h-10 items-center gap-1.5 self-start text-[13px] text-s-ink-3 hover:text-s-ink">
           <Icon name="arrow_back" size={16} className="rtl:rotate-180" />
           {t("backHome")}
         </Link>

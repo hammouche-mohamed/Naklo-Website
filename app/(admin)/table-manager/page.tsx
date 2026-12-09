@@ -188,7 +188,7 @@ export default function TablesPage() {
       <Card className="mb-6">
         <div className="flex flex-wrap items-center gap-5 p-5">
           {slug && <QrSvg value={shareUrlFor(slug, qrBase)} size={88} className="border border-s-line" />}
-          <div className="min-w-0 flex-1">
+          <div className="min-w-[12rem] flex-1">
             <p className="font-dish text-[24px] leading-tight">{t("takeawayQr")}</p>
             <p className="mt-1 text-[13px] text-s-ink-3">{t("takeawayQrHint")}</p>
             {slug && (
@@ -238,14 +238,14 @@ export default function TablesPage() {
                 </button>
               )}
               <div className="grid grid-cols-2 border-t border-s-line">
-                <button type="button" onClick={() => openEdit(tb)} className="flex min-h-10 items-center justify-center gap-1.5 text-[13px] text-s-ink-2 hover:bg-s-hover hover:text-s-ink">
+                <button type="button" onClick={() => openEdit(tb)} className="flex min-h-12 flex-col items-center justify-center gap-0.5 text-[12px] text-s-ink-2 hover:bg-s-hover hover:text-s-ink sm:min-h-10 sm:flex-row sm:gap-1.5 sm:text-[13px]">
                   <Icon name="edit" size={16} />
                   {t("edit")}
                 </button>
                 <button
                   type="button"
                   onClick={() => setDel(tb)}
-                  className="flex min-h-10 items-center justify-center gap-1.5 border-s border-s-line text-[13px] text-s-ink-2 hover:bg-s-danger-soft hover:text-s-danger"
+                  className="flex min-h-12 flex-col items-center justify-center gap-0.5 border-s border-s-line text-[12px] sm:min-h-10 sm:flex-row sm:gap-1.5 sm:text-[13px] text-s-ink-2 hover:bg-s-danger-soft hover:text-s-danger"
                 >
                   <Icon name="delete" size={16} />
                   {t("delete")}
@@ -320,7 +320,7 @@ export default function TablesPage() {
             {qrValue.replace(/^https?:\/\//, "")}
           </p>
         </div>
-        <div className="grid grid-cols-2 gap-2.5 border-t border-s-line px-6 py-4">
+        <div className="grid grid-cols-1 gap-2.5 border-t border-s-line px-6 py-4 min-[420px]:grid-cols-2">
           <SButton onClick={() => downloadQrPng(qrValue, `${fileBase}.png`)}>
             <Icon name="image" size={18} />
             {t("downloadPng")}
@@ -333,7 +333,7 @@ export default function TablesPage() {
             href={qrValue}
             target="_blank"
             rel="noreferrer"
-            className="col-span-2 inline-flex min-h-11 items-center justify-center gap-2 rounded-[10px] text-[14px] text-s-accent hover:bg-s-hover"
+            className="inline-flex min-h-11 min-[420px]:col-span-2 items-center justify-center gap-2 rounded-[10px] text-[14px] text-s-accent hover:bg-s-hover"
           >
             {t("openMenu")}
             <Icon name="open_in_new" size={16} />

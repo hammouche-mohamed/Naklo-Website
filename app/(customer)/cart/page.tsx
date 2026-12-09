@@ -1,5 +1,6 @@
 "use client";
 
+import ThemeToggle from "@/components/shared/ThemeToggle";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -201,7 +202,7 @@ export default function CartPage() {
             <Icon name={dir === "rtl" ? "arrow_forward" : "arrow_back"} size={22} />
           </Link>
           <p className="g-label flex-1 text-center text-g-ink-2">{t("cart")}</p>
-          <span className="w-10" aria-hidden="true" />
+          <ThemeToggle labels={{ toLight: t("lightMode"), toDark: t("darkMode") }} className="grid h-10 w-10 place-items-center rounded-full hover:bg-g-sunken" />
         </div>
       </header>
 

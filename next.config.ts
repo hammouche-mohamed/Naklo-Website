@@ -58,7 +58,7 @@ const nextConfig: NextConfig = {
       { source: "/:path*", headers: securityHeaders },
       {
         // Platform console, owner and staff screens, and every API: never listed by search engines
-        source: "/:area(admin-panel|api|dashboard|kitchen|pos|settings|subscription|logins|select-role|login)/:path*",
+        source: "/:area(admin-panel|api|dashboard|kitchen|pos|settings|subscription|logins|select-role)/:path*",
         headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" }],
       },
       {

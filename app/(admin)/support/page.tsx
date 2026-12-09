@@ -73,7 +73,7 @@ export default function SupportPage() {
     <>
       <PageHeader title={t("supportTitle")} sub={t("supportSub")} actions={<SButton variant="primary" onClick={() => { setComposing(true); setOpen(null); }}><Icon name="edit" size={18} />{t("supportNew")}</SButton>} />
 
-      <Card className="mb-6">
+      <Card className="mb-6 break-words p-5">
         <h2 className="font-dish text-[24px] leading-none">{t("supportContact")}</h2>
         {contact?.replyHours ? <p className="mt-3 flex items-center gap-2 text-[14px]"><Icon name="schedule" size={18} className="text-s-accent" />{t("supportReplyTime", { name: contact.name || "Naklo", n: contact.replyHours })}</p> : null}
         {!hasContact ? (

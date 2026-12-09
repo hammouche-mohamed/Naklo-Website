@@ -63,9 +63,9 @@ export default function BillsReview() {
   return (
     <Card title={x.title}>
       <div className="flex flex-wrap items-center gap-3 border-b border-s-line px-5 py-3">
-        <div className="flex gap-1.5" role="group">
+        <div className="flex flex-wrap gap-1.5" role="group">
           {x.days.map((d, i) => (
-            <button key={d} type="button" onClick={() => setPeriod(i)} aria-pressed={period === i} className={`min-h-9 rounded-full border px-3.5 text-[13px] ${period === i ? "border-s-accent bg-s-accent-soft font-medium" : "border-s-line"}`}>
+            <button key={d} type="button" onClick={() => setPeriod(i)} aria-pressed={period === i} className={`min-h-9 whitespace-nowrap rounded-full border px-3.5 text-[13px] ${period === i ? "border-s-accent bg-s-accent-soft font-medium" : "border-s-line"}`}>
               {d}
             </button>
           ))}

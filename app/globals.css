@@ -93,8 +93,9 @@ label[for] {
     opacity: 1;
   }
 }
+/* "backwards", not "both": a kept opacity animation traps every panel and dialog of the page under the top bar */
 .page-in {
-  animation: page-in 260ms var(--ease-out-soft) both;
+  animation: page-in 260ms var(--ease-out-soft) backwards;
 }
 
 /* landing: sections rise in as they enter the viewport.

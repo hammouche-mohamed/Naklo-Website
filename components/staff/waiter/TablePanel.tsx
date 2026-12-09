@@ -414,7 +414,7 @@ export default function TablePanel({ table, tables = [], menu, onClose, onChange
       {/* Header */}
       <div className="flex items-start gap-4 border-b border-s-line px-5 py-4">
         <div className="min-w-0 flex-1">
-          <p className="flex items-center gap-2 text-[12px] text-s-ink-2">
+          <p className="flex flex-wrap items-center gap-x-2 whitespace-nowrap text-[12px] text-s-ink-2">
             <StatusDot status={table.status} />
             <span className="s-label">{t(statusLabel[table.status])}</span>
             <span aria-hidden="true">·</span>
@@ -474,7 +474,7 @@ export default function TablePanel({ table, tables = [], menu, onClose, onChange
       </div>
 
       <div className="flex min-h-0 flex-1">
-        <div className={`min-h-0 flex-1 flex-col lg:flex ${view === "add" ? "flex" : "hidden"}`}>{picker}</div>
+        <div className={`min-h-0 min-w-0 flex-1 flex-col lg:flex ${view === "add" ? "flex" : "hidden"}`}>{picker}</div>
         <div className={`min-h-0 w-full flex-col border-s border-s-line lg:flex lg:w-[380px] lg:shrink-0 ${view === "bill" ? "flex" : "hidden"}`}>{bill}</div>
       </div>
 

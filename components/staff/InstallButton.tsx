@@ -13,7 +13,7 @@ interface InstallPromptEvent extends Event {
  * "Install app" in the header. Android and desktop browsers install with one tap;
  * iPhone/iPad can't, so we show the three Safari steps instead. Hidden once installed.
  */
-export default function InstallButton() {
+export default function InstallButton({ showLabel = false }: { showLabel?: boolean }) {
   const { t } = useStaffT();
   const [prompt, setPrompt] = useState<InstallPromptEvent | null>(null);
   const [ios, setIos] = useState(false);
@@ -64,7 +64,7 @@ export default function InstallButton() {
         className="flex h-10 items-center gap-2 rounded-[10px] px-2.5 text-[13px] text-s-ink-3 transition-colors hover:bg-s-hover hover:text-s-ink"
       >
         <Icon name="install_mobile" size={20} />
-        <span className="hidden lg:inline">{t("installApp")}</span>
+        <span className={showLabel ? "" : "hidden lg:inline"}>{t("installApp")}</span>
       </button>
 
       {help && (

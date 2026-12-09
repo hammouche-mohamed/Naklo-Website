@@ -227,7 +227,7 @@ export default function SubscriptionPage() {
       {sub.state === "PAUSED" && (
         <div className="mb-6 flex flex-wrap items-center gap-4 rounded-[16px] border border-s-line bg-s-surface p-5">
           <Icon name="pause_circle" size={30} className="text-s-ink-3" />
-          <div className="min-w-0 flex-1">
+          <div className="min-w-[13rem] flex-1">
             <p className="font-dish text-[26px] leading-tight">{t("pausedTitle")}</p>
             <p className="mt-1 text-[14px] text-s-ink-2">{t("pausedBody", { n: sub.daysLeft ?? 0 })}</p>
           </div>
@@ -258,7 +258,7 @@ export default function SubscriptionPage() {
       {/* Current plan */}
       <Card>
         <div className="flex flex-wrap items-center gap-6 p-6">
-          <div className="min-w-0 flex-1">
+          <div className="min-w-[14rem] flex-1">
             <p className="s-label !text-[10px] text-s-ink-3">{t("currentPlan")}</p>
             <p className="font-dish mt-2 text-[40px] leading-none">{sub.plan?.name ?? sub.planId}</p>
             <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[14px]">
@@ -268,7 +268,7 @@ export default function SubscriptionPage() {
             </p>
           </div>
           {sub.plan && (
-            <div className="grid min-w-[220px] gap-3">
+            <div className="grid min-w-[220px] flex-1 gap-3 sm:flex-none">
               {(
                 [
                   [sub.tables, sub.plan.maxTables, "planLimit", "tablesUsedUnlimited"],
@@ -306,7 +306,7 @@ export default function SubscriptionPage() {
         <Card className="mt-6">
           <div className="flex flex-wrap items-center gap-4 p-5">
             <Icon name="pause_circle" size={26} className="text-s-ink-3" />
-            <div className="min-w-0 flex-1">
+            <div className="min-w-[13rem] flex-1">
               <p className="text-[15px] font-medium">{t("pauseTitle")}</p>
               <p className="mt-0.5 max-w-[62ch] text-[13px] text-s-ink-3">{t("pauseBody")}</p>
             </div>

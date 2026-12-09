@@ -51,7 +51,7 @@ export default function StaffShell({
   return (
     <div dir={dir} className="staff">
       <header className="sticky top-0 z-40 border-b border-s-line bg-s-bg/90 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-[90rem] items-center gap-4 px-4 md:px-6">
+        <div className="mx-auto flex h-16 max-w-[90rem] items-center gap-2 px-4 sm:gap-4 md:px-6">
           <div className="flex min-w-0 items-center gap-3">
             <LogoFull height={54} taglineFromSm />
             <span className="s-label hidden text-s-ink-3 sm:inline">{staffName ? `${roleLabel} · ${staffName}` : roleLabel}</span>

@@ -1,5 +1,6 @@
 "use client";
 
+import ThemeToggle from "@/components/shared/ThemeToggle";
 import { useCallback, useEffect, useRef, useState, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -179,6 +180,7 @@ function StatusContent() {
             <Icon name="close" size={22} />
           </Link>
           <p className="g-label tabular flex-1 text-center text-g-ink-2">{t("orderNo", { id: ref })}</p>
+          <ThemeToggle labels={{ toLight: t("lightMode"), toDark: t("darkMode") }} className="grid h-10 w-10 place-items-center rounded-full hover:bg-g-sunken" />
           <Link href={`/receipt/${order.id}`} aria-label={t("receipt")} className="grid h-10 w-10 place-items-center rounded-full hover:bg-g-sunken">
             <Icon name="receipt_long" size={22} />
           </Link>

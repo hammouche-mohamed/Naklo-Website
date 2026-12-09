@@ -120,11 +120,11 @@ export default function OrdersList({ mode = "waiter" }: { mode?: "waiter" | "own
             return (
               <li
                 key={o.id}
-                className={`flex flex-col rounded-[14px] border p-4 ${
+                className={`flex min-w-0 flex-col rounded-[14px] border p-4 ${
                   o.status === "ready" ? "border-s-free/40 bg-s-surface" : live ? "border-s-line-strong bg-s-surface" : "border-s-line bg-s-bg"
                 }`}
               >
-                <div className="flex items-start justify-between gap-3">
+                <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
                   <div>
                     <p className="font-dish text-[26px] leading-none">
                       {o.table ? (
@@ -160,9 +160,9 @@ export default function OrdersList({ mode = "waiter" }: { mode?: "waiter" | "own
                 </ul>
                 {o.specialInstructions && <p className="mt-2 text-[12px] text-s-ink-3">{o.specialInstructions}</p>}
 
-                <div className="mt-3 flex items-center justify-between gap-2">
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                   <span className="tabular font-dish text-[24px]">{price(o.total)}</span>
-                  <div className="flex gap-2">
+                  <div className="ms-auto flex flex-wrap justify-end gap-2">
                     {o.status === "new" && (
                       <SButton size="sm" variant="danger" onClick={() => setCancelTarget(o)} disabled={busy}>
                         {t("cancelOrder")}

@@ -136,9 +136,13 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           </div>
         ))}
       </nav>
-      <div className="flex items-center gap-2 border-t border-s-line p-3 sm:hidden">
+      <div className="flex flex-wrap items-center gap-2 border-t border-s-line p-3 sm:hidden">
+        <Link href="/select-role" onClick={onNavigate} aria-label={t("switchRole")} title={t("switchRole")} className="grid h-10 w-10 place-items-center rounded-[10px] border border-s-line text-s-ink-3 hover:bg-s-hover hover:text-s-ink">
+          <Icon name="swap_horiz" size={20} />
+        </Link>
         <LangSelect />
         <ThemeToggle className="grid h-10 w-10 place-items-center rounded-[10px] border border-s-line text-s-ink-3 hover:bg-s-hover hover:text-s-ink" labels={{ toLight: "Light", toDark: "Dark" }} />
+        <InstallButton showLabel />
       </div>
       {restaurant?.slug && (
         <div className="border-t border-s-line p-3">
@@ -186,7 +190,7 @@ function Notifications({ onClose }: { onClose: () => void }) {
     if (unread > 0) markRead();
   }, [unread, markRead]);
   return (
-    <div className="g-rise absolute end-0 top-12 z-50 w-[min(92vw,380px)] overflow-hidden rounded-[14px] border border-s-line bg-s-raised shadow-[0_20px_50px_-20px_rgb(0_0_0/0.5)]">
+    <div className="g-rise absolute end-0 top-12 z-50 w-[380px] max-sm:fixed max-sm:inset-x-3 max-sm:top-16 max-sm:w-auto overflow-hidden rounded-[14px] border border-s-line bg-s-raised shadow-[0_20px_50px_-20px_rgb(0_0_0/0.5)]">
       <div className="flex items-center justify-between border-b border-s-line px-4 py-3">
         <p className="text-[14px] font-medium">{t("notifications")}</p>
         {notifications.length > 0 && (
@@ -195,7 +199,7 @@ function Notifications({ onClose }: { onClose: () => void }) {
             onClick={async () => {
               if (await confirm({ title: t("clearNotifsTitle"), body: t("clearNotifsBody"), confirmLabel: t("clearNotifs"), danger: true })) clearAll();
             }}
-            className="text-[12px] text-s-accent hover:underline"
+            className="-my-3 py-3 text-[12px] text-s-accent hover:underline"
           >
             {t("clearNotifs")}
           </button>
@@ -258,7 +262,7 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
 
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-s-line bg-s-bg/90 px-4 backdrop-blur-xl md:px-8">
-      <button type="button" onClick={onMenu} aria-label={t("openMenu")} className={`${iconBtn} lg:hidden`}>
+      <button type="button" onClick={onMenu} aria-label={t("openMenu")} className={`${iconBtn} shrink-0 lg:hidden`}>
         <Icon name="menu" size={22} />
       </button>
       <LogoFull height={40} taglineFromSm className="lg:hidden" />
@@ -277,8 +281,10 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
           </button>
           {open && <Notifications onClose={() => setOpen(false)} />}
         </div>
-        <InstallButton />
-        <ThemeToggle className={`${iconBtn} hidden sm:grid`} labels={{ toLight: "Light", toDark: "Dark" }} />
+        <span className="hidden sm:contents">
+          <InstallButton />
+        </span>
+        <ThemeToggle className={iconBtn} labels={{ toLight: "Light", toDark: "Dark" }} />
         <label className="relative hidden sm:block">
           <span className="sr-only">Langue</span>
           <select
@@ -350,7 +356,7 @@ function UpgradeBanner() {
   const near = (used: number | undefined, max: number | undefined) => !!max && max > 0 && used !== undefined && used >= Math.ceil(max * 0.8);
   const trialEnding = !!sub.isTrial && sub.daysLeft !== null && sub.daysLeft <= 10;
   const limited = (sub.plan.maxTables ?? 0) > 0 || (sub.plan.maxWaiters ?? 0) > 0;
-  const closeToLimit = !sub.isTrial && limited && (near(sub.tables, sub.plan.maxTables) || near(sub.waiters, sub.plan.maxWaiters));
+  const closeToLimit = limited && (near(sub.tables, sub.plan.maxTables) || near(sub.waiters, sub.plan.maxWaiters));
   if (!trialEnding && !closeToLimit) return null;
   return (
     <div className="flex flex-wrap items-center gap-3 border-b border-s-line bg-s-accent-soft px-4 py-2.5 text-[13px] text-s-ink md:px-8">
@@ -592,7 +598,7 @@ export function PageHeader({ title, sub, actions }: { title: string; sub?: React
         </h1>
         {sub && <p className="mt-2 text-[14px] text-s-ink-3">{sub}</p>}
       </div>
-      {actions && <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">{actions}</div>}
+      {actions && <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 max-sm:w-full max-sm:[&>a]:grow max-sm:[&>a]:justify-center max-sm:[&>button]:grow">{actions}</div>}
     </div>
   );
 }
@@ -600,9 +606,9 @@ export function PageHeader({ title, sub, actions }: { title: string; sub?: React
 /** Bordered section card with optional title */
 export function Card({ title, action, children, className = "" }: { title?: string; action?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={`a-rise rounded-[16px] border border-s-line bg-s-surface ${className}`}>
+    <section className={`a-rise min-w-0 rounded-[16px] border border-s-line bg-s-surface ${className}`}>
       {title && (
-        <div className="flex items-center justify-between gap-3 border-b border-s-line px-5 py-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-s-line px-5 py-3.5">
           <h2 className="s-label text-s-ink-2">{title}</h2>
           {action}
         </div>

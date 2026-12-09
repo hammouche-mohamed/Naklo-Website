@@ -152,7 +152,7 @@ export default function IngredientsPage() {
                 <li key={i.id} style={{ "--i": Math.min(idx, 10) } as React.CSSProperties} className="a-rise">
                   <button type="button" onClick={() => open(i)} className="flex w-full items-center gap-4 px-5 py-3.5 text-start hover:bg-s-hover">
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[15px] font-medium">{i.name}</span>
+                      <span className="block break-words text-[15px] font-medium">{i.name}</span>
                       <span className="mt-0.5 flex flex-wrap items-center gap-x-3 text-[13px] text-s-ink-3">
                         <span dir="rtl" lang="ar" className={i.nameAr ? "" : "opacity-60"}>{i.nameAr || t("ingNoAr")}</span>
                         <span aria-hidden="true">·</span>

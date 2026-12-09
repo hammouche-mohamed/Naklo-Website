@@ -50,11 +50,11 @@ export default function OnboardingCard() {
   return (
     <Card className="mb-6 overflow-hidden">
       <div className="flex flex-wrap items-center gap-4 border-b border-s-line px-5 py-4">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 basis-full sm:basis-0 sm:grow">
           <h2 className="font-dish text-[28px] leading-none">{t("onbTitle")}</h2>
           <p className="mt-1.5 text-[13px] text-s-ink-3">{t("onbSub", { done: data.done, total: data.total })}</p>
         </div>
-        <div className="h-2 w-40 overflow-hidden rounded-full bg-s-grid" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={t("onbTitle")}>
+        <div className="h-2 flex-1 overflow-hidden sm:w-40 sm:flex-none rounded-full bg-s-grid" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={t("onbTitle")}>
           <div className="h-full rounded-full bg-s-accent transition-[width] duration-700" style={{ width: `${pct}%` }} />
         </div>
         <button
@@ -65,7 +65,7 @@ export default function OnboardingCard() {
               localStorage.setItem(HIDE_KEY, "1");
             } catch {}
           }}
-          className="text-[13px] text-s-ink-3 hover:text-s-ink"
+          className="-my-2 min-h-10 px-2 text-[13px] text-s-ink-3 hover:text-s-ink"
         >
           {t("onbHide")}
         </button>

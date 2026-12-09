@@ -294,7 +294,7 @@ export default function MenuManagerPage() {
                           )}
                           <span className="min-w-0">
                             <span className={`flex items-center gap-2 text-[15px] ${d.available ? "" : "text-s-ink-3"}`}>
-                              <span className="truncate">{d.name}</span>
+                              <span className="line-clamp-2 break-words">{d.name}</span>
                               {badge && <span className="shrink-0 rounded-full bg-s-accent-soft px-2 py-0.5 text-[11px] text-s-accent">{badge}</span>}
                             </span>
                             <span className="block truncate text-[12px] text-s-ink-3">

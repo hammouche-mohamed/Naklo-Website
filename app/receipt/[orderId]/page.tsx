@@ -1,5 +1,6 @@
 "use client";
 
+import ThemeToggle from "@/components/shared/ThemeToggle";
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { Icon } from "@/components/guest/ui";
@@ -90,6 +91,7 @@ export default function ReceiptPage() {
           <Icon name={dir === "rtl" ? "arrow_forward" : "arrow_back"} size={20} />
           {t("back")}
         </button>
+        <ThemeToggle className="grid h-11 w-11 place-items-center rounded-full hover:bg-g-sunken" />
         <button
           type="button"
           onClick={() => window.print()}

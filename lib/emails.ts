@@ -91,12 +91,12 @@ export function graceEmail(r: { restaurant: string; renewUrl: string; daysLeft: 
   };
 }
 
-export function welcomeEmail(r: { restaurant: string; ownerName: string; trialDays: number; loginUrl: string; kitchenCode: string; waiterCode: string; cashierCode?: string }) {
+export function welcomeEmail(r: { restaurant: string; ownerName: string; trialDays: number; planName?: string; loginUrl: string; kitchenCode: string; waiterCode: string; cashierCode?: string }) {
   return {
     subject: `Bienvenue sur Naklo — ${r.restaurant}`,
     html: frame(
       `Bienvenue, ${r.ownerName}`,
-      `<p>Votre espace <b>${esc(r.restaurant)}</b> est prêt. Vous profitez de <b>${r.trialDays} jours d'essai gratuit</b>.</p>
+      `<p>Votre espace <b>${esc(r.restaurant)}</b> est prêt. Vous profitez de <b>${r.trialDays} jours d'essai gratuit</b>${r.planName ? ` sur l'offre ${esc(r.planName)}` : ""}.</p>
 <p>Pour commencer : ajoutez vos plats, créez vos tables et imprimez les QR codes.</p>
 <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:8px;border-top:1px solid #e6e0d6">${row("Code cuisine", esc(r.kitchenCode))}${row("Code serveur", esc(r.waiterCode))}${r.cashierCode ? row("Code caisse", esc(r.cashierCode)) : ""}</table>
 ${button(r.loginUrl, "Ouvrir mon espace")}`

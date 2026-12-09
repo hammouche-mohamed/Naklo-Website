@@ -1,5 +1,6 @@
 "use client";
 
+import ThemeToggle from "@/components/shared/ThemeToggle";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Icon } from "@/components/guest/ui";
@@ -69,10 +70,11 @@ export default function MyOrdersPage() {
   return (
     <div dir={dir} className="guest pb-16">
       <header className="sticky top-0 z-30 bg-g-bg/95 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-[36rem] items-center px-3">
+        <div className="mx-auto flex h-16 max-w-[36rem] items-center justify-between px-3">
           <Link href="/menu" aria-label={t("menu")} className="grid h-10 w-10 place-items-center rounded-full hover:bg-g-sunken">
             <Icon name={dir === "rtl" ? "arrow_forward" : "arrow_back"} size={22} />
           </Link>
+          <ThemeToggle labels={{ toLight: t("lightMode"), toDark: t("darkMode") }} className="grid h-10 w-10 place-items-center rounded-full hover:bg-g-sunken" />
         </div>
       </header>
 

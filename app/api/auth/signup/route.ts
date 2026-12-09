@@ -1,3 +1,4 @@
+import { trialPlan } from "@/lib/plans";
 import { NextRequest, NextResponse } from "next/server";
 import { blockedResponse } from "@/lib/security";
 import { cookies } from "next/headers";
@@ -33,10 +34,11 @@ const DEFAULT_HOURS = {
   Sunday: { open: true, from: "10:00", to: "22:00" },
 };
 
-/** Public information for the sign-up page (how long the free trial is). */
+/** Public information for the sign-up and home pages: how long the free trial is, and which plan it opens. */
 export async function GET() {
   const s = await getPlatformSettings();
-  return NextResponse.json({ trialDays: s.defaultTrialDays });
+  const plan = await trialPlan();
+  return NextResponse.json({ trialDays: s.defaultTrialDays, trialPlan: plan ? { id: plan.id, name: plan.name } : null });
 }
 
 /**
@@ -78,9 +80,8 @@ export async function POST(request: NextRequest) {
 
     const settings = await getPlatformSettings();
     const trialDays = settings.defaultTrialDays;
-    // the trial is on the platform's featured paid plan (or the first paid plan)
-    const paid = await prisma.platformPlan.findMany({ where: { priceDzd: { gt: 0 } }, orderBy: { priceDzd: "asc" } });
-    const plan = paid.find((p) => p.popular) ?? paid[0] ?? (await prisma.platformPlan.findFirst({ orderBy: { priceDzd: "desc" } }));
+    // the trial opens the basic plan, with its limits
+    const plan = await trialPlan();
 
     // the slug is also the restaurant's address (slug.naklo.dz): never a reserved name, never taken (nor an old address of another restaurant)
     let stem = slugify(restaurantName);
@@ -139,7 +140,7 @@ export async function POST(request: NextRequest) {
 
     // Welcome e-mail (best effort)
     const base = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/+$/, "") || request.nextUrl.origin;
-    sendMail({ to: email, ...welcomeEmail({ restaurant: restaurantName, ownerName, trialDays, loginUrl: `${base}/login`, kitchenCode, waiterCode, cashierCode }) }).catch(() => {});
+    sendMail({ to: email, ...welcomeEmail({ restaurant: restaurantName, ownerName, trialDays, planName: plan?.name, loginUrl: `${base}/login`, kitchenCode, waiterCode, cashierCode }) }).catch(() => {});
 
     logAccess({ kind: "signup", email, restaurantId: restaurant.id, restaurantName: restaurantName, role: "OWNER", actorName: ownerName, detail: `Free trial ${trialDays} days`, headers: request.headers });
     return NextResponse.json({ success: true, redirect: "/select-role", trialDays });

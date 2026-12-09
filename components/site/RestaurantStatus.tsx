@@ -1,6 +1,7 @@
 "use client";
 
 import { LogoFull } from "@/components/shared/Logo";
+import ThemeToggle from "@/components/shared/ThemeToggle";
 import { NAKLO } from "@/lib/brand";
 import { useStaffT, type StaffLang } from "@/lib/staff/i18n";
 
@@ -47,14 +48,17 @@ export default function RestaurantStatus({ kind }: { kind: "missing" | "unavaila
             </a>
           </div>
         )}
-        <a href={home} className="text-[14px] text-s-ink-3 underline underline-offset-4">
+        <a href={home} className="px-3 py-2.5 text-[14px] text-s-ink-3 underline underline-offset-4">
           naklo
         </a>
+        <div className="flex items-center gap-2">
+        <ThemeToggle className="grid h-10 w-10 place-items-center rounded-[10px] border border-s-line bg-s-surface text-s-ink-2" />
         <select value={lang} onChange={(e) => setLang(e.target.value as StaffLang)} aria-label="Langue" className="h-10 cursor-pointer rounded-[10px] border border-s-line bg-s-surface px-2.5 text-[13px] font-medium tracking-[0.08em]">
           <option value="fr">FR</option>
           <option value="en">EN</option>
           <option value="ar">AR</option>
         </select>
+        </div>
       </main>
     </div>
   );

@@ -48,6 +48,7 @@ export function ColumnChart({
   const [hover, setHover] = useState<number | null>(null);
   const max = niceMax(Math.max(0, ...data.map((d) => d.value)));
   const ticks = [0, max / 2, max];
+  const every = Math.max(labelEvery, Math.ceil(data.length / 7)); // about seven labels fit under a phone chart
 
   return (
     <figure className="relative">
@@ -98,13 +99,15 @@ export function ColumnChart({
       {/* x-axis */}
       <div className="ms-12 mt-2 flex text-[11px] text-s-ink-3" aria-hidden="true">
         {data.map((d, i) => (
-          <span key={i} className={`flex-1 truncate text-center ${d.highlight ? "font-medium text-s-ink-2" : ""}`}>
-            {i % labelEvery === 0 ? d.label : ""}
+          <span key={i} className={`flex min-w-0 flex-1 justify-center whitespace-nowrap ${d.highlight ? "font-medium text-s-ink-2" : ""}`}>
+            {i % every === 0 ? d.label : ""}
           </span>
         ))}
       </div>
       <figcaption className="sr-only">{caption}</figcaption>
-      <table className="sr-only">
+      {/* a table ignores the 1px size of sr-only and would widen the page: the wrapper takes it */}
+      <div className="sr-only">
+        <table>
         <caption>{caption}</caption>
         <tbody>
           {data.map((d, i) => (
@@ -115,6 +118,7 @@ export function ColumnChart({
           ))}
         </tbody>
       </table>
+      </div>
     </figure>
   );
 }
@@ -197,9 +201,9 @@ export function StatTile({
 }) {
   const up = (trend ?? 0) >= 0;
   return (
-    <div className="a-rise rounded-[16px] border border-s-line bg-s-surface p-5">
+    <div className="a-rise min-w-0 rounded-[16px] border border-s-line bg-s-surface p-5 max-[359px]:p-3.5">
       <p className="s-label !text-[10px] text-s-ink-3">{label}</p>
-      <p className="tabular font-dish mt-3 text-[28px] leading-none sm:text-[38px]">{value}</p>
+      <p className="tabular font-dish mt-3 text-[28px] leading-none max-[359px]:text-[22px] sm:text-[38px]">{value}</p>
       {(trend !== undefined && trend !== null) || hint ? (
         <p className="mt-3 flex items-center gap-1.5 text-[12px] text-s-ink-3">
           {trend !== undefined && trend !== null && (
@@ -290,7 +294,9 @@ export function HeatGrid({
           {legend.more}
         </span>
       </figcaption>
-      <table className="sr-only">
+      {/* a table ignores the 1px size of sr-only and would widen the page: the wrapper takes it */}
+      <div className="sr-only">
+        <table>
         <caption>{caption}</caption>
         <tbody>
           {rowLabels.map((label, r) => (
@@ -303,6 +309,7 @@ export function HeatGrid({
           ))}
         </tbody>
       </table>
+      </div>
     </figure>
   );
 }

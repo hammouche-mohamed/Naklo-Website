@@ -194,9 +194,11 @@ export default function SettingsPage() {
         </Card>
 
         <Card title={t("coverCard")}>
+          <div className="p-5">
           <p className="mb-4 max-w-[60ch] text-[13px] text-s-ink-3">{t("coverCardBody")}</p>
           <div className="max-w-[640px]">
             <ImagePicker label={t("cover")} value={cover} onChange={setCover} aspect="aspect-[16/9]" labels={imgLabels} hint={t("coverHint")} onError={(m) => toast.show(m, "error")} />
+          </div>
           </div>
         </Card>
 

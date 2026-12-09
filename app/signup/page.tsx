@@ -22,6 +22,7 @@ export default function SignupPage() {
   const { t } = useAuthT();
   const router = useRouter();
   const [trialDays, setTrialDays] = useState<number | null>(null);
+  const [planName, setPlanName] = useState("");
   const [f, setF] = useState({ restaurantName: "", ownerName: "", email: "", phone: "", password: "", managementPassword: "", kitchenCode: "", waiterCode: "", cashierCode: "" });
   const [show, setShow] = useState(false);
   const [error, setError] = useState<{ msg: string; field?: string } | null>(null);
@@ -34,7 +35,10 @@ export default function SignupPage() {
   useEffect(() => {
     fetch("/api/auth/signup", { cache: "no-store" })
       .then((r) => r.json())
-      .then((d) => setTrialDays(typeof d.trialDays === "number" ? d.trialDays : null))
+      .then((d) => {
+        setTrialDays(typeof d.trialDays === "number" ? d.trialDays : null);
+        setPlanName(d.trialPlan?.name ?? "");
+      })
       .catch(() => {});
   }, []);
 
@@ -67,6 +71,7 @@ export default function SignupPage() {
         <Kw text={t("signupTitle")} />
       </h1>
       {trialDays !== null && trialDays > 0 && <p className="mt-3 text-[15px] text-s-ink-2">{t("signupSub", { n: String(trialDays) })}</p>}
+      {trialDays !== null && trialDays > 0 && planName && <p className="mt-1 text-[13px] text-s-ink-3">{t("signupPlan", { plan: planName })}</p>}
 
       <form className="mt-8 flex flex-col gap-4" onSubmit={submit} noValidate>
         <label className="flex flex-col gap-1.5 text-[13px] text-s-ink-2">
@@ -91,7 +96,7 @@ export default function SignupPage() {
           {t("password")}
           <span className="relative">
             <input name="password" type={show ? "text" : "password"} autoComplete="new-password" required minLength={8} value={f.password} onChange={set("password")} aria-invalid={error?.field === "password"} className={`${field} pe-20`} />
-            <button type="button" onClick={() => setShow((s) => !s)} className="absolute end-2 top-1/2 -translate-y-1/2 rounded-[8px] px-2.5 py-1.5 text-[12px] text-s-ink-3 hover:text-s-ink">
+            <button type="button" onClick={() => setShow((s) => !s)} className="absolute end-2 top-1/2 -translate-y-1/2 rounded-[8px] px-2.5 py-2.5 text-[12px] text-s-ink-3 hover:text-s-ink">
               {show ? t("hide") : t("show")}
             </button>
           </span>

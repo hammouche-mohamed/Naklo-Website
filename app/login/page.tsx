@@ -113,7 +113,7 @@ export default function LoginPage() {
             <label htmlFor="password" className="text-s-ink-2">
               {t("password")}
             </label>
-            <Link href="/forgot-password" className="text-s-accent hover:underline">
+            <Link href="/forgot-password" className="-my-2 py-2 text-s-accent hover:underline">
               {t("forgot")}
             </Link>
           </div>
@@ -132,7 +132,7 @@ export default function LoginPage() {
             <button
               type="button"
               onClick={() => setShow((s) => !s)}
-              className="absolute end-2 top-1/2 h-8 -translate-y-1/2 rounded-[8px] px-2.5 text-[13px] text-s-ink-2 hover:bg-s-hover"
+              className="absolute end-2 top-1/2 h-10 -translate-y-1/2 rounded-[8px] px-2.5 text-[13px] text-s-ink-2 hover:bg-s-hover"
             >
               {show ? t("hide") : t("show")}
             </button>
