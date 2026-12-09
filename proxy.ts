@@ -31,6 +31,7 @@ const PUBLIC_PATHS = [
   "/api/webhooks/chargily",
   "/api/health",
   "/api/log-error",
+  "/llms.txt",
   "/robots.txt",
   "/sitemap.xml",
   "/opengraph-image", // the preview picture of shared links: chat apps fetch it without signing in
@@ -143,7 +144,8 @@ async function handle(request: NextRequest) {
     pathname.startsWith("/api/restaurants") ||
     pathname.startsWith("/api/orders") ||
     pathname.startsWith("/scan") ||
-    pathname.startsWith("/menu") ||
+    pathname === "/menu" ||
+    pathname.startsWith("/menu/") ||
     pathname.startsWith("/cart") ||
     pathname.startsWith("/order-status") ||
     pathname.startsWith("/profile") ||

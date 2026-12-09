@@ -1,0 +1,25 @@
+# Naklo
+
+> Naklo is a web-based restaurant management SaaS for restaurant owners, managers, and staff.
+
+Naklo helps restaurant teams manage day-to-day operations through a web-based application. It is available at https://nakloapp.com.
+
+## Capabilities
+
+- Restaurant management and dashboard
+- Menu and category management
+- Order and kitchen management
+- Point of Sale (POS) and cash register
+- Table management and QR-code ordering
+- Reservations and customer management
+- Inventory and ingredient management
+- Staff and branch management
+- Analytics and reporting
+
+## Public pages
+
+- [Home](https://nakloapp.com/): Naklo product information
+- [Contact](https://nakloapp.com/contact): Contact Naklo
+- [Sign up](https://nakloapp.com/signup): Create a Naklo account
+- [Privacy](https://nakloapp.com/privacy): Privacy information
+- [Terms](https://nakloapp.com/terms): Terms of service
