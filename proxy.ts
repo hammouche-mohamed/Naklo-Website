@@ -259,12 +259,8 @@ async function hostStep(request: NextRequest): Promise<{ res?: NextResponse; slu
   const publicOrigin = publicRequestOrigin(hostHeader);
   const isApi = pathname.startsWith("/api/");
   const rewrite = (path: string, status: number, headers?: Record<string, string>, subdomain?: string) => {
-    const url = request.nextUrl.clone();
-    // Next may build its URL from the upstream socket; use only the validated public authority for rewrites.
-    const publicUrl = new URL(publicOrigin);
-    url.protocol = publicUrl.protocol;
-    url.host = publicUrl.host;
-    url.pathname = path;
+    const url = new URL(path, request.url);
+    url.search = request.nextUrl.search;
     if (subdomain) url.searchParams.set("subdomain", subdomain);
     return NextResponse.rewrite(url, { status, headers });
   };
