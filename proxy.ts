@@ -32,6 +32,7 @@ const PUBLIC_PATHS = [
   "/api/health",
   "/api/log-error",
   "/llms.txt",
+  "/llms-full.txt",
   "/robots.txt",
   "/sitemap.xml",
   "/opengraph-image", // the preview picture of shared links: chat apps fetch it without signing in

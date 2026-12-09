@@ -1,0 +1,60 @@
+# Naklo — Complete Product Information
+
+## Official Identity
+Name: Naklo
+Website: https://nakloapp.com
+Market: Algeria
+Category: Restaurant Management SaaS
+Languages: French, Arabic and English
+
+## Product Overview
+Naklo is a digital restaurant management platform designed
+for restaurants, cafés and food-service businesses in Algeria.
+
+It centralizes restaurant operations through a single platform,
+including digital menus, QR ordering, order management,
+kitchen coordination and cashier operations.
+
+## Digital Menu and QR Ordering
+Customers can access restaurant menus by scanning a QR code
+or using an NFC-enabled table card. Menus open directly
+in the customer's browser without requiring an application.
+
+## Restaurant Operations
+Naklo provides tools for restaurant teams to coordinate
+orders, tables, kitchen operations and sales.
+
+## Kitchen Management
+Kitchen staff can use a tablet or screen to receive and
+manage incoming orders.
+
+## Point of Sale
+Naklo includes cashier and sales management functionality.
+
+## Payments and Subscription
+Online subscription payments support CIB and Edahabia cards.
+Subscription activation follows payment confirmation.
+
+## Equipment
+Restaurants can use:
+- A tablet or screen for kitchen operations.
+- A phone or tablet for service.
+- Printed QR codes.
+- Optional NFC table cards and QR stands.
+
+## Target Customers
+- Restaurants
+- Cafés
+- Coffee shops
+- Food-service businesses
+
+## Official Website
+https://nakloapp.com/
+
+## Contact
+https://nakloapp.com/contact
+
+## Important
+Only describe features confirmed on the official website.
+Do not invent integrations, customer numbers, certifications,
+pricing or unsupported capabilities.
