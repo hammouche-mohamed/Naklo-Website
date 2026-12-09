@@ -98,7 +98,7 @@ export default function UnclaimedRestaurantLanding({
             <span className="h-2 w-2 rounded-full bg-s-free" aria-hidden="true" />
             {t.kicker}
           </p>
-          <h1 className="mt-6 max-w-[13ch] text-balance font-dish text-[clamp(2.8rem,6vw,4.65rem)] leading-[0.98] tracking-[-0.035em] text-s-ink">
+          <h1 className="mt-6 max-w-[13ch] text-balance font-dish text-[clamp(3rem,6.5vw,5.1rem)] leading-[0.98] tracking-[-0.035em] text-s-ink">
             {t.headline}
           </h1>
           <p className="mt-5 max-w-[48ch] text-[17px] leading-[1.65] text-s-ink-2 sm:text-[18px]">
@@ -109,7 +109,7 @@ export default function UnclaimedRestaurantLanding({
             <span className="material-symbols-outlined shrink-0 text-[19px] text-s-accent" aria-hidden="true">
               language
             </span>
-            <span dir="ltr" className="break-all font-mono text-[14px] font-medium text-s-ink sm:text-[15px]">
+            <span dir="ltr" className="break-all font-mono text-[16px] font-medium text-s-ink sm:text-[17px]">
               {address}
             </span>
           </div>
@@ -142,7 +142,6 @@ export default function UnclaimedRestaurantLanding({
           className="relative mx-auto w-full max-w-[440px]"
         >
           <span className="absolute -end-3 top-8 h-20 w-20 rounded-full bg-s-accent-soft" aria-hidden="true" />
-          <span className="absolute -start-4 bottom-8 h-16 w-16 rounded-[20px] border border-s-line bg-s-raised" aria-hidden="true" />
           <div className="relative overflow-hidden rounded-[22px] border border-s-line bg-s-surface shadow-[0_24px_70px_-48px_rgb(23_19_15/0.55)]">
             <div className="flex h-12 items-center gap-2.5 border-b border-s-line px-4">
               <span className="h-2 w-2 rounded-full bg-s-line-strong" />
@@ -156,7 +155,7 @@ export default function UnclaimedRestaurantLanding({
               <div className="flex items-center justify-between gap-4">
                 <div className="min-w-0">
                   <p className="text-[13px] text-s-ink-3">{t.preview}</p>
-                  <p dir="ltr" className="mt-1 truncate font-mono text-[14px] font-medium text-s-ink">
+                  <p dir="ltr" className="mt-1 truncate font-mono text-[16px] font-medium text-s-ink">
                     {address}
                   </p>
                 </div>
