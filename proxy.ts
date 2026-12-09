@@ -150,6 +150,7 @@ async function handle(request: NextRequest) {
     pathname.startsWith("/Rpublicsharelink/") ||
     pathname.startsWith("/media/") ||
     pathname.startsWith("/assets/") ||
+    pathname.startsWith("/optimized/") ||
     pathname.startsWith("/fonts/") ||
     pathname.startsWith("/api/cron/") ||
     pathname.startsWith("/receipt") ||
