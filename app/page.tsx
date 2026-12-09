@@ -39,12 +39,18 @@ export default async function HomePage() {
   // only real contact details: the placeholders shown when these are not set must not be published as fact
   const email = process.env.NEXT_PUBLIC_NAKLO_EMAIL;
   const telephone = process.env.NEXT_PUBLIC_NAKLO_PHONE;
-  const algeria = { "@type": "Country", name: "Algeria" };
   const { plans, trial } = await pricing();
   const list = offersOf(plans);
   const data = {
     "@context": "https://schema.org",
     "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": `${SITE_URL}/#website`,
+        name: "Naklo",
+        url: SITE_URL,
+        publisher: { "@id": `${SITE_URL}/#organization` },
+      },
       {
         "@type": "Organization",
         "@id": `${SITE_URL}/#organization`,
@@ -62,7 +68,6 @@ export default async function HomePage() {
         description: HOME_DESCRIPTION,
         applicationCategory: "BusinessApplication",
         operatingSystem: "Web",
-        areaServed: algeria,
         publisher: { "@id": `${SITE_URL}/#organization` },
         ...(list.length ? { offers: list } : {}),
       },
