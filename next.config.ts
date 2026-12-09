@@ -41,6 +41,8 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false, // do not advertise the framework
+  // Keep Proxy's URL aligned with Next's internal origin so rewrites stay internal behind TLS termination.
+  skipProxyUrlNormalize: true,
   // the dish photo background tool (lib/subjectModel.ts) loads its engine and model at run time, from a separate thread:
   // they must be shipped with that route on hosts that pack each route on its own
   outputFileTracingIncludes: {

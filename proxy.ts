@@ -259,6 +259,7 @@ async function hostStep(request: NextRequest): Promise<{ res?: NextResponse; slu
   const publicOrigin = publicRequestOrigin(hostHeader);
   const isApi = pathname.startsWith("/api/");
   const rewrite = (path: string, status: number, headers?: Record<string, string>, subdomain?: string) => {
+    // skipProxyUrlNormalize keeps this base aligned with Next's internal rewrite origin.
     const url = new URL(path, request.url);
     url.search = request.nextUrl.search;
     if (subdomain) url.searchParams.set("subdomain", subdomain);
