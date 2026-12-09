@@ -6,6 +6,7 @@ import { createNotification } from "@/lib/notifications";
 import { sendMail } from "@/lib/mailer";
 import { supportReplyEmail } from "@/lib/emails";
 import { billingRecipient } from "@/lib/reminders";
+import { publicAppOrigin, publicRequestOrigin } from "@/lib/hosts";
 
 /** Inbox: every restaurant's conversations, unread first (?id=... opens one conversation). */
 export async function GET(request: NextRequest) {
@@ -46,7 +47,7 @@ export async function POST(request: NextRequest) {
   try {
     const to = await billingRecipient(thread.restaurant.id);
     if (to) {
-      const base = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/+$/, "") || request.nextUrl.origin;
+      const base = publicAppOrigin() ?? publicRequestOrigin(request.headers.get("host"));
       emailed = (await sendMail({ to, ...supportReplyEmail({ restaurant: thread.restaurant.name, subject: thread.subject, body, url: `${base}/support` }) })).ok;
     }
   } catch {}

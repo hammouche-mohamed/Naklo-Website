@@ -6,6 +6,7 @@ import { sendMail } from "@/lib/mailer";
 import { testEmail } from "@/lib/emails";
 import { runReminders } from "@/lib/reminders";
 import { runSummaries } from "@/lib/summaries";
+import { publicAppOrigin, publicRequestOrigin } from "@/lib/hosts";
 
 async function isSuper(request: NextRequest) {
   return (await getSessionFromRequest(request))?.role === "SUPER_ADMIN";
@@ -51,8 +52,7 @@ export async function POST(request: NextRequest) {
     return res.ok ? NextResponse.json({ success: true }) : NextResponse.json({ error: res.error || "Send failed", code: "PLT-014" }, { status: 502 });
   }
   if (b.action === "reminders") {
-    const origin = request.nextUrl.origin;
-    const base = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/+$/, "") || origin;
+    const base = publicAppOrigin() ?? publicRequestOrigin(request.headers.get("host"));
     const reminders = await runReminders(base);
     const summaries = await runSummaries(base);
     return NextResponse.json({ success: true, ...reminders, summariesSent: summaries.sent + summaries.nudges, notConfigured: reminders.notConfigured || summaries.notConfigured });

@@ -9,6 +9,7 @@ import { publicPlan } from "@/lib/plans";
 import { chargilyConfigured, createCheckout } from "@/lib/chargily";
 import { activateInvoice } from "@/lib/billing";
 import { getPlatformSettings, parseReminderDays } from "@/lib/platform";
+import { publicAppOrigin, publicRequestOrigin } from "@/lib/hosts";
 
 const OWNER_ROLES = ["RESTAURANT_OWNER", "ADMIN"];
 const CYCLES: BillingCycle[] = SOLD_CYCLES;
@@ -186,7 +187,7 @@ export async function POST(request: NextRequest) {
       data: { restaurantId: session.restaurantId, planId: plan.id, billingCycle: cycle, amount, status: "pending", isUpgrade, provider: "chargily", paymentMethod },
     });
 
-    const appBase = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/+$/, "") || request.nextUrl.origin;
+    const appBase = publicAppOrigin() ?? publicRequestOrigin(request.headers.get("host"));
     const publicHttps = /^https:\/\//.test(appBase) && !/localhost|127\.0\.0\.1/.test(appBase); // Chargily cannot reach a local address: the return page settles it then
     try {
       const co = await createCheckout({

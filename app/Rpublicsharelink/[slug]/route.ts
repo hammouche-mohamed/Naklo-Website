@@ -1,9 +1,10 @@
   import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/db";
+import { publicRequestOrigin } from "@/lib/hosts";
 
 /**
- * Public share link for a restaurant: naklo.app/Rpublicsharelink/<slug>
+ * Public share link for a restaurant: nakloapp.com/Rpublicsharelink/<slug>
  * Opens the menu in takeaway mode (no table). Restaurants put this link
  * on Instagram, Google Maps, etc.
  */
@@ -19,13 +20,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     if (old) restaurant = await prisma.restaurant.findUnique({ where: { id: old.restaurantId }, select: { slug: true, active: true, isAccessDisabled: true } }).catch(() => null);
   }
 
-  const host =
-  request.headers.get("x-forwarded-host") ||
-  request.headers.get("host") ||
-  "nakloapp.com";
-
-  const origin = `https://${host}`;
-  const url = new URL("/", origin);
+  const url = new URL("/", publicRequestOrigin(request.headers.get("host")));
   // a guest who scanned a wrong or old link is told so (and a closed account says "unavailable"), not dropped on the marketing site
   if (!restaurant || !restaurant.active || restaurant.isAccessDisabled) {
     url.pathname = !restaurant ? "/restaurant-not-found" : "/restaurant-unavailable";

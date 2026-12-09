@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { getSessionFromRequest } from "@/lib/auth";
+import { publicRequestOrigin } from "@/lib/hosts";
 import { findTableByScan } from "@/lib/tableQr";
 
 /** Table QR / NFC link: /scan/<key>. The key is the table's code (or, for a table never re-issued, its id). */
@@ -9,10 +10,10 @@ export async function GET(
   { params }: { params: Promise<{ tableId: string }> }
 ) {
   const key = (await params).tableId;
-  const fix = (u: URL) => {
-    if (u.hostname === "0.0.0.0") u.hostname = "localhost";
-    return u;
-  };
+  const incomingUrl = new URL(
+    `${request.nextUrl.pathname}${request.nextUrl.search}`,
+    publicRequestOrigin(request.headers.get("host")),
+  );
 
   const session = await getSessionFromRequest(request);
   const effectiveRole = session?.selectedRole || session?.role;
@@ -29,7 +30,7 @@ export async function GET(
   };
 
   if (key === "takeaway") {
-    const url = fix(request.nextUrl.clone());
+    const url = new URL(incomingUrl);
     url.pathname = "/menu";
     const response = NextResponse.redirect(url);
     response.cookies.set({ name: "naklo_order_type", value: "takeaway", ...cookieOpts });
@@ -43,7 +44,7 @@ export async function GET(
   // The table behind the link. A link that was replaced (the platform re-issued this table's QR) no longer opens anything.
   const table = await findTableByScan(key).catch(() => null);
   if (!table) {
-    const url = fix(request.nextUrl.clone());
+    const url = new URL(incomingUrl);
     url.pathname = "/qr-invalid";
     url.search = "";
     return NextResponse.redirect(url);
@@ -51,21 +52,21 @@ export async function GET(
 
   // a table that is off or hidden (the plan allows fewer tables than before) does nothing: its QR / NFC stay valid for later
   if (table.activation !== "on") {
-    const url = fix(request.nextUrl.clone());
+    const url = new URL(incomingUrl);
     url.pathname = "/table-inactive";
     url.search = "";
     return NextResponse.redirect(url);
   }
 
   if (!isClientOverride && session && ["RESTAURANT_OWNER", "ADMIN", "WAITER"].includes(effectiveRole || "")) {
-    const url = fix(request.nextUrl.clone());
+    const url = new URL(incomingUrl);
     url.pathname = "/pos";
     url.search = "";
     url.searchParams.set("tableId", table.id);
     return NextResponse.redirect(url);
   }
 
-  const url = fix(request.nextUrl.clone());
+  const url = new URL(incomingUrl);
   url.pathname = "/menu";
   url.search = "";
   const response = NextResponse.redirect(url);

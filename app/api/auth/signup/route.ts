@@ -12,7 +12,7 @@ import { sendMail } from "@/lib/mailer";
 import { welcomeEmail } from "@/lib/emails";
 import { logAccess } from "@/lib/accessLog";
 import { createSession } from "@/lib/sessions";
-import { RESERVED_SLUGS } from "@/lib/hosts";
+import { publicAppOrigin, publicRequestOrigin, RESERVED_SLUGS } from "@/lib/hosts";
 
 const slugify = (s: string) =>
   s
@@ -139,7 +139,7 @@ export async function POST(request: NextRequest) {
     (await cookies()).set(COOKIE_NAME, token, { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", maxAge: 60 * 60 * 24 * 7, path: "/" });
 
     // Welcome e-mail (best effort)
-    const base = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/+$/, "") || request.nextUrl.origin;
+    const base = publicAppOrigin() ?? publicRequestOrigin(request.headers.get("host"));
     sendMail({ to: email, ...welcomeEmail({ restaurant: restaurantName, ownerName, trialDays, planName: plan?.name, loginUrl: `${base}/login`, kitchenCode, waiterCode, cashierCode }) }).catch(() => {});
 
     logAccess({ kind: "signup", email, restaurantId: restaurant.id, restaurantName: restaurantName, role: "OWNER", actorName: ownerName, detail: `Free trial ${trialDays} days`, headers: request.headers });

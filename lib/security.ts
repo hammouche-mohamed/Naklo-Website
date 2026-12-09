@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { clientIp } from "@/lib/rateLimit";
+import { publicAppOrigin } from "@/lib/hosts";
 
 /**
  * Attack detector. Every sign-in event (see logAccess) is looked at as it happens, in memory, against these rules:
@@ -217,7 +218,7 @@ export async function urgentEmail(a: { rule: string; severity: string; ip: strin
   if (!to.length) return false;
   const { sendMail } = await import("@/lib/mailer");
   const rule = RULES[a.rule] ?? { title: a.rule, advice: "" };
-  const base = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/+$/, "") || "";
+  const base = publicAppOrigin() ?? "";
   const sev = a.severity.toUpperCase();
   const row = (k: string, v: string | null) => (v ? `<tr><td style="padding:4px 14px 4px 0;color:#6b6258">${k}</td><td style="padding:4px 0"><b>${esc(v)}</b></td></tr>` : "");
   const html = `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#1b1612">

@@ -4,7 +4,7 @@ import { getSessionFromRequest, signToken, sessionCookie, COOKIE_NAME, type Sess
 import { openWhenLocked, restaurantGuard } from "@/lib/lock";
 import { rateLimit, clientIp } from "@/lib/rateLimit";
 import { logAccess } from "@/lib/accessLog";
-import { subdomainOf, restaurantOrigin } from "@/lib/hosts";
+import { publicRequestOrigin, subdomainOf, restaurantOrigin } from "@/lib/hosts";
 import { resolveHost } from "@/lib/hostLookup";
 import { isBlockedIp } from "@/lib/security";
 
@@ -103,6 +103,7 @@ const ROLE_ROUTES: Record<string, string[]> = {
 };
 
 async function handle(request: NextRequest) {
+  const publicOrigin = publicRequestOrigin(request.headers.get("host"));
   /** Continue the request; a session that is more than a day old is renewed, so screens in use never run out (no inactivity logout). */
   const slide = async (session: SessionPayload) => {
     const res = NextResponse.next();
@@ -171,7 +172,7 @@ async function handle(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized", code: "GWY-004" }, { status: 401 });
     }
 
-    const loginUrl = new URL("/login", request.url);
+    const loginUrl = new URL("/login", publicOrigin);
     loginUrl.searchParams.set("from", pathname);
     return NextResponse.redirect(loginUrl);
   }
@@ -180,7 +181,7 @@ async function handle(request: NextRequest) {
   if (session.role === "SUPER_ADMIN" || session.role === "PLATFORM_ASSISTANT") {
     if (session.role === "PLATFORM_ASSISTANT" && !ROLE_ROUTES.PLATFORM_ASSISTANT.some((p) => pathname.startsWith(p))) {
       if (isApiRoute) return NextResponse.json({ error: "Forbidden", code: "GWY-008" }, { status: 403 });
-      return NextResponse.redirect(new URL("/admin-panel?denied=1", request.url));
+      return NextResponse.redirect(new URL("/admin-panel?denied=1", publicOrigin));
     }
     // Journal of the platform area: every page opened and every change made there (a repeat within a minute counts once)
     const isPlatformPage = !isApiRoute && pathname.startsWith("/admin-panel");
@@ -204,11 +205,11 @@ async function handle(request: NextRequest) {
     const g = await restaurantGuard(session.restaurantId);
     if ((session.epoch ?? 0) < g.epoch) {
       if (isApiRoute) return NextResponse.json({ error: "Session expired, please sign in again.", code: "GWY-005" }, { status: 401 });
-      return NextResponse.redirect(new URL("/login", request.url));
+      return NextResponse.redirect(new URL("/login", publicOrigin));
     }
     if (g.lock && !openWhenLocked(pathname, request.method)) {
       if (isApiRoute) return NextResponse.json({ error: "Subscription ended or paused", code: "GWY-006", locked: g.lock }, { status: 402 });
-      return NextResponse.redirect(new URL("/subscription", request.url));
+      return NextResponse.redirect(new URL("/subscription", publicOrigin));
     }
   }
 
@@ -216,7 +217,7 @@ async function handle(request: NextRequest) {
   // password there) — until then it can't reach any protected page or API.
   if (session.role === "RESTAURANT_OWNER" && !session.selectedRole) {
     if (isApiRoute) return NextResponse.json({ error: "Select a role first", code: "GWY-007" }, { status: 403 });
-    return NextResponse.redirect(new URL("/select-role", request.url));
+    return NextResponse.redirect(new URL("/select-role", publicOrigin));
   }
 
   // Check role-based access
@@ -232,7 +233,7 @@ async function handle(request: NextRequest) {
     }
 
     // Redirect to their home based on selected role, with a notice (a silent jump looks like a bug)
-    const homeUrl = new URL(getRoleHome(effectiveRole), request.url);
+    const homeUrl = new URL(getRoleHome(effectiveRole), publicOrigin);
     homeUrl.searchParams.set("denied", "1");
     return NextResponse.redirect(homeUrl);
   }
@@ -241,7 +242,7 @@ async function handle(request: NextRequest) {
 }
 
 
-// ── restaurant addresses: pizza.naklo.dz ────────────────────────────────────────────────────────────────────────
+// ── restaurant addresses: pizza.nakloapp.com ───────────────────────────────────────────────────────────────────
 // Only what a guest needs is served on a restaurant's own address; staff, owners and the platform console live on the main domain only.
 const GUEST_PREFIXES = [
   "/menu", "/cart", "/order-status", "/profile", "/scan", "/Rpublicsharelink", "/receipt", "/restaurant-not-found", "/restaurant-unavailable", "/qr-invalid", "/table-inactive", "/table-inactive",
@@ -252,9 +253,9 @@ const SLUG_COOKIE = "naklo_restaurant_slug";
 
 async function hostStep(request: NextRequest): Promise<{ res?: NextResponse; slug?: string }> {
   const label = subdomainOf(request.headers.get("host"));
-  if (!label || label === "www") return {}; // the main site (www.naklo.dz shows the same marketing site)
+  if (!label || label === "www") return {}; // the main site (www.nakloapp.com shows the same marketing site)
   const { pathname } = request.nextUrl;
-  const publicOrigin = `https://${request.headers.get("host")}`;
+  const publicOrigin = publicRequestOrigin(request.headers.get("host"));
   const isApi = pathname.startsWith("/api/");
   const page = (path: string, status: number, headers?: Record<string, string>) =>
     isApi ? NextResponse.json({ error: status === 404 ? "Restaurant not found" : "Restaurant unavailable", code: status === 404 ? "GWY-009" : "GWY-010" }, { status, headers }) : NextResponse.rewrite(new URL(path, publicOrigin), { status, headers });
