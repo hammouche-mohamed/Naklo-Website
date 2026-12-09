@@ -12,7 +12,7 @@ import { sendMail } from "@/lib/mailer";
 import { welcomeEmail } from "@/lib/emails";
 import { logAccess } from "@/lib/accessLog";
 import { createSession } from "@/lib/sessions";
-import { publicAppOrigin, publicRequestOrigin, RESERVED_SLUGS } from "@/lib/hosts";
+import { publicAppOrigin, publicRequestOrigin, RESERVED_SLUGS, slugProblem } from "@/lib/hosts";
 
 const slugify = (s: string) =>
   s
@@ -60,6 +60,8 @@ export async function POST(request: NextRequest) {
     }
     const b = await request.json().catch(() => ({}));
     const restaurantName = typeof b.restaurantName === "string" ? b.restaurantName.trim().slice(0, 80) : "";
+    const requestedSubdomain = typeof b.subdomain === "string" ? b.subdomain.trim().toLowerCase() : "";
+    const claimableSubdomain = slugProblem(requestedSubdomain) === null ? requestedSubdomain : null;
     const ownerName = typeof b.ownerName === "string" ? b.ownerName.trim().slice(0, 80) : "";
     const email = typeof b.email === "string" ? b.email.trim().toLowerCase().slice(0, 190) : "";
     const password = typeof b.password === "string" ? b.password : "";
@@ -83,10 +85,10 @@ export async function POST(request: NextRequest) {
     // the trial opens the basic plan, with its limits
     const plan = await trialPlan();
 
-    // the slug is also the restaurant's address (slug.naklo.dz): never a reserved name, never taken (nor an old address of another restaurant)
-    let stem = slugify(restaurantName);
-    if (stem.length < 3 || RESERVED_SLUGS.has(stem)) stem = `${stem}-resto`.slice(0, 30);
+    // A landing-page address is only a preference; it is claimed here only if the normal checks find it free.
     const taken = async (x: string) => !!(await prisma.restaurant.findUnique({ where: { slug: x }, select: { id: true } })) || !!(await prisma.slugAlias.findUnique({ where: { slug: x } }));
+    let stem = claimableSubdomain && !(await taken(claimableSubdomain)) ? claimableSubdomain : slugify(restaurantName);
+    if (stem.length < 3 || RESERVED_SLUGS.has(stem)) stem = `${stem}-resto`.slice(0, 30);
     let slug = stem;
     for (let i = 2; await taken(slug); i++) slug = `${stem.slice(0, 26)}-${i}`;
     const code = async (field: "kitchenCode" | "waiterCode") => {

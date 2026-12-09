@@ -4,7 +4,7 @@ import { getSessionFromRequest, signToken, sessionCookie, COOKIE_NAME, type Sess
 import { openWhenLocked, restaurantGuard } from "@/lib/lock";
 import { rateLimit, clientIp } from "@/lib/rateLimit";
 import { logAccess } from "@/lib/accessLog";
-import { publicRequestOrigin, subdomainOf, restaurantOrigin } from "@/lib/hosts";
+import { isMainHostname, publicRequestOrigin, slugProblem, subdomainOf, restaurantOrigin } from "@/lib/hosts";
 import { resolveHost } from "@/lib/hostLookup";
 import { isBlockedIp } from "@/lib/security";
 
@@ -143,6 +143,7 @@ async function handle(request: NextRequest) {
     PUBLIC_PATHS.some((p) => pathname === p) ||
     pathname.startsWith("/_next") ||
     pathname.startsWith("/favicon") ||
+    pathname.startsWith("/brand/") ||
     pathname.startsWith("/api/restaurants") ||
     pathname.startsWith("/api/orders") ||
     pathname.startsWith("/scan") ||
@@ -252,25 +253,51 @@ const GUEST_PREFIXES = [
 const SLUG_COOKIE = "naklo_restaurant_slug";
 
 async function hostStep(request: NextRequest): Promise<{ res?: NextResponse; slug?: string }> {
-  const label = subdomainOf(request.headers.get("host"));
-  if (!label || label === "www") return {}; // the main site (www.nakloapp.com shows the same marketing site)
+  const hostHeader = request.headers.get("host");
+  const label = subdomainOf(hostHeader);
   const { pathname } = request.nextUrl;
-  const publicOrigin = publicRequestOrigin(request.headers.get("host"));
+  const publicOrigin = publicRequestOrigin(hostHeader);
   const isApi = pathname.startsWith("/api/");
-  const page = (path: string, status: number, headers?: Record<string, string>) =>
-    isApi ? NextResponse.json({ error: status === 404 ? "Restaurant not found" : "Restaurant unavailable", code: status === 404 ? "GWY-009" : "GWY-010" }, { status, headers }) : NextResponse.rewrite(new URL(path, publicOrigin), { status, headers });
+  const page = (path: string, status: number, headers?: Record<string, string>, subdomain?: string) => {
+    if (isApi) {
+      const error = status === 404 ? "Restaurant not found" : status === 429 ? "Too many requests — slow down." : "Restaurant unavailable";
+      const code = status === 404 ? "GWY-009" : status === 429 ? "GWY-001" : "GWY-010";
+      return NextResponse.json({ error, code }, { status, headers });
+    }
+    const url = new URL(path, publicOrigin);
+    if (subdomain) url.searchParams.set("subdomain", subdomain);
+    return NextResponse.rewrite(url, { status, headers });
+  };
+  const staticPaths = ["/_next", "/favicon", "/brand", "/fonts", "/assets", "/optimized", "/media", "/icon", "/apple-icon", "/pwa-icon", "/manifest", "/sw.js", "/offline"];
+  if (staticPaths.some((path) => pathname === path || pathname.startsWith(`${path}/`))) return {};
+  if (!label) {
+    if (isMainHostname(hostHeader)) return {};
+    return {
+      res: isApi
+        ? NextResponse.json({ error: "Restaurant not found", code: "GWY-009" }, { status: 404 })
+        : new NextResponse("Not Found", { status: 404, headers: { "content-type": "text/plain; charset=utf-8" } }),
+    };
+  }
 
   const target = await resolveHost(label);
   if (target.kind === "missing") {
     // names tried at random (bots, typos): cheap to answer, but not unlimited per address
-    if (!rateLimit(`host-miss:${clientIp(request.headers)}`, 60, 60_000)) return { res: NextResponse.json({ error: "Too many requests — slow down.", code: "GWY-001" }, { status: 429, headers: { "Retry-After": "60" } }) };
-    return { res: page("/restaurant-not-found", 404) };
+    const subdomain = slugProblem(label) === null ? label : undefined;
+    if (!rateLimit(`host-miss:${clientIp(request.headers)}`, 60, 60_000)) {
+      return { res: page("/restaurant-not-found", 429, { "Retry-After": "60" }, subdomain) };
+    }
+    return { res: page("/restaurant-not-found", 404, undefined, subdomain) };
   }
   if (target.kind === "moved") {
     const to = restaurantOrigin(target.slug);
     return { res: to ? NextResponse.redirect(to + pathname + request.nextUrl.search, 301) : page("/restaurant-not-found", 404) };
   }
   if (target.kind === "unavailable") return { res: page("/restaurant-unavailable", 503, { "Retry-After": "600" }) };
+  if (pathname === "/restaurant-not-found" && request.nextUrl.searchParams.has("subdomain")) {
+    const url = new URL(`${pathname}${request.nextUrl.search}`, publicOrigin);
+    url.searchParams.delete("subdomain");
+    return { res: NextResponse.redirect(url) };
+  }
 
   // the restaurant's address itself = its takeaway menu
   if (pathname === "/") return { res: NextResponse.redirect(new URL(`/Rpublicsharelink/${target.slug}`, publicOrigin)) };

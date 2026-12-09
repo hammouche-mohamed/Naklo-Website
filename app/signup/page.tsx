@@ -7,6 +7,7 @@ import AuthFrame from "@/components/site/AuthFrame";
 import Kw from "@/components/shared/Kw";
 import { Icon, SButton } from "@/components/staff/ui";
 import { useAuthT } from "@/lib/site/auth-i18n";
+import { ROOT_HOST, slugProblem } from "@/lib/hosts";
 
 const field =
   "h-12 w-full rounded-[10px] border border-s-line bg-s-surface px-3.5 text-[16px] text-s-ink placeholder:text-s-ink-3 focus:border-s-accent focus:outline-none aria-[invalid=true]:border-s-danger";
@@ -23,6 +24,7 @@ export default function SignupPage() {
   const router = useRouter();
   const [trialDays, setTrialDays] = useState<number | null>(null);
   const [planName, setPlanName] = useState("");
+  const [requestedSubdomain, setRequestedSubdomain] = useState("");
   const [f, setF] = useState({ restaurantName: "", ownerName: "", email: "", phone: "", password: "", managementPassword: "", kitchenCode: "", waiterCode: "", cashierCode: "" });
   const [show, setShow] = useState(false);
   const [error, setError] = useState<{ msg: string; field?: string } | null>(null);
@@ -31,6 +33,10 @@ export default function SignupPage() {
   // suggested team codes (editable); generated in the browser so the server render stays the same
   useEffect(() => {
     setF((x) => ({ ...x, kitchenCode: x.kitchenCode || suggest(), waiterCode: x.waiterCode || suggest(), cashierCode: x.cashierCode || suggest() }));
+  }, []);
+  useEffect(() => {
+    const requested = new URLSearchParams(window.location.search).get("subdomain")?.trim().toLowerCase() ?? "";
+    if (slugProblem(requested) === null) setRequestedSubdomain(requested);
   }, []);
   useEffect(() => {
     fetch("/api/auth/signup", { cache: "no-store" })
@@ -52,7 +58,8 @@ export default function SignupPage() {
     for (const k of ["kitchenCode", "waiterCode", "cashierCode"] as const) if (!/^[A-Za-z0-9]{4,12}$/.test(f[k])) return setError({ msg: t("codeFormat"), field: k });
     setBusy(true);
     try {
-      const res = await fetch("/api/auth/signup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(f) });
+      const payload = requestedSubdomain ? { ...f, subdomain: requestedSubdomain } : f;
+      const res = await fetch("/api/auth/signup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
       const d = await res.json().catch(() => ({}));
       if (res.ok) return router.push(d.redirect || "/select-role");
       if (res.status === 429) setError({ msg: t("tooMany") });
@@ -72,6 +79,12 @@ export default function SignupPage() {
       </h1>
       {trialDays !== null && trialDays > 0 && <p className="mt-3 text-[15px] text-s-ink-2">{t("signupSub", { n: String(trialDays) })}</p>}
       {trialDays !== null && trialDays > 0 && planName && <p className="mt-1 text-[13px] text-s-ink-3">{t("signupPlan", { plan: planName })}</p>}
+      {requestedSubdomain && (
+        <div className="mt-4 rounded-[12px] border border-s-line bg-s-raised px-4 py-3">
+          <p className="text-[13px] font-medium text-s-ink">{t("claimAddress", { address: `${requestedSubdomain}.${ROOT_HOST || "nakloapp.com"}` })}</p>
+          <p className="mt-1 text-[13px] leading-relaxed text-s-ink-3">{t("claimAddressHint")}</p>
+        </div>
+      )}
 
       <form className="mt-8 flex flex-col gap-4" onSubmit={submit} noValidate>
         <label className="flex flex-col gap-1.5 text-[13px] text-s-ink-2">

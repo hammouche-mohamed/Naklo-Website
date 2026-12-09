@@ -84,6 +84,19 @@ export function publicAppOrigin(): string | null {
   return fallback;
 }
 
+export function isMainHostname(hostHeader: string | null): boolean {
+  const authority = parseAuthority(hostHeader);
+  if (!authority) return false;
+  if (process.env.NODE_ENV === "production") {
+    return authority.hostname === siteHost || authority.hostname === `www.${siteHost}`;
+  }
+  return authority.hostname === ROOT_NAME ||
+    authority.hostname === `www.${ROOT_NAME}` ||
+    authority.hostname === siteHost ||
+    authority.hostname === `www.${siteHost}` ||
+    isLocalHostname(authority.hostname);
+}
+
 /** Names a restaurant can never take: they belong to the platform (site, admin, mail, API...). */
 export const RESERVED_SLUGS = new Set([
   "www", "admin", "administrator", "root", "super", "superadmin", "panel", "admin-panel", "dashboard", "app", "apps", "api", "auth", "login", "signup",
@@ -111,8 +124,10 @@ export function slugProblem(slug: string): "format" | "reserved" | null {
  * "pizza.nakloapp.com" -> "pizza";  "nakloapp.com" -> null;  "a.b.nakloapp.com" -> "a.b" (never a valid slug, so it ends up "not found").
  */
 export function subdomainOf(hostHeader: string | null): string | null {
-  if (!subdomainsEnabled || !hostHeader) return null;
-  const host = noPort(hostHeader.trim().toLowerCase());
+  if (!subdomainsEnabled) return null;
+  const authority = parseAuthority(hostHeader);
+  if (!authority) return null;
+  const host = authority.hostname;
   if (host === ROOT_NAME) return null;
   if (!host.endsWith("." + ROOT_NAME)) return null;
   return host.slice(0, host.length - ROOT_NAME.length - 1);
