@@ -258,15 +258,23 @@ async function hostStep(request: NextRequest): Promise<{ res?: NextResponse; slu
   const { pathname } = request.nextUrl;
   const publicOrigin = publicRequestOrigin(hostHeader);
   const isApi = pathname.startsWith("/api/");
+  const rewrite = (path: string, status: number, headers?: Record<string, string>, subdomain?: string) => {
+    const url = request.nextUrl.clone();
+    // Next may build its URL from the upstream socket; use only the validated public authority for rewrites.
+    const publicUrl = new URL(publicOrigin);
+    url.protocol = publicUrl.protocol;
+    url.host = publicUrl.host;
+    url.pathname = path;
+    if (subdomain) url.searchParams.set("subdomain", subdomain);
+    return NextResponse.rewrite(url, { status, headers });
+  };
   const page = (path: string, status: number, headers?: Record<string, string>, subdomain?: string) => {
     if (isApi) {
       const error = status === 404 ? "Restaurant not found" : status === 429 ? "Too many requests — slow down." : "Restaurant unavailable";
       const code = status === 404 ? "GWY-009" : status === 429 ? "GWY-001" : "GWY-010";
       return NextResponse.json({ error, code }, { status, headers });
     }
-    const url = new URL(path, publicOrigin);
-    if (subdomain) url.searchParams.set("subdomain", subdomain);
-    return NextResponse.rewrite(url, { status, headers });
+    return rewrite(path, status, headers, subdomain);
   };
   const staticPaths = ["/_next", "/favicon", "/brand", "/fonts", "/assets", "/optimized", "/media", "/icon", "/apple-icon", "/pwa-icon", "/manifest", "/sw.js", "/offline"];
   if (staticPaths.some((path) => pathname === path || pathname.startsWith(`${path}/`))) return {};
@@ -302,7 +310,8 @@ async function hostStep(request: NextRequest): Promise<{ res?: NextResponse; slu
   // the restaurant's address itself = its takeaway menu
   if (pathname === "/") return { res: NextResponse.redirect(new URL(`/Rpublicsharelink/${target.slug}`, publicOrigin)) };
   if (!GUEST_PREFIXES.some((p) => pathname === p || pathname.startsWith(p + "/") || (p === "/_next" && pathname.startsWith("/_next")))) {
-    return { res: isApi ? NextResponse.json({ error: "Not found", code: "GWY-009" }, { status: 404 }) : NextResponse.rewrite(new URL("/restaurant-not-found", publicOrigin), { status: 404 }) };
+    if (isApi) return { res: NextResponse.json({ error: "Not found", code: "GWY-009" }, { status: 404 }) };
+    return { res: rewrite("/restaurant-not-found", 404) };
   }
   return { slug: target.slug };
 }
