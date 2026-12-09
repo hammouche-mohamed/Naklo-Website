@@ -36,7 +36,7 @@ interface FullProps extends LogoProps {
 export function LogoFull({ height = 48, className = "", taglineFromSm = false }: FullProps) {
   const wordH = height * 0.72; // the word alone, vertically centred next to the N, when the tagline is hidden
   return (
-    <span className={`flex shrink-0 items-center ${className}`} style={{ gap: height * 0.16 }} aria-label="Naklo, L'QR 9oddamak, wach rak testanna" role="img">
+    <span dir="ltr" className={`flex shrink-0 items-center ${className}`} style={{ gap: height * 0.16 }} aria-label="Naklo, L'QR 9oddamak, wach rak testanna" role="img">
       <img src="/brand/naklo-icon.png" alt="" width={Math.round(height * MARK_RATIO)} height={height} draggable={false} className="block shrink-0 select-none" />
       {taglineFromSm && <img src="/brand/naklo-wordmark.png" alt="" width={Math.round(wordH * WORD_RATIO)} height={Math.round(wordH)} draggable={false} className="block select-none sm:hidden" />}
       <img

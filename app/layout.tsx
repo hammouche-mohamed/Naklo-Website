@@ -42,15 +42,21 @@ export const viewport: Viewport = {
   ],
 };
 
+const TITLE = "Naklo — Menu QR et caisse pour restaurants";
+const DESCRIPTION = "Menu QR, écran cuisine et caisse pour restaurants en Algérie. Vos clients scannent la table et commandent depuis leur téléphone.";
+
 export const metadata: Metadata = {
+  // shared links need full addresses for the preview picture (app/opengraph-image.tsx)
+  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "https://nakloapp.com"),
   applicationName: "Naklo",
   appleWebApp: { capable: true, title: "Naklo", statusBarStyle: "default" },
   title: {
     template: "%s | Naklo",
-    default: "Naklo — Menu QR et caisse pour restaurants",
+    default: TITLE,
   },
-  description:
-    "Menu QR, écran cuisine et caisse pour restaurants en Algérie. Vos clients scannent la table et commandent depuis leur téléphone.",
+  description: DESCRIPTION,
+  openGraph: { type: "website", url: "/", siteName: "Naklo", title: TITLE, description: DESCRIPTION, locale: "fr_DZ" },
+  twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION },
 };
 
 export default function RootLayout({

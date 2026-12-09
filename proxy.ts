@@ -32,6 +32,7 @@ const PUBLIC_PATHS = [
   "/api/health",
   "/api/log-error",
   "/robots.txt",
+  "/opengraph-image", // the preview picture of shared links: chat apps fetch it without signing in
   "/qr-invalid",
   "/table-inactive",
   "/restaurant-not-found",

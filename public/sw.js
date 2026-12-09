@@ -2,7 +2,7 @@
    - app files (JS, CSS, fonts, icon font): saved once, served instantly
    - pages and the last menu / tables / kitchen tickets: network first, the saved copy when offline
    - everything else (orders, payments, login...) always goes to the network, never cached */
-const VERSION = "v7";
+const VERSION = "v8";
 const STATIC = `naklo-static-${VERSION}`;
 const PAGES = `naklo-pages-${VERSION}`;
 const DATA = `naklo-data-${VERSION}`;
@@ -86,11 +86,9 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET") return;
   const url = new URL(request.url);
 
-  // Remote photos
-  if (url.origin !== self.location.origin) {
-    if (request.destination === "image") event.respondWith(staleWhileRevalidate(request, EXT, 150));
-    return;
-  }
+  // Other sites' files are left to the browser: the security policy (connect-src 'self') forbids fetching them from here,
+  // so handling them would leave broken pictures
+  if (url.origin !== self.location.origin) return;
 
   const path = url.pathname;
   if (path.startsWith("/_next/static/") || path.startsWith("/pwa-icon/") || path.startsWith("/assets/") || path.startsWith("/fonts/")) {

@@ -10,6 +10,7 @@ import { useLandingT } from "@/lib/site/landing-i18n";
 import { NAKLO, telHref } from "@/lib/brand";
 import { QrSvg } from "@/components/admin/Qr";
 import Kw from "@/components/shared/Kw";
+import StandSpin from "@/components/site/StandSpin";
 import type { StaffLang } from "@/lib/staff/i18n";
 
 interface Plan {
@@ -58,12 +59,20 @@ function StandRender({ view = "three-quarter", live = true, className = "" }: { 
   );
 }
 
+/** Computers get the live 3D stand; phones get the same motion from ready-made pictures, which is smooth on any of them. */
+function HeroStand({ className }: { className: string }) {
+  const [phone, setPhone] = useState<boolean | null>(null);
+  useEffect(() => setPhone(window.matchMedia("(max-width: 700px), (pointer: coarse)").matches), []);
+  if (phone === null) return <div className={className} />;
+  return phone ? <StandSpin className={className} /> : <StandRender className={className} />;
+}
+
 /* ── Live UI fragments (the product's own screens, as HTML) ── */
 function PhoneMenu({ tableLabel, orderLabel }: { tableLabel: string; orderLabel: string }) {
   const dishes = [
-    { n: "Chorba frik", p: "450 DA", img: "photo-1547592166-23ac45744acd" },
-    { n: "Mix grill royal", p: "2 400 DA", img: "photo-1544025162-d76694265947", q: 1 },
-    { n: "Thé à la menthe", p: "150 DA", img: "photo-1576092768241-dec231879fc3" },
+    { n: "Chorba frik", p: "450 DA", img: "chorba" },
+    { n: "Mix grill royal", p: "2 400 DA", img: "grill", q: 1 },
+    { n: "Thé à la menthe", p: "150 DA", img: "the" },
   ];
   return (
     <div className="w-[230px] overflow-hidden rounded-[28px] border-[6px] border-[#17130f] bg-[#f7f3ec] text-[#17130f] shadow-[0_30px_60px_-30px_rgb(0_0_0/0.5)]">
@@ -79,7 +88,7 @@ function PhoneMenu({ tableLabel, orderLabel }: { tableLabel: string; orderLabel:
               <p className="tabular text-[11px] text-[#5f574d]">{d.p}</p>
             </div>
             <span className="relative">
-              <img src={`https://images.unsplash.com/${d.img}?auto=format&fit=crop&w=120&q=60`} alt="" width={44} height={44} loading="lazy" className="h-11 w-11 rounded-[4px] object-cover" />
+              <img src={`/photos/${d.img}.jpg`} alt="" width={44} height={44} loading="lazy" className="h-11 w-11 rounded-[4px] object-cover" />
               <span className={`absolute -bottom-1.5 -end-1.5 grid h-5 w-5 place-items-center rounded-full border text-[10px] ${d.q ? "border-[#17130f] bg-[#17130f] text-white" : "border-[#e3dbce] bg-white"}`}>{d.q ?? "+"}</span>
             </span>
           </li>
@@ -100,7 +109,7 @@ function Ticket({ table, items, mins, late, action }: { table: string; items: re
     <div className={`rounded-[12px] border bg-s-surface ${late ? "border-s-danger/50" : "border-s-line-strong"}`}>
       <div className="flex items-center justify-between border-b border-s-line px-3 py-2">
         <span className="font-dish text-[20px] leading-none">{table}</span>
-        <span className={`tabular rounded-full px-2 py-0.5 text-[11px] ${late ? "bg-s-danger-soft text-s-danger" : "text-s-ink-3"}`}>{mins}</span>
+        <span className={`tabular rounded-full px-2 py-0.5 text-[11px] ${late ? "bg-s-danger-soft text-s-danger" : "text-s-ink-3"}`}><bdi dir="ltr">{mins}</bdi></span>
       </div>
       <ul className="space-y-1 px-3 py-2 text-[12px]">
         {items.map((i) => (
@@ -123,6 +132,14 @@ export default function LandingPage() {
   const [cycle, setCycle] = useState<Cycle>("yearly");
   const [open, setOpen] = useState<number | null>(0);
   const stage = useRef<HTMLDivElement>(null);
+  const [demo, setDemo] = useState(false);
+
+  // the demo menu button shows only where the demo restaurant exists (not on a fresh server)
+  useEffect(() => {
+    fetch("/api/restaurants/dar-zitoun/menu")
+      .then((r) => setDemo(r.ok))
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     fetch("/api/plans")
@@ -201,7 +218,7 @@ export default function LandingPage() {
     <div dir={dir} className="staff overflow-x-clip">
       {/* Nav */}
       <header className="sticky top-0 z-40 border-b border-s-line/70 bg-s-bg/85 backdrop-blur-xl">
-        <nav aria-label="Naklo" className={`${wrap} flex h-16 items-center gap-1 sm:gap-6`}>
+        <nav aria-label="Naklo" className={`${wrap} flex h-16 items-center gap-1 max-[359px]:px-3 sm:gap-6`}>
           <Link href="/" aria-label="Naklo" className="block shrink-0">
             <span className="block sm:hidden">
               <LogoFull height={38} taglineFromSm />
@@ -270,13 +287,15 @@ export default function LandingPage() {
                   </li>
                 ))}
               </ul>
-              <div className="mt-6 flex flex-wrap gap-3">
+              <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
                 <Link href="/signup" className={btnPrimary}>
                   {t("trialCta")}
                 </Link>
-                <a href={DEMO_MENU} target="_blank" rel="noreferrer" className={btnGhost}>
-                  {t("seeMenu")}
-                </a>
+                {demo && (
+                  <a href={DEMO_MENU} target="_blank" rel="noreferrer" className={btnGhost}>
+                    {t("seeMenu")}
+                  </a>
+                )}
                 <Link href="/contact" className={btnGhost}>
                   {t("cta")}
                 </Link>
@@ -294,7 +313,7 @@ export default function LandingPage() {
             className="relative mt-6 min-h-[420px] flex-1 [background:radial-gradient(420px_circle_at_var(--mx,50%)_var(--my,62%),color-mix(in_oklab,var(--color-s-accent)_12%,transparent),transparent_72%)]"
           >
             <div className={`${wrap} relative grid h-full min-h-[420px] grid-cols-1 items-end md:grid-cols-12`}>
-              <StandRender className="relative h-[52svh] min-h-[380px] md:col-span-7 md:col-start-2 md:h-[60svh]" />
+              <HeroStand className="relative h-[52svh] min-h-[380px] md:col-span-7 md:col-start-2 md:h-[60svh]" />
               <div className="g-rise absolute bottom-6 end-5 hidden md:block lg:end-16" style={{ animationDelay: "260ms" }}>
                 <div className="a-float">
                   <PhoneMenu tableLabel={t("uiTable")} orderLabel={t("uiOrder")} />
@@ -349,7 +368,7 @@ export default function LandingPage() {
                 <span className="font-dish ms-3 text-[18px]">Naklo</span>
                 <span className="s-label ms-1 !text-[9px] text-s-ink-3">{t("uiCooking")}</span>
               </div>
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 sm:gap-3">
                 {(
                   [
                     ["uiNew", [{ table: `${t("uiTable")} 7`, items: ["4× Bourek", "2× Thé"], mins: "2 min", action: t("uiStart") }]],
@@ -378,10 +397,10 @@ export default function LandingPage() {
         {/* Owner: tables, QR, numbers */}
         <section aria-labelledby="owner-h" className="border-t border-s-line py-24 md:py-32">
           <div className={`${wrap} grid gap-12 lg:grid-cols-12 lg:items-center`}>
-            <div className="grid grid-cols-2 gap-4 lg:col-span-7" aria-hidden="true">
+            <div className="order-last grid grid-cols-2 gap-4 lg:order-none lg:col-span-7" aria-hidden="true">
               <div className="col-span-2 rounded-[18px] border border-s-line bg-s-surface p-5 sm:col-span-1">
                 <p className="s-label !text-[9px] text-s-ink-3">{t("uiRevenue")}</p>
-                <p className="tabular font-dish mt-3 text-[38px] leading-none">46 900 DA</p>
+                <p className="tabular font-dish mt-3 text-[38px] leading-none"><bdi dir="ltr">46 900 DA</bdi></p>
                 <div className="mt-6 flex h-24 items-end gap-2">
                   {[38, 41, 30, 52, 62, 74, 47].map((v, i) => (
                     <span key={i} className={`flex-1 rounded-t-[4px] ${i === 6 ? "bg-s-data-1" : "bg-s-data-1/60"}`} style={{ height: `${(v / 74) * 100}%` }} />
@@ -411,7 +430,7 @@ export default function LandingPage() {
           <div className="grid lg:grid-cols-2">
             <div className="relative min-h-[360px] overflow-hidden lg:min-h-[640px]">
               <img
-                src="https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?auto=format&fit=crop&w=1400&q=70"
+                src="/photos/salle.jpg"
                 alt=""
                 loading="lazy"
                 className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 hover:scale-[1.02]"
@@ -433,7 +452,7 @@ export default function LandingPage() {
                     <span dir={d} className="font-dish flex-1 text-[26px]">
                       {name}
                     </span>
-                    <span className="tabular text-[14px] text-s-ink-2">1 850 DA</span>
+                    <bdi dir="ltr" className="tabular text-[14px] text-s-ink-2">1 850 DA</bdi>
                   </li>
                 ))}
               </ul>
@@ -561,7 +580,7 @@ export default function LandingPage() {
                 <Kw text={t("closeTitle")} />
               </h2>
               <p className="mt-4 text-[16px] text-s-ink-2">{t("closeLine")}</p>
-              <div className="mt-8 flex flex-wrap gap-3">
+              <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
                 <Link href="/contact" className={btnPrimary}>
                   {t("cta")}
                 </Link>

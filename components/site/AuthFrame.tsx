@@ -46,7 +46,7 @@ export default function AuthFrame({ children, image = true }: { children: ReactN
       {image && (
         <div className="relative hidden overflow-hidden lg:block">
           <img
-            src="https://images.unsplash.com/photo-1414235077428-338989a2e8c0?auto=format&fit=crop&w=1600&q=70"
+            src="/photos/table.jpg"
             alt=""
             className="absolute inset-0 h-full w-full object-cover"
           />
