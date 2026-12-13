@@ -176,7 +176,7 @@ export default function AddressCard() {
             {info.last && (
               <p className={`text-[13px] ${info.last.status === "approved" ? "text-s-free" : "text-s-danger"}`}>
                 {info.last.status === "approved" ? t.approved : t.rejected} : {info.last.newSlug}
-                {info.last.note ? ` — ${info.last.note}` : ""}
+                {info.last.note ? `  -  ${info.last.note}` : ""}
               </p>
             )}
             {info.pending ? (

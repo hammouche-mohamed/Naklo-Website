@@ -21,7 +21,7 @@ export async function runBackupReminder(baseUrl: string): Promise<"ok" | "skippe
   const text = `${when}\n\nOuvrez la console plateforme > Sauvegardes, cliquez sur « Sauvegarder maintenant », puis téléchargez le fichier et gardez-le hors du serveur.\n${baseUrl}/admin-panel`;
   let sent = false;
   for (const addr of to) {
-    const r = await sendMail({ to: addr, subject: "Naklo — pensez à faire une sauvegarde", html: `<p>${text.replace(/\n/g, "<br>")}</p>`, text });
+    const r = await sendMail({ to: addr, subject: "Naklo  -  pensez à faire une sauvegarde", html: `<p>${text.replace(/\n/g, "<br>")}</p>`, text });
     sent = sent || r.ok;
   }
   if (!sent) return "failed"; // e-mail not set up yet: tried again tomorrow

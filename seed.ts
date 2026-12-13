@@ -80,7 +80,7 @@ async function main() {
       cuisine: "Algerian",
       plan: "PRO",
       planExpiresAt: new Date(Date.now() + 18 * 24 * 60 * 60 * 1000), // 18 days
-      adminPassword: await bcrypt.hash("admin123", 10), // demo only — change it from Team & access
+      adminPassword: await bcrypt.hash("admin123", 10), // demo only  -  change it from Team & access
       kitchenCode: "KITCHEN123",
       waiterCode: "WAITER123",
       // Subscription initialization
@@ -209,7 +209,7 @@ async function main() {
     {
       cat: "Specials",
       name: "Mechoui", nameAr: "مشوي", nameEn: "Roasted Lamb",
-      price: 2800, description: "Whole-roasted lamb seasoned with cumin, coriander and butter — a feast.",
+      price: 2800, description: "Whole-roasted lamb seasoned with cumin, coriander and butter  -  a feast.",
       image: "https://lh3.googleusercontent.com/aida-public/AB6AXuDH6xixZnmzbIRJPTubLAfVPjEI5vriJS7GhMkHVCqncP2hzBwSz7UevwnJtq3WS5evHSBph_YgdLMbNDAsaHnTD2G5-X64AaG0K-wZ3flXkUG8ex9h4mMyW1j4hJQsSbppcg-yHFABRb4_dxJqIlhVx6t_xSVp4bw4pgSstkssREpfP5lakTWnj0yObJ1sBpWsQnIv2Lbp01gWIHjQk7C1kfKc_w5jiVgr3WYsAqb934qTQ03gvkpKOSsnpZYURDBVWJy9xNx9bqRl",
       tags: JSON.stringify(["halal", "gluten-free"]), badges: JSON.stringify(["Chef's Special", "Limited"]), available: true,
     },

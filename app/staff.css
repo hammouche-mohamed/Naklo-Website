@@ -1,11 +1,11 @@
-/* ─── Naklo Staff — waiter / kitchen / admin design system ────
+/* ─── Naklo Staff  -  waiter / kitchen / admin design system ────
    Premium dark, same family as the guest system: warm near-black,
    hairlines, ivory text, one bronze accent. Status colours are
    desaturated and shown as dots + labels, never loud fills.
    Utilities: bg-s-bg, text-s-ink, border-s-line, …
 ─────────────────────────────────────────────────────────────── */
 @theme {
-  /* Light (default) — dark values live under html.dark below */
+  /* Light (default)  -  dark values live under html.dark below */
   --color-s-bg: #f5f2ec;
   --color-s-surface: #ffffff;
   --color-s-raised: #fbf9f5;
@@ -28,7 +28,7 @@
   --color-s-danger: #c42b3a;
   --color-s-danger-soft: #fbe6e8;
 
-  /* Chart series — validated with the dataviz palette checker (light surface) */
+  /* Chart series  -  validated with the dataviz palette checker (light surface) */
   --color-s-data-1: #c2540a;
   --color-s-data-2: #2a7fa8;
   --color-s-grid: #ece7de;
@@ -129,7 +129,7 @@ html.dark:has(.staff) body {
   .s-drawer-in, .s-flash { animation: none !important; }
 }
 
-/* Range slider — overrides the legacy global range styling */
+/* Range slider  -  overrides the legacy global range styling */
 .staff input[type="range"] {
   -webkit-appearance: none;
   appearance: none;

@@ -245,7 +245,7 @@ export default function SettingsPage() {
                   <span className="flex items-center gap-2">
                     <input
                       type="time"
-                      aria-label={`${day(d)} — ${t("from")}`}
+                      aria-label={`${day(d)}  -  ${t("from")}`}
                       value={hours[d].from}
                       onChange={(e) => setHours((h) => ({ ...h, [d]: { ...h[d], from: e.target.value } }))}
                       className="tabular h-10 rounded-[10px] border border-s-line bg-s-bg px-2 text-[14px]"
@@ -253,7 +253,7 @@ export default function SettingsPage() {
                     <span className="text-s-ink-3">–</span>
                     <input
                       type="time"
-                      aria-label={`${day(d)} — ${t("to")}`}
+                      aria-label={`${day(d)}  -  ${t("to")}`}
                       value={hours[d].to}
                       onChange={(e) => setHours((h) => ({ ...h, [d]: { ...h[d], to: e.target.value } }))}
                       className="tabular h-10 rounded-[10px] border border-s-line bg-s-bg px-2 text-[14px]"

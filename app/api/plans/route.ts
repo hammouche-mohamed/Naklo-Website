@@ -86,7 +86,7 @@ export async function DELETE(request: NextRequest) {
     const { id } = await request.json();
     if (!id) return NextResponse.json({ error: "Plan ID is required", code: "PLN-009" }, { status: 400 });
     const inUse = await prisma.restaurant.count({ where: { plan: String(id) } });
-    if (inUse > 0) return NextResponse.json({ error: `${inUse} restaurant(s) are on this plan — move them first.`, code: "PLN-010" }, { status: 409 });
+    if (inUse > 0) return NextResponse.json({ error: `${inUse} restaurant(s) are on this plan  -  move them first.`, code: "PLN-010" }, { status: 409 });
     await prisma.platformPlan.delete({ where: { id: String(id) } });
     return NextResponse.json({ success: true });
   } catch (error) {

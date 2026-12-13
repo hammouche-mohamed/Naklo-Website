@@ -13,6 +13,7 @@ export interface OutboxItem {
   method: "POST" | "PATCH";
   body: unknown;
   at: number;
+  attempts?: number;
 }
 export interface OutboxState {
   /** actions waiting to be sent */
@@ -64,8 +65,17 @@ const isNetworkError = (e: unknown) => e instanceof TypeError || (e instanceof D
 
 async function send(it: OutboxItem): Promise<"sent" | "rejected" | "retry"> {
   try {
-    const res = await fetch(it.url, { method: it.method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(it.body) });
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15_000);
+    let res: Response;
+    try {
+      res = await fetch(it.url, { method: it.method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(it.body), signal: controller.signal });
+    } finally {
+      clearTimeout(timer);
+    }
     set({ online: true });
+    it.attempts = (it.attempts ?? 0) + 1;
+    if ((it.attempts ?? 0) >= 20 && res.status === 429) return "rejected";
     if (res.ok) return "sent";
     // 4xx: the server understood and refused; retrying the same request can't help
     return res.status >= 400 && res.status < 500 && res.status !== 408 && res.status !== 429 && res.status !== 401 ? "rejected" : "retry";
@@ -84,7 +94,11 @@ export async function flushOutbox() {
   try {
     while (items.length) {
       const outcome = await send(items[0]);
-      if (outcome === "retry") break;
+      if (outcome === "retry") {
+        items[0].attempts = (items[0].attempts ?? 0) + 1;
+        save();
+        break;
+      }
       items = items.slice(1);
       save();
       outcome === "sent" ? sent++ : rejected++;
@@ -110,7 +124,14 @@ export async function sendOrQueue(url: string, method: "POST" | "PATCH", body: R
     return { queued: true };
   }
   try {
-    const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15_000);
+    let res: Response;
+    try {
+      res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: controller.signal });
+    } finally {
+      clearTimeout(timer);
+    }
     set({ online: true });
     return { queued: false, res };
   } catch (e) {

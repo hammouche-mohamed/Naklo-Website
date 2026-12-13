@@ -109,11 +109,11 @@ export default function DashboardPage() {
 
       {/* KPIs */}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatTile label={t("revenueToday")} value={today ? price(today.revenue) : "—"} />
-        <StatTile label={t("ordersToday")} value={today ? String(today.orders) : "—"} />
+        <StatTile label={t("revenueToday")} value={today ? price(today.revenue) : " - "} />
+        <StatTile label={t("ordersToday")} value={today ? String(today.orders) : " - "} />
         <StatTile
           label={t("avgTicket")}
-          value={week ? price(week.metrics.avgTicket) : "—"}
+          value={week ? price(week.metrics.avgTicket) : " - "}
           trend={week?.metrics.avgTrend}
           hint={t("last7")}
         />

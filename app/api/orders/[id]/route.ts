@@ -12,7 +12,7 @@ export async function GET(
 ) {
   try {
     // public (the guest follows their order by its link): slow down anyone trying many ids
-    if (!rateLimit(`order-view:${clientIp(request.headers)}`, 240, 60_000)) return NextResponse.json({ error: "Too many requests", code: "ORD-007" }, { status: 429 });
+    if (!(await rateLimit(`order-view:${clientIp(request.headers)}`, 240, 60_000))) return NextResponse.json({ error: "Too many requests", code: "ORD-007" }, { status: 429 });
     const { id } = await params;
 
     const order = await prisma.order.findUnique({
@@ -54,7 +54,9 @@ export async function GET(
     const { customerPhone, customerName, waiterId, paidById, servedById, clientRef, billId, specialInstructions, ...safe } = order;
     void customerPhone; void customerName; void waiterId; void paidById; void servedById; void clientRef; void billId;
     // the table's id / QR code are the key of its link: a guest only needs the table NUMBER
-    const guestView = { ...safe, tableId: null, table: order.table ? { number: order.table.number } : null, specialInstructions };
+    // Takeaway customer details are sometimes copied into special instructions by the client.
+    // Public/guest responses must never return that staff-facing text.
+    const guestView = { ...safe, tableId: null, table: order.table ? { number: order.table.number } : null, specialInstructions: null };
     return NextResponse.json({ success: true, order: { ...(isStaff ? order : guestView), avgPrepMins, review } });
   } catch (error) {
     console.error("[GET_ORDER]", error);
@@ -67,7 +69,7 @@ export async function PATCH(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    if (!rateLimit(`order-act:${clientIp(request.headers)}`, 60, 60_000)) return NextResponse.json({ error: "Too many requests", code: "ORD-010" }, { status: 429 });
+    if (!(await rateLimit(`order-act:${clientIp(request.headers)}`, 60, 60_000))) return NextResponse.json({ error: "Too many requests", code: "ORD-010" }, { status: 429 });
     const { id } = await params;
     const body = await request.json();
     const { action } = body;
@@ -89,50 +91,62 @@ export async function PATCH(
           { status: 400 }
         );
       }
+      const cancelled = await prisma.$transaction(async (tx) => {
+        const claimed = await tx.order.updateMany({
+          where: { id, restaurantId: order.restaurantId, status: "new" },
+          data: { status: "cancelled" },
+        });
+        if (claimed.count !== 1) return null;
 
-      await audit(order.restaurantId, { name: "Guest", role: "GUEST" }, "order.cancel", `#${orderRef} cancelled by the guest (${order.total} DZD)`, order.id);
-      const updated = await prisma.order.update({
-        where: { id },
-        data: { status: "cancelled" },
-        include: { items: true, table: true },
+        let freedTableNumber: string | null = null;
+        if (order.tableId && order.orderType === "dine-in") {
+          const activeOrders = await tx.order.count({
+            where: {
+              tableId: order.tableId,
+              restaurantId: order.restaurantId,
+              id: { not: id },
+              status: { in: ["new", "preparing", "ready"] },
+            },
+          });
+          if (activeOrders === 0) {
+            await tx.table.updateMany({
+              where: { id: order.tableId, restaurantId: order.restaurantId },
+              data: { status: "available", reservedUntil: null, waiterId: null },
+            });
+            const table = await tx.table.findFirst({ where: { id: order.tableId, restaurantId: order.restaurantId }, select: { number: true } });
+            freedTableNumber = table?.number ?? null;
+          }
+        }
+
+        const updated = await tx.order.findUnique({ where: { id }, include: { items: true, table: true } });
+        return updated ? { updated, freedTableNumber } : null;
       });
 
-      if (order.tableId && order.orderType === "dine-in") {
-        const activeOrders = await prisma.order.count({
-          where: {
-            tableId: order.tableId,
-            id: { not: id },
-            status: { in: ["new", "preparing", "ready"] },
-          },
-        });
-
-        if (activeOrders === 0) {
-          const table = await prisma.table.update({
-            where: { id: order.tableId },
-            data: { status: "available", reservedUntil: null, waiterId: null },
-          });
-
-          await createNotification({
-            restaurantId: order.restaurantId,
-            type: "table_freed",
-            title: `Table ${table.number} Available`,
-            description: `Order #${orderRef} cancelled — table is free`,
-          });
-        }
+      if (!cancelled) {
+        return NextResponse.json({ error: "Order can only be cancelled before kitchen starts preparing", code: "ORD-012" }, { status: 400 });
       }
 
-      const tableDesc = order.table
-        ? `Table ${order.table.number} — order cancelled by customer`
-        : "Takeaway order cancelled by customer";
-
+      await audit(order.restaurantId, { name: "Guest", role: "GUEST" }, "order.cancel", `#${orderRef} cancelled by the guest (${order.total} DZD)`, order.id);
+      if (cancelled.freedTableNumber) {
+        await createNotification({
+          restaurantId: order.restaurantId,
+          type: "table_freed",
+          title: `Table ${cancelled.freedTableNumber} Available`,
+          description: `Order #${orderRef} cancelled  -  table is free`,
+        });
+      }
       await createNotification({
         restaurantId: order.restaurantId,
         type: "order_cancelled",
         title: `Order Cancelled #${orderRef}`,
-        description: tableDesc,
+        description: order.table ? `Table ${order.table.number}  -  order cancelled by customer` : "Takeaway order cancelled by customer",
       });
 
-      return NextResponse.json({ success: true, order: updated });
+      // Public responses intentionally contain no customer, waiter, bill or client-reference fields.
+      return NextResponse.json({
+        success: true,
+        order: { id: cancelled.updated.id, status: cancelled.updated.status, orderType: cancelled.updated.orderType },
+      });
     }
 
     if (action === "pay") {

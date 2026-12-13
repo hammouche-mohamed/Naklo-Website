@@ -217,7 +217,7 @@ export default function TablesPage() {
           {tables.map((tb) => (
             <li key={tb.id} className={`flex flex-col rounded-[14px] border border-s-line bg-s-surface ${tb.activation === "off" ? "opacity-70 grayscale" : ""}`}>
               {tb.activation === "off" && <p className="rounded-t-[13px] bg-s-busy/15 px-3 py-1 text-center text-[11px] font-medium text-s-busy">{OFF[offLang].badge}</p>}
-              <button type="button" onClick={() => setQrFor(tb)} className="group flex flex-col items-center gap-3 px-4 pb-3 pt-5" aria-label={`${t("qrCode")} — ${t("table")} ${tb.number}`}>
+              <button type="button" onClick={() => setQrFor(tb)} className="group flex flex-col items-center gap-3 px-4 pb-3 pt-5" aria-label={`${t("qrCode")}  -  ${t("table")} ${tb.number}`}>
                 <QrSvg value={tableQrUrl(qrKey(tb), qrBase)} size={96} className="border border-s-line transition-transform group-hover:scale-[1.03]" />
                 <span className="font-dish tabular text-[32px] leading-none">{tb.number}</span>
               </button>

@@ -187,7 +187,7 @@ export function SplitBar({
   );
 }
 
-/** Hero number tile — not a chart. */
+/** Hero number tile  -  not a chart. */
 export function StatTile({
   label,
   value,

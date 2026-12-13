@@ -80,7 +80,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       if (!s) return NextResponse.json({ error: "Waiter not found", code: "RMG-005" }, { status: 404 });
       let c = randomCode();
       while ((await prisma.staffMember.findFirst({ where: { restaurantId: id, code: c } })) || c === r.kitchenCode || c === r.waiterCode) c = randomCode();
-      await prisma.staffMember.update({ where: { id: s.id }, data: { code: c } });
+      await prisma.staffMember.update({ where: { id: s.id }, data: { code: c, activeSessionId: null } });
       await endSessions(`Waiter code reset (${s.name})`);
       await tell(`Le code personnel de ${s.name} a été changé.`);
       return NextResponse.json({ success: true, credentials: { [`Code de ${s.name}`]: c } });

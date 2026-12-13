@@ -1,4 +1,4 @@
-/* ─── Naklo Guest — diner-facing design system ───────────────
+/* ─── Naklo Guest  -  diner-facing design system ───────────────
    Quiet luxury: ivory + ink, hairlines instead of boxes, one
    accent used sparingly. The accent (--color-g-brand) is meant
    to be overridden per restaurant on the `.guest` root.
@@ -63,7 +63,7 @@ html.dark:has(.guest) body {
   background-color: #12100d;
 }
 
-/* Dark theme — set by the user (html.dark), defaulting to the system preference */
+/* Dark theme  -  set by the user (html.dark), defaulting to the system preference */
 html.dark .guest {
   color-scheme: dark;
   --color-g-bg: #12100d;
@@ -87,7 +87,7 @@ html.dark .guest {
   --shadow-g-float: 0 18px 40px -18px rgb(0 0 0 / 0.8);
 }
 
-/* Display serif — Cormorant has a small x-height, so it is set large and light */
+/* Display serif  -  Cormorant has a small x-height, so it is set large and light */
 .font-dish {
   font-family: var(--font-dish);
   font-weight: 500;
@@ -142,7 +142,7 @@ html.dark .guest {
   display: none;
 }
 
-/* Motion — transform/opacity only, disabled for reduced motion */
+/* Motion  -  transform/opacity only, disabled for reduced motion */
 @keyframes g-sheet-in {
   from { transform: translateY(100%); }
   to { transform: translateY(0); }

@@ -130,7 +130,7 @@ export function useToast() {
   return { show, node };
 }
 
-/* ── Quantity stepper — thin outline ──────────────────────── */
+/* ── Quantity stepper  -  thin outline ──────────────────────── */
 export function Stepper({
   value,
   onInc,

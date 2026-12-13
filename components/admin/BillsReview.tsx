@@ -108,7 +108,7 @@ export default function BillsReview() {
                     <td className="text-end">{price(p.cash)}</td>
                     <td className="text-end">{price(p.card)}</td>
                     <td className="text-end">{price(p.other)}</td>
-                    <td className={`text-end ${p.disc > 0 ? "text-s-accent" : ""}`}>{p.disc > 0 ? `− ${price(p.disc)}` : "—"}</td>
+                    <td className={`text-end ${p.disc > 0 ? "text-s-accent" : ""}`}>{p.disc > 0 ? `− ${price(p.disc)}` : " - "}</td>
                   </tr>
                 ))}
               </tbody>
@@ -124,7 +124,7 @@ export default function BillsReview() {
                     {b.tableLabel ? `${x.table} ${b.tableLabel}` : x.takeaway} · <span className="tabular font-medium">{price(b.total)}</span> · {b.staffName}
                   </p>
                   <p className="tabular text-[12px] text-s-ink-3">
-                    {when(b.createdAt)} · {b.payments.map((p) => `${p.method === "card" ? x.card : p.method === "other" ? x.other : x.cash} ${price(p.amount)}`).join(" + ") || "—"}
+                    {when(b.createdAt)} · {b.payments.map((p) => `${p.method === "card" ? x.card : p.method === "other" ? x.other : x.cash} ${price(p.amount)}`).join(" + ") || " - "}
                   </p>
                   {b.discount > 0 && (
                     <p className="text-[12px] text-s-accent">

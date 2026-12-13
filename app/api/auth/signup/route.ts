@@ -6,7 +6,7 @@ import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/db";
 import { signToken, COOKIE_NAME } from "@/lib/auth";
 import { rateLimit, clientIp } from "@/lib/rateLimit";
-import { randomCode } from "@/lib/credentials";
+import { randomCode, tempPassword } from "@/lib/credentials";
 import { getPlatformSettings } from "@/lib/platform";
 import { sendMail } from "@/lib/mailer";
 import { welcomeEmail } from "@/lib/emails";
@@ -55,8 +55,8 @@ export async function POST(request: NextRequest) {
   }
   try {
     // every sign-up is a free trial: besides the per-address limit, cap the whole platform so a script rotating addresses cannot farm trials
-    if (!rateLimit("signup:global", 40, 60 * 60_000) || !rateLimit(`signup:${clientIp(request.headers)}`, 5, 60 * 60_000)) {
-      return NextResponse.json({ error: "Too many attempts — try again later.", code: "AUT-016" }, { status: 429 });
+    if (!(await rateLimit("signup:global", 40, 60 * 60_000)) || !(await rateLimit(`signup:${clientIp(request.headers)}`, 5, 60 * 60_000))) {
+      return NextResponse.json({ error: "Too many attempts  -  try again later.", code: "AUT-016" }, { status: 429 });
     }
     const b = await request.json().catch(() => ({}));
     const restaurantName = typeof b.restaurantName === "string" ? b.restaurantName.trim().slice(0, 80) : "";
@@ -66,13 +66,6 @@ export async function POST(request: NextRequest) {
     const email = typeof b.email === "string" ? b.email.trim().toLowerCase().slice(0, 190) : "";
     const password = typeof b.password === "string" ? b.password : "";
     const phone = typeof b.phone === "string" ? b.phone.replace(/[^\d+\s]/g, "").trim().slice(0, 20) || null : null;
-    // the owner chooses the team's access at sign-up (blank: we generate one)
-    const CODE = /^[A-Za-z0-9]{4,12}$/;
-    const pick = (v: unknown) => (typeof v === "string" ? v.trim() : "");
-    const chosen = { kitchenCode: pick(b.kitchenCode), waiterCode: pick(b.waiterCode), cashierCode: pick(b.cashierCode) };
-    for (const [k, v] of Object.entries(chosen)) if (v && !CODE.test(v)) return NextResponse.json({ error: "A code is 4 to 12 letters or digits.", code: "AUT-027", field: k }, { status: 400 });
-    const managementPassword = typeof b.managementPassword === "string" ? b.managementPassword : "";
-    if (managementPassword && (managementPassword.length < 8 || managementPassword.length > 100)) return NextResponse.json({ error: "Management password: at least 8 characters.", code: "AUT-028", field: "managementPassword" }, { status: 400 });
     const city = typeof b.city === "string" ? b.city.trim().slice(0, 60) || null : null;
 
     if (restaurantName.length < 2 || ownerName.length < 2) return NextResponse.json({ error: "Please fill in your restaurant and your name.", code: "AUT-017", field: "name" }, { status: 400 });
@@ -92,9 +85,8 @@ export async function POST(request: NextRequest) {
     let slug = stem;
     for (let i = 2; await taken(slug); i++) slug = `${stem.slice(0, 26)}-${i}`;
     const code = async (field: "kitchenCode" | "waiterCode") => {
-      if (chosen[field]) return chosen[field];
       for (let i = 0; i < 20; i++) {
-        const c = randomCode();
+        const c = randomCode(8);
         if (!(await prisma.restaurant.findFirst({ where: { [field]: c } }))) return c;
       }
       return randomCode(8);
@@ -105,12 +97,8 @@ export async function POST(request: NextRequest) {
     const passwordHash = await bcrypt.hash(password, 12);
     const kitchenCode = await code("kitchenCode");
     const waiterCode = await code("waiterCode");
-    const cashierCode = chosen.cashierCode || randomCode();
-    // kitchen / waiter codes are unique across the platform: a code someone else already uses cannot be taken
-    for (const f of ["kitchenCode", "waiterCode"] as const) {
-      const val = f === "kitchenCode" ? kitchenCode : waiterCode;
-      if (chosen[f] && (await prisma.restaurant.findFirst({ where: { [f]: val }, select: { id: true } }))) return NextResponse.json({ error: "This code is already used by another restaurant. Choose another one.", code: "AUT-029", field: f }, { status: 409 });
-    }
+    const cashierCode = randomCode(8);
+    const managementPassword = tempPassword();
 
     const org = await prisma.organization.create({ data: { name: restaurantName, trialUsed: true } });
     const restaurant = await prisma.restaurant.create({
@@ -122,7 +110,7 @@ export async function POST(request: NextRequest) {
         phone,
         plan: plan?.id ?? "FREE",
         planExpiresAt: end,
-        adminPassword: await bcrypt.hash(managementPassword || password, 10), // the owner (management) password: chosen here, else the account password; changeable later
+        adminPassword: await bcrypt.hash(managementPassword, 10),
         kitchenCode,
         waiterCode,
         cashierCode,
@@ -145,7 +133,12 @@ export async function POST(request: NextRequest) {
     sendMail({ to: email, ...welcomeEmail({ restaurant: restaurantName, ownerName, trialDays, planName: plan?.name, loginUrl: `${base}/login`, kitchenCode, waiterCode, cashierCode }) }).catch(() => {});
 
     logAccess({ kind: "signup", email, restaurantId: restaurant.id, restaurantName: restaurantName, role: "OWNER", actorName: ownerName, detail: `Free trial ${trialDays} days`, headers: request.headers });
-    return NextResponse.json({ success: true, redirect: "/select-role", trialDays });
+    return NextResponse.json({
+      success: true,
+      redirect: "/select-role",
+      trialDays,
+      credentials: { kitchenCode, waiterCode, cashierCode, managementPassword },
+    });
   } catch (error) {
     console.error("[SIGNUP]", error);
     return NextResponse.json({ error: "Something went wrong. Please try again.", code: "AUT-021" }, { status: 500 });

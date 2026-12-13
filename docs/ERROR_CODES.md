@@ -100,15 +100,15 @@ Regenerate this file with `npm run errors:list`. Codes are never reused.
 
 | Code | HTTP | Where | What the user sees | What it means / what to do |
 |---|---|---|---|---|
-| `AUT-001` | 429 | auth/forgot-password | Too many requests — try again later. | Too many tries from the same person/IP. Wait a few minutes. |
-| `AUT-002` | 429 | auth/login | Too many attempts — try again in a few minutes. | Too many tries from the same person/IP. Wait a few minutes. |
+| `AUT-001` | 429 | auth/forgot-password | Too many requests  -  try again later. | Too many tries from the same person/IP. Wait a few minutes. |
+| `AUT-002` | 429 | auth/login | Too many attempts  -  try again in a few minutes. | Too many tries from the same person/IP. Wait a few minutes. |
 | `AUT-003` | 400 | auth/login | Email and password are required | The request was incomplete or invalid. Ask what they typed; fix the data. |
 | `AUT-004` | 401 | auth/login | Invalid credentials | Not signed in, or the session ended. Ask them to sign in again. |
 | `AUT-004` | 401 | auth/login | Invalid credentials | Not signed in, or the session ended. Ask them to sign in again. |
 | `AUT-006` | 403 | auth/login | Your restaurant account has been suspended. Please contact Naklo support. | Signed in but not allowed (wrong role, or the restaurant is locked). |
 | `AUT-007` | 500 | auth/login | Server error | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
 | `AUT-008` | 401 | auth/select-role | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
-| `AUT-009` | 429 | auth/select-role | Too many attempts — try again in a few minutes. | Too many tries from the same person/IP. Wait a few minutes. |
+| `AUT-009` | 429 | auth/select-role | Too many attempts  -  try again in a few minutes. | Too many tries from the same person/IP. Wait a few minutes. |
 | `AUT-010` | 400 | auth/select-role | Invalid role | The request was incomplete or invalid. Ask what they typed; fix the data. |
 | `AUT-011` | 400 | auth/select-role | Admin password is required | The request was incomplete or invalid. Ask what they typed; fix the data. |
 | `AUT-012` | 404 | auth/select-role | Restaurant not found | The thing no longer exists (deleted, or wrong restaurant). |
@@ -117,7 +117,7 @@ Regenerate this file with `npm run errors:list`. Codes are never reused.
 | `AUT-014` | 400 | auth/select-role | … code is required | The request was incomplete or invalid. Ask what they typed; fix the data. |
 | `AUT-014` | 400 | auth/select-role | Till code is required | The request was incomplete or invalid. Ask what they typed; fix the data. |
 | `AUT-015` | 500 | auth/select-role | Failed to select role | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
-| `AUT-016` | 429 | auth/signup | Too many attempts — try again later. | Too many tries from the same person/IP. Wait a few minutes. |
+| `AUT-016` | 429 | auth/signup | Too many attempts  -  try again later. | Too many tries from the same person/IP. Wait a few minutes. |
 | `AUT-017` | 400 | auth/signup | Please fill in your restaurant and your name. | The request was incomplete or invalid. Ask what they typed; fix the data. |
 | `AUT-018` | 400 | auth/signup | Enter a valid e-mail address. | The request was incomplete or invalid. Ask what they typed; fix the data. |
 | `AUT-019` | 400 | auth/signup | Password: at least 8 characters. | The request was incomplete or invalid. Ask what they typed; fix the data. |
@@ -131,17 +131,17 @@ Regenerate this file with `npm run errors:list`. Codes are never reused.
 | `AUT-028` | 400 | auth/signup | Management password: at least 8 characters. | At sign-up the owner (management) password is shorter than 8 characters. |
 | `AUT-029` | 409 | auth/signup | This code is already used by another restaurant. Choose another one. | At sign-up the kitchen or waiter code is already used by another restaurant: choose a different one. |
 | `AUT-030` | 400 | auth/forgot-password | Enter a valid e-mail address. | Forgot password: the e-mail typed is not a valid address. |
-| `AUT-031` | 429 | auth/reset-password | Too many requests — try again later. | Forgot password, step 2: too many tries from this address. Wait 15 minutes. |
+| `AUT-031` | 429 | auth/reset-password | Too many requests  -  try again later. | Forgot password, step 2: too many tries from this address. Wait 15 minutes. |
 | `AUT-032` | 400 | auth/reset-password | The code has 6 digits. | Forgot password, step 2: the code is not 6 digits or the e-mail is invalid. |
 | `AUT-033` | 400 | auth/reset-password | Password: at least 8 characters. | Forgot password, step 2: the new password is shorter than 8 characters. |
 | `AUT-034` | 400 | auth/reset-password | This code is wrong or has expired. Ask for a new one. | The reset code is wrong, already used, expired (3 minutes) or dead after 5 wrong tries. The person asks for a new code. |
 | `AUT-035` | 401 | auth/admin-reset/request | Unauthorized | Management password reset: the person is not signed in to a restaurant account. |
-| `AUT-036` | 429 | auth/admin-reset/request | Too many requests — try again later. | Management password reset: too many requests for a code (4 per 15 minutes). |
+| `AUT-036` | 429 | auth/admin-reset/request | Too many requests  -  try again later. | Management password reset: too many requests for a code (4 per 15 minutes). |
 | `AUT-037` | 400 | auth/admin-reset/request | This is not the restaurant e-mail. | Management password reset: the e-mail typed is not the restaurant e-mail. Written in the access log. |
 | `AUT-038` | 429 | auth/admin-reset/request | A code was just sent. Wait a minute before asking for another. | A code was just sent (one per minute). Wait before asking for another. |
 | `AUT-039` | 502 | auth/admin-reset/request | The e-mail could not be sent. Contact Naklo support. | The reset e-mail could not be sent: SMTP is not set up or the mail server refused. Check Platform > E-mails. |
 | `AUT-040` | 401 | auth/admin-reset/confirm | Unauthorized | Management password reset, step 2: not signed in to a restaurant account. |
-| `AUT-041` | 429 | auth/admin-reset/confirm | Too many requests — try again later. | Management password reset, step 2: too many tries. Wait 15 minutes. |
+| `AUT-041` | 429 | auth/admin-reset/confirm | Too many requests  -  try again later. | Management password reset, step 2: too many tries. Wait 15 minutes. |
 | `AUT-042` | 400 | auth/admin-reset/confirm | The code has 6 digits. | Management password reset, step 2: the code is not 6 digits. |
 | `AUT-043` | 400 | auth/admin-reset/confirm | Password: at least 8 characters. | Management password reset, step 2: the new password is shorter than 8 characters. |
 | `AUT-044` | 400 | auth/admin-reset/confirm | This code is wrong or has expired. Ask for a new one. | Management password reset: the code is wrong, used, expired or dead after 5 wrong tries. |
@@ -249,8 +249,8 @@ Regenerate this file with `npm run errors:list`. Codes are never reused.
 
 | Code | HTTP | Where | What the user sees | What it means / what to do |
 |---|---|---|---|---|
-| `GWY-001` | 429 | proxy.ts (gateway) | Too many requests — slow down. | One IP sent too many requests in a minute. Wait; if it is a restaurant behind one router, raise the limit in proxy.ts. |
-| `GWY-001` | 429 | proxy.ts (gateway) | Too many requests — slow down. | One IP sent too many requests in a minute. Wait; if it is a restaurant behind one router, raise the limit in proxy.ts. |
+| `GWY-001` | 429 | proxy.ts (gateway) | Too many requests  -  slow down. | One IP sent too many requests in a minute. Wait; if it is a restaurant behind one router, raise the limit in proxy.ts. |
+| `GWY-001` | 429 | proxy.ts (gateway) | Too many requests  -  slow down. | One IP sent too many requests in a minute. Wait; if it is a restaurant behind one router, raise the limit in proxy.ts. |
 | `GWY-002` | 403 | proxy.ts (gateway) | Forbidden | A request came from another website (cross-site). Normal for attackers; for a user it means an extension/proxy changed the Origin header. |
 | `GWY-003` | 413 | proxy.ts (gateway) | Payload too large | A request body was too large (more than the size allowed for that route). |
 | `GWY-004` | 401 | proxy.ts (gateway) | Unauthorized | No session on a protected API: signed out or the cookie expired. |
@@ -418,7 +418,7 @@ Regenerate this file with `npm run errors:list`. Codes are never reused.
 
 | Code | HTTP | Where | What the user sees | What it means / what to do |
 |---|---|---|---|---|
-| `ORD-001` | 429 | orders/[id]/review | Too many attempts — try again later. | Too many tries from the same person/IP. Wait a few minutes. |
+| `ORD-001` | 429 | orders/[id]/review | Too many attempts  -  try again later. | Too many tries from the same person/IP. Wait a few minutes. |
 | `ORD-002` | 400 | orders/[id]/review | Rating must be 1 to 5 | The request was incomplete or invalid. Ask what they typed; fix the data. |
 | `ORD-003` | 404 | orders/[id]/review | Order not found | The thing no longer exists (deleted, or wrong restaurant). |
 | `ORD-004` | 409 | orders/[id]/review | You can rate once your order has been served. | A conflict: it was already done, already used, or the state changed meanwhile. |
@@ -442,9 +442,9 @@ Regenerate this file with `npm run errors:list`. Codes are never reused.
 | `ORD-020` | 401 | orders | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
 | `ORD-021` | 403 | orders | Forbidden | Signed in but not allowed (wrong role, or the restaurant is locked). |
 | `ORD-022` | 500 | orders | Server error | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
-| `ORD-023` | 429 | orders | Too many orders — please wait a moment. | Too many tries from the same person/IP. Wait a few minutes. |
+| `ORD-023` | 429 | orders | Too many orders  -  please wait a moment. | Too many tries from the same person/IP. Wait a few minutes. |
 | `ORD-024` | 400 | orders | Invalid order data | The request was incomplete or invalid. Ask what they typed; fix the data. |
-| `ORD-025` | 429 | orders | Too many orders right now — please ask the staff. | Too many tries from the same person/IP. Wait a few minutes. |
+| `ORD-025` | 429 | orders | Too many orders right now  -  please ask the staff. | Too many tries from the same person/IP. Wait a few minutes. |
 | `ORD-026` | 400 | orders | Table required for dine-in orders | The request was incomplete or invalid. Ask what they typed; fix the data. |
 | `ORD-027` | 404 | orders | Restaurant not found | The thing no longer exists (deleted, or wrong restaurant). |
 | `ORD-028` | 403 | orders | Online ordering is unavailable for this restaurant right now. | Signed in but not allowed (wrong role, or the restaurant is locked). |
@@ -452,9 +452,9 @@ Regenerate this file with `npm run errors:list`. Codes are never reused.
 | `ORD-030` | 404 | orders | Table not found | The thing no longer exists (deleted, or wrong restaurant). |
 | `ORD-031` | 429 | orders | Too many attempts | Too many tries from the same person/IP. Wait a few minutes. |
 | `ORD-032` | 400 | orders | This promo code is not valid. | The request was incomplete or invalid. Ask what they typed; fix the data. |
-| `ORD-033` | 409 | orders | A dish in your order no longer exists — please refresh the menu. | A conflict: it was already done, already used, or the state changed meanwhile. |
+| `ORD-033` | 409 | orders | A dish in your order no longer exists  -  please refresh the menu. | A conflict: it was already done, already used, or the state changed meanwhile. |
 | `ORD-034` | 409 | orders | … is sold out. | A conflict: it was already done, already used, or the state changed meanwhile. |
-| `ORD-035` | 409 | orders | … is no longer available — please refresh the menu. | A conflict: it was already done, already used, or the state changed meanwhile. |
+| `ORD-035` | 409 | orders | … is no longer available  -  please refresh the menu. | A conflict: it was already done, already used, or the state changed meanwhile. |
 | `ORD-036` | 409 | orders | … is unavailable: … is sold out. | A conflict: it was already done, already used, or the state changed meanwhile. |
 | `ORD-037` | 400 | orders | Unknown size for …. | The request was incomplete or invalid. Ask what they typed; fix the data. |
 | `ORD-038` | 400 | orders | … can't be removed from …. | The request was incomplete or invalid. Ask what they typed; fix the data. |
@@ -513,7 +513,7 @@ Regenerate this file with `npm run errors:list`. Codes are never reused.
 | `PLN-007` | 500 | plans | Failed to update plan | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
 | `PLN-008` | 401 | plans | Unauthorized | Not signed in, or the session ended. Ask them to sign in again. |
 | `PLN-009` | 400 | plans | Plan ID is required | The request was incomplete or invalid. Ask what they typed; fix the data. |
-| `PLN-010` | 409 | plans | … restaurant(s) are on this plan — move them first. | A conflict: it was already done, already used, or the state changed meanwhile. |
+| `PLN-010` | 409 | plans | … restaurant(s) are on this plan  -  move them first. | A conflict: it was already done, already used, or the state changed meanwhile. |
 | `PLN-011` | 500 | plans | Failed to delete plan | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
 
 ## PLT
@@ -678,7 +678,7 @@ Regenerate this file with `npm run errors:list`. Codes are never reused.
 | `SET-007` | 400 | admin/settings | A code is 4 to 12 letters or digits. | The request was incomplete or invalid. Ask what they typed; fix the data. |
 | `SET-008` | 400 | admin/settings | Password must be at least 8 characters. | The request was incomplete or invalid. Ask what they typed; fix the data. |
 | `SET-009` | 409 | admin/settings | This code is already used. Choose another one. | A conflict: it was already done, already used, or the state changed meanwhile. |
-| `SET-010` | 400 | admin/settings | This access code is already used by another restaurant — choose another one. | The request was incomplete or invalid. Ask what they typed; fix the data. |
+| `SET-010` | 400 | admin/settings | This access code is already used by another restaurant  -  choose another one. | The request was incomplete or invalid. Ask what they typed; fix the data. |
 | `SET-011` | 500 | admin/settings | Server error | Server or database problem. Look for this code in the server log (and /admin-panel errors). |
 | `SET-012` | 400 | admin/settings | A code is 4 to 12 letters or digits. | A station code (kitchen, waiter or till) is not 4 to 12 letters or digits. |
 

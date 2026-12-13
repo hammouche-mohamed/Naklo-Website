@@ -1,4 +1,4 @@
-# Naklo — Restaurant Management Software in Algeria
+# Naklo  -  Restaurant Management Software in Algeria
 
 > Naklo is a restaurant management SaaS platform designed for restaurants in Algeria. It helps restaurant owners and teams manage menus, orders, tables, kitchen operations, sales, reservations, inventory, staff, and business performance from one platform.
 

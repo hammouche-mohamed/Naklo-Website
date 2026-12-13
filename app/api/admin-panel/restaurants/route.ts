@@ -71,7 +71,7 @@ export async function POST(request: NextRequest) {
         kitchenCode: randomCode(),
         waiterCode: randomCode(),
         users: { create: { email: ownerEmail, name: ownerName, passwordHash: await bcrypt.hash(password, 12), passwordTemp: true, role: "RESTAURANT_OWNER" } },
-        settings: { create: {} },
+        settings: { create: { vatRate: 19, serviceCharge: 0, openingHours: "{}" } },
         subscriptionHistory: trialDays
           ? { create: { action: "TRIAL_STARTED", toTier: plan.id, startDate: now, endDate: end, notes: `${trialDays}-day trial` } }
           : undefined,

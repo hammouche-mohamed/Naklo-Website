@@ -224,7 +224,7 @@ export default function ReservationsView({ mode = "waiter" }: { mode?: "waiter" 
                       </SButton>
                     </>
                   )}
-                  <button type="button" onClick={() => open(r)} aria-label={`${t("resEdit")} — ${r.name}`} className="grid h-9 w-9 place-items-center rounded-[10px] text-s-ink-3 hover:bg-s-hover hover:text-s-ink">
+                  <button type="button" onClick={() => open(r)} aria-label={`${t("resEdit")}  -  ${r.name}`} className="grid h-9 w-9 place-items-center rounded-[10px] text-s-ink-3 hover:bg-s-hover hover:text-s-ink">
                     <Icon name="edit" size={17} />
                   </button>
                 </div>

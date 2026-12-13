@@ -18,9 +18,9 @@ const inputCls =
 
 function storedTableNumber(): string {
   try {
-    return localStorage.getItem("naklo_table_number") ?? "—";
+    return localStorage.getItem("naklo_table_number") ?? " - ";
   } catch {
-    return "—";
+    return " - ";
   }
 }
 
@@ -32,7 +32,7 @@ export default function CartPage() {
 
   const [hydrated, setHydrated] = useState(false);
   const [tableId, setTableId] = useState<string | null>(null);
-  const [tableNumber, setTableNumber] = useState("—");
+  const [tableNumber, setTableNumber] = useState(" - ");
   const [restaurantId, setRestaurantId] = useState<string | null>(null);
   const [isOpen, setIsOpen] = useState(true);
   const [orderType, setOrderType] = useState<OrderType>("dine-in");
@@ -142,7 +142,7 @@ export default function CartPage() {
     setPlacing(true);
     let instructions = notes.trim();
     if (orderType === "takeaway") {
-      const who = `[Client: ${name.trim() || "—"} | Tél: ${phone.trim()}]`;
+      const who = `[Client: ${name.trim() || " - "} | Tél: ${phone.trim()}]`;
       const how = mode === "delivery" ? `[Livraison: ${address.trim()}]` : "[À emporter: retrait sur place]";
       instructions = `${who} ${how}${instructions ? ` | ${instructions}` : ""}`;
     }

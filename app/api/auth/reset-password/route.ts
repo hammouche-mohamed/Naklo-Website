@@ -23,7 +23,7 @@ export async function POST(request: NextRequest) {
       return blocked;
     }
   }
-  if (!rateLimit(`reset:${clientIp(request.headers)}`, 12, 15 * 60_000)) return NextResponse.json({ error: "Too many requests — try again later.", code: "AUT-031" }, { status: 429 });
+  if (!(await rateLimit(`reset:${clientIp(request.headers)}`, 12, 15 * 60_000))) return NextResponse.json({ error: "Too many requests  -  try again later.", code: "AUT-031" }, { status: 429 });
   const b = await request.json().catch(() => ({}));
   const email = typeof b.email === "string" ? b.email.trim().toLowerCase().slice(0, 190) : "";
   const code = typeof b.code === "string" ? b.code.replace(/\s/g, "") : "";

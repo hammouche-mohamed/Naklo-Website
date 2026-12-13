@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
+import { redisPing } from "@/lib/redis";
 
 export const dynamic = "force-dynamic";
 
@@ -8,10 +9,19 @@ export const dynamic = "force-dynamic";
  * the database answers. 200 = app and database up, 503 = database down. It reveals nothing else.
  */
 export async function GET() {
+  let database = false;
   try {
-    await prisma.$queryRaw`SELECT 1`;
-    return NextResponse.json({ status: "up" }, { headers: { "Cache-Control": "no-store" } });
+    await Promise.race([
+      prisma.$queryRaw`SELECT 1`,
+      new Promise((_, reject) => setTimeout(() => reject(new Error("database_health_timeout")), 3000)),
+    ]);
+    database = true;
   } catch {
-    return NextResponse.json({ status: "down" }, { status: 503, headers: { "Cache-Control": "no-store" } });
+    database = false;
   }
+  const redis = process.env.REDIS_URL ? await redisPing() : null;
+  if (!database) {
+    return NextResponse.json({ status: "down", database: false, redis }, { status: 503, headers: { "Cache-Control": "no-store" } });
+  }
+  return NextResponse.json({ status: "up", database: true, redis }, { headers: { "Cache-Control": "no-store" } });
 }

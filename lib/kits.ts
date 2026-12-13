@@ -51,7 +51,7 @@ export async function noteTablePlanChange(r: { id: string; name: string; plan: s
       // the platform admin's e-mail (best effort; the to-do also shows in the console)
       const to = await securityRecipients();
       const msg = `${r.name} passe de ${oldPlan?.name ?? r.plan} à ${newPlan.name}: ${num(oldL)} → ${num(newL)} tables.\n${reactivated ? `${reactivated} table(s) de retour en gris (kits déjà faits).\n` : ""}${headroom ? `À fabriquer : jusqu'à ${headroom} kit(s) pour les NOUVELLES tables seulement${amount ? ` (${dz(amount)} DA à facturer)` : ""}.` : "Tables illimitées : kits à fabriquer selon les tables créées."}`;
-      for (const addr of to) await sendMail({ to: addr, subject: `Naklo — kits à fabriquer pour ${r.name}`, html: `<p>${msg.replace(/\n/g, "<br>")}</p>`, text: msg }).catch(() => {});
+      for (const addr of to) await sendMail({ to: addr, subject: `Naklo  -  kits à fabriquer pour ${r.name}`, html: `<p>${msg.replace(/\n/g, "<br>")}</p>`, text: msg }).catch(() => {});
     } else {
       const off = moved.hidden;
       if (off > 0) {

@@ -30,8 +30,8 @@ export interface SessionPayload {
   /** set when a waiter signed in with a personal account */
   staffId?: string;
   staffName?: string;
-  /** the restaurant's subscription is unpaid after the grace period, or paused: only the payment page opens */
-  locked?: "EXPIRED" | "PAUSED";
+  /** the restaurant is suspended, unpaid after the grace period, or paused: only the recovery/payment page opens */
+  locked?: "EXPIRED" | "PAUSED" | "SUSPENDED";
   /** the restaurant's session epoch when this session was issued; a password / code reset bumps it and ends older sessions */
   epoch?: number;
   /** the server-side session record of this device (revoking it signs the device out) */

@@ -42,6 +42,7 @@ const PUBLIC_PATHS = [
   "/restaurant-unavailable",
   // Diners (no session) call a waiter from the menu; the route only accepts type "waiter"
   "/api/kitchen/notifications",
+  "/api/events",
 ];
 
 // Pages and APIs a restaurant owner / manager can open (shared by both management roles)
@@ -118,8 +119,8 @@ async function handle(request: NextRequest) {
   // Generous for real use (a venue's guests and staff share one Wi-Fi address); the strict per-account limits live in the routes.
   if (pathname.startsWith("/api/") && !pathname.startsWith("/api/cron/")) {
     const ip = clientIp(request.headers);
-    const tooMany = pathname.startsWith("/api/auth/") && pathname !== "/api/auth/session" ? !rateLimit(`flood-auth:${ip}`, 60, 60_000) : !rateLimit(`flood-api:${ip}`, 1500, 60_000);
-    if (tooMany) return NextResponse.json({ error: "Too many requests — slow down.", code: "GWY-001" }, { status: 429, headers: { "Retry-After": "60" } });
+    const tooMany = pathname.startsWith("/api/auth/") && pathname !== "/api/auth/session" ? !(await rateLimit(`flood-auth:${ip}`, 60, 60_000)) : !(await rateLimit(`flood-api:${ip}`, 1500, 60_000));
+    if (tooMany) return NextResponse.json({ error: "Too many requests  -  slow down.", code: "GWY-001" }, { status: 429, headers: { "Retry-After": "60" } });
   }
 
   // ── cross-site request forgery + oversized bodies, for every state-changing API call ──
@@ -167,7 +168,7 @@ async function handle(request: NextRequest) {
   const session = await getSessionFromRequest(request);
   const isApiRoute = pathname.startsWith("/api/");
 
-  // No session — return JSON for API requests, redirect for page requests
+  // No session  -  return JSON for API requests, redirect for page requests
   if (!session) {
     if (isApiRoute) {
       return NextResponse.json({ error: "Unauthorized", code: "GWY-004" }, { status: 401 });
@@ -215,7 +216,7 @@ async function handle(request: NextRequest) {
   }
 
   // A restaurant account must pick a station first (admin needs the admin
-  // password there) — until then it can't reach any protected page or API.
+  // password there)  -  until then it can't reach any protected page or API.
   if (session.role === "RESTAURANT_OWNER" && !session.selectedRole) {
     if (isApiRoute) return NextResponse.json({ error: "Select a role first", code: "GWY-007" }, { status: 403 });
     return NextResponse.redirect(new URL("/select-role", publicOrigin));
@@ -267,7 +268,7 @@ async function hostStep(request: NextRequest): Promise<{ res?: NextResponse; slu
   };
   const page = (path: string, status: number, headers?: Record<string, string>, subdomain?: string) => {
     if (isApi) {
-      const error = status === 404 ? "Restaurant not found" : status === 429 ? "Too many requests — slow down." : "Restaurant unavailable";
+      const error = status === 404 ? "Restaurant not found" : status === 429 ? "Too many requests  -  slow down." : "Restaurant unavailable";
       const code = status === 404 ? "GWY-009" : status === 429 ? "GWY-001" : "GWY-010";
       return NextResponse.json({ error, code }, { status, headers });
     }
@@ -288,7 +289,7 @@ async function hostStep(request: NextRequest): Promise<{ res?: NextResponse; slu
   if (target.kind === "missing") {
     // names tried at random (bots, typos): cheap to answer, but not unlimited per address
     const subdomain = slugProblem(label) === null ? label : undefined;
-    if (!rateLimit(`host-miss:${clientIp(request.headers)}`, 60, 60_000)) {
+    if (!(await rateLimit(`host-miss:${clientIp(request.headers)}`, 60, 60_000))) {
       return { res: page("/restaurant-not-found", 429, { "Retry-After": "60" }, subdomain) };
     }
     return { res: page("/restaurant-not-found", 404, undefined, subdomain) };

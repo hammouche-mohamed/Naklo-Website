@@ -18,7 +18,7 @@ const button = (href: string, label: string) => `<p style="margin:22px 0 0"><a h
 export function invoiceEmail(i: { restaurant: string; invoiceNo: string; plan: string; cycle: string; amount: number; method?: string | null; reference?: string | null; paidAt: Date; from: Date; until: Date }) {
   const cycle = i.cycle === "yearly" ? "12 mois" : i.cycle === "semi" ? "6 mois" : i.cycle === "quarter" ? "3 mois" : "1 mois";
   return {
-    subject: `Reçu de paiement ${i.invoiceNo} — ${i.restaurant}`,
+    subject: `Reçu de paiement ${i.invoiceNo}  -  ${i.restaurant}`,
     html: frame(
       "Merci, votre paiement est confirmé",
       `<p>Bonjour,</p><p>Nous avons bien reçu le paiement de <b>${esc(i.restaurant)}</b>. Votre abonnement est actif.</p>
@@ -33,7 +33,7 @@ ${i.method ? row("Paiement", esc(i.method)) : ""}${i.reference ? row("Référenc
 export function reminderEmail(r: { restaurant: string; daysLeft: number; endDate: Date; trial: boolean; renewUrl: string }) {
   const when = r.daysLeft <= 1 ? "demain" : `dans ${r.daysLeft} jours`;
   return {
-    subject: r.trial ? `Votre essai gratuit se termine ${when} — ${r.restaurant}` : `Votre abonnement se termine ${when} — ${r.restaurant}`,
+    subject: r.trial ? `Votre essai gratuit se termine ${when}  -  ${r.restaurant}` : `Votre abonnement se termine ${when}  -  ${r.restaurant}`,
     html: frame(
       r.trial ? `Votre essai se termine ${when}` : `Votre abonnement se termine ${when}`,
       `<p>Bonjour,</p><p>${r.trial ? "L'essai gratuit" : "L'abonnement"} de <b>${esc(r.restaurant)}</b> se termine le <b>${day(r.endDate)}</b>.
@@ -45,7 +45,7 @@ Après cette date, vous avez 5 jours pour régler ; passé ce délai, le restaur
 
 export function expiredEmail(r: { restaurant: string; renewUrl: string }) {
   return {
-    subject: `Votre abonnement a expiré — ${r.restaurant}`,
+    subject: `Votre abonnement a expiré  -  ${r.restaurant}`,
     html: frame("Votre abonnement a expiré", `<p>Bonjour,</p><p>L'abonnement de <b>${esc(r.restaurant)}</b> est arrivé à son terme : le menu en ligne et la prise de commande sont suspendus.</p><p>Réglez votre abonnement pour les réactiver immédiatement.</p>${button(r.renewUrl, "Réactiver mon restaurant")}`),
   };
 }
@@ -54,7 +54,7 @@ export function addressNoticeEmail(r: { restaurant: string; address: string; rel
   const when = day(r.releaseAt);
   const shown = esc(r.address.replace(/^https?:\/\//, ""));
   return {
-    subject: r.last ? `Dernier rappel : votre adresse sera libérée le ${when} — ${r.restaurant}` : `Votre adresse est gardée jusqu'au ${when} — ${r.restaurant}`,
+    subject: r.last ? `Dernier rappel : votre adresse sera libérée le ${when}  -  ${r.restaurant}` : `Votre adresse est gardée jusqu'au ${when}  -  ${r.restaurant}`,
     html: frame(
       r.last ? "Dernier rappel pour votre adresse" : "Votre essai est terminé",
       `<p>Bonjour,</p><p>L'essai gratuit de <b>${esc(r.restaurant)}</b> est terminé. Nous gardons votre adresse <b>${shown}</b> pour vous jusqu'au <b>${when}</b>.</p><p>Passé cette date, <b>cette adresse ne sera plus à vous</b> et quelqu'un d'autre pourra la prendre. Abonnez-vous avant, et elle reste la vôtre.</p>${button(r.renewUrl, "Choisir mon abonnement")}`
@@ -83,7 +83,7 @@ export function passwordChangedEmail(r: { purpose: "account" | "admin" }) {
 export function graceEmail(r: { restaurant: string; renewUrl: string; daysLeft: number }) {
   const last = r.daysLeft <= 1;
   return {
-    subject: last ? `Dernier jour avant la fermeture — ${r.restaurant}` : `Abonnement expiré : ${r.daysLeft} jour(s) avant la fermeture — ${r.restaurant}`,
+    subject: last ? `Dernier jour avant la fermeture  -  ${r.restaurant}` : `Abonnement expiré : ${r.daysLeft} jour(s) avant la fermeture  -  ${r.restaurant}`,
     html: frame(
       last ? "Dernier jour avant la fermeture" : "Votre abonnement a expiré",
       `<p>Bonjour,</p><p>L'abonnement de <b>${esc(r.restaurant)}</b> est arrivé à son terme. Votre restaurant continue de fonctionner pendant la période de grâce : il vous reste <b>${r.daysLeft} jour(s)</b>, et ces jours sont comptés dans votre abonnement.</p><p>${last ? "<b>Demain, votre restaurant sera mis en pause : le menu en ligne et la prise de commande seront suspendus jusqu'au paiement.</b> " : "Passé ce délai, votre restaurant sera mis en pause (menu en ligne et commandes suspendus) jusqu'au paiement. "}Renouvelez maintenant pour que rien ne s'arrête.</p>${button(r.renewUrl, "Renouveler maintenant")}`
@@ -93,7 +93,7 @@ export function graceEmail(r: { restaurant: string; renewUrl: string; daysLeft: 
 
 export function welcomeEmail(r: { restaurant: string; ownerName: string; trialDays: number; planName?: string; loginUrl: string; kitchenCode: string; waiterCode: string; cashierCode?: string }) {
   return {
-    subject: `Bienvenue sur Naklo — ${r.restaurant}`,
+    subject: `Bienvenue sur Naklo  -  ${r.restaurant}`,
     html: frame(
       `Bienvenue, ${r.ownerName}`,
       `<p>Votre espace <b>${esc(r.restaurant)}</b> est prêt. Vous profitez de <b>${r.trialDays} jours d'essai gratuit</b>${r.planName ? ` sur l'offre ${esc(r.planName)}` : ""}.</p>
@@ -106,7 +106,7 @@ ${button(r.loginUrl, "Ouvrir mon espace")}`
 
 export function supportReplyEmail(r: { restaurant: string; subject: string; body: string; url: string }) {
   return {
-    subject: `Réponse de l'équipe Naklo — ${r.subject}`,
+    subject: `Réponse de l'équipe Naklo  -  ${r.subject}`,
     html: frame("Vous avez une réponse", `<p>Bonjour ${esc(r.restaurant)},</p><blockquote style="margin:12px 0;padding:10px 14px;border-left:3px solid #bf4a05;background:#faf7f1;white-space:pre-wrap">${esc(r.body)}</blockquote>${button(r.url, "Voir la conversation")}`),
   };
 }
@@ -125,7 +125,7 @@ export function summaryEmail(r: { restaurant: string; title: string; period: str
   const rating = s.rating ? `<p style="margin:6px 0 0">Note moyenne de vos clients : <b>${s.rating} / 5</b> (${s.ratings} avis).</p>` : "";
   const cust = s.newCustomers ? `<p style="margin:6px 0 0">${s.newCustomers} nouveau(x) client(s) enregistré(s).</p>` : "";
   return {
-    subject: `${r.first ? "Votre première semaine" : r.title} : ${s.orders} commandes avec Naklo — ${r.restaurant}`,
+    subject: `${r.first ? "Votre première semaine" : r.title} : ${s.orders} commandes avec Naklo  -  ${r.restaurant}`,
     html: frame(
       r.title,
       `<p>Bonjour,</p><p>${r.first ? `Voici ce que Naklo a fait pour <b>${esc(r.restaurant)}</b> pendant ${esc(r.period)} :` : `Voici le bilan de <b>${esc(r.restaurant)}</b> pour ${esc(r.period)} :`}</p>
@@ -138,7 +138,7 @@ ${top}${best}${rating}${cust}${button(r.url, r.first ? "Voir mon tableau de bord
 /** One friendly nudge, after a week with no orders at all. */
 export function nudgeEmail(r: { restaurant: string; url: string }) {
   return {
-    subject: `Un coup de main pour vos premières commandes ? — ${r.restaurant}`,
+    subject: `Un coup de main pour vos premières commandes ?  -  ${r.restaurant}`,
     html: frame(
       "Prêt pour vos premières commandes ?",
       `<p>Bonjour,</p><p>Votre espace <b>${esc(r.restaurant)}</b> est créé depuis une semaine, mais aucune commande n'a encore été passée. Ce n'est pas rare : il manque souvent une toute petite étape.</p>

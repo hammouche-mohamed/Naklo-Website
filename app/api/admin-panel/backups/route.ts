@@ -27,7 +27,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const session = await getSessionFromRequest(request);
   if (session?.role !== "SUPER_ADMIN") return NextResponse.json({ error: "Unauthorized", code: "BKP-005" }, { status: 401 });
-  if (!rateLimit(`backup-now:${session.userId}`, 6, 60 * 60_000)) return NextResponse.json({ error: "Too many backups requested, try again later.", code: "BKP-006" }, { status: 429 });
+  if (!(await rateLimit(`backup-now:${session.userId}`, 6, 60 * 60_000))) return NextResponse.json({ error: "Too many backups requested, try again later.", code: "BKP-006" }, { status: 429 });
   const r = await runBackup();
   await audit(null, actorOf(session), r.ok ? "backup.run" : "backup.failed", r.error ?? null);
   return r.ok ? NextResponse.json({ success: true }) : NextResponse.json({ error: r.error ?? "Backup failed", code: "BKP-007" }, { status: 500 });

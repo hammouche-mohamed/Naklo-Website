@@ -122,7 +122,7 @@ export async function PATCH(request: NextRequest) {
   } catch (error: unknown) {
     console.error("[PATCH_SETTINGS]", error);
     if ((error as { code?: string }).code === "P2002") {
-      return NextResponse.json({ error: "This access code is already used by another restaurant — choose another one.", code: "SET-010" }, { status: 400 });
+      return NextResponse.json({ error: "This access code is already used by another restaurant  -  choose another one.", code: "SET-010" }, { status: 400 });
     }
     return NextResponse.json({ error: "Server error", code: "SET-011" }, { status: 500 });
   }

@@ -12,7 +12,7 @@ export async function POST(request: NextRequest) {
   const session = await getValidatedSession(request);
   if (!session?.restaurantId) return NextResponse.json({ error: "Unauthorized", code: "QRC-001" }, { status: 401 });
   if (!OWNER_ROLES.includes(session.selectedRole || session.role)) return NextResponse.json({ error: "Forbidden", code: "QRC-002" }, { status: 403 });
-  if (!rateLimit(`qr-request:${session.restaurantId}`, 3, 60 * 60_000)) return NextResponse.json({ error: "Too many requests. Try again later.", code: "QRC-003" }, { status: 429 });
+  if (!(await rateLimit(`qr-request:${session.restaurantId}`, 3, 60 * 60_000))) return NextResponse.json({ error: "Too many requests. Try again later.", code: "QRC-003" }, { status: 429 });
   const b = await request.json().catch(() => ({}));
   const reason = String(b.reason ?? "").trim().slice(0, 500);
   const tables = String(b.tables ?? "").trim().slice(0, 120);
@@ -25,6 +25,6 @@ export async function POST(request: NextRequest) {
       messages: { create: { sender: "OWNER", body: `${r?.name ?? ""} demande le remplacement d'un QR code${tables ? ` : ${tables}` : ""}.\n\nRaison : ${reason}`, readByOwner: true } },
     },
   });
-  await audit(session.restaurantId, actorOf(session), "qr.change_request", `${tables || "—"}: ${reason}`);
+  await audit(session.restaurantId, actorOf(session), "qr.change_request", `${tables || " - "}: ${reason}`);
   return NextResponse.json({ success: true });
 }

@@ -10,7 +10,7 @@ import { audit } from "@/lib/audit";
 export async function POST(request: NextRequest) {
   const s = await platformAccess(request);
   if (!s) return NextResponse.json({ error: "Unauthorized", code: "ACC-020" }, { status: 401 });
-  if (!rateLimit(`platform-pw:${s.userId}`, 8, 15 * 60_000)) return NextResponse.json({ error: "Too many tries. Wait a few minutes.", code: "ACC-021" }, { status: 429 });
+  if (!(await rateLimit(`platform-pw:${s.userId}`, 8, 15 * 60_000))) return NextResponse.json({ error: "Too many tries. Wait a few minutes.", code: "ACC-021" }, { status: 429 });
   const b = await request.json().catch(() => ({}));
   const current = typeof b.current === "string" ? b.current : "";
   const next = typeof b.next === "string" ? b.next : "";

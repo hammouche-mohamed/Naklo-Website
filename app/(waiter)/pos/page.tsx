@@ -5,6 +5,7 @@ import TablePanel from "@/components/staff/waiter/TablePanel";
 import { Confirm, Icon, SButton, StatusDot, Tabs, Empty, useStaffToast } from "@/components/staff/ui";
 import type { StaffCategory, StaffOrder, StaffTable, TableStatus } from "@/components/staff/types";
 import { useStaffT, minutesSince, type StaffKey } from "@/lib/staff/i18n";
+import { useNakloEvents } from "@/lib/staff/realtime";
 
 type Filter = "all" | TableStatus;
 const STATUS_KEY: Record<TableStatus, StaffKey> = { available: "free", occupied: "occupied", reserved: "reserved", cleaning: "cleaning" };
@@ -36,6 +37,7 @@ export default function WaiterFloorPage() {
       setLoaded(true);
     }
   }, []);
+  useNakloEvents(load);
 
   useEffect(() => {
     load();

@@ -7,6 +7,7 @@ import { platformAccess } from "@/lib/platformAccess";
 import { getSessionFromRequest } from "@/lib/auth";
 import { addMonths } from "@/lib/subscription";
 import { tempPassword } from "@/lib/credentials";
+import { revokeSessions } from "@/lib/sessions";
 
 /**
  * Platform admin actions on one restaurant:
@@ -35,6 +36,9 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     const data: Record<string, unknown> = {};
     if (typeof body.name === "string" && body.name.trim()) data.name = body.name.trim().slice(0, 80);
     if (typeof body.active === "boolean") data.active = body.active;
+    if (body.active === false && r.active) {
+      data.sessionEpoch = { increment: 1 };
+    }
     if (typeof body.plan === "string" && body.plan) {
       if (!(await prisma.platformPlan.findUnique({ where: { id: body.plan } }))) return NextResponse.json({ error: "Plan not found", code: "RMG-019" }, { status: 404 });
       data.plan = body.plan;
@@ -83,6 +87,9 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
 
     const updated = await prisma.restaurant.update({ where: { id }, data });
     clearLock(id);
+    if (body.active === false && r.active) {
+      await revokeSessions({ restaurantId: id }, "platform").catch(() => {});
+    }
     if (newEnd || data.plan) {
       await prisma.subscriptionHistory.create({
         data: {

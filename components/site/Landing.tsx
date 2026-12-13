@@ -248,6 +248,9 @@ export default function LandingPage({ initialPlans = [], initialTrial = null }: 
             <li>
               <a href="#faq" className="hover:text-s-ink">{t("navFaq")}</a>
             </li>
+            <li>
+              <Link href="/contact" className="hover:text-s-ink">{t("navContact")}</Link>
+            </li>
           </ul>
           <div className="ms-auto flex shrink-0 items-center gap-1 whitespace-nowrap">
             <ThemeToggle className="grid h-10 w-9 place-items-center rounded-full text-s-ink-3 hover:bg-s-hover hover:text-s-ink sm:w-10" labels={{ toLight: "Light", toDark: "Dark" }} />
@@ -276,7 +279,7 @@ export default function LandingPage({ initialPlans = [], initialTrial = null }: 
       </header>
 
       <main>
-        {/* Hero — product stage: headline left, lead + buttons right, the stand big below */}
+        {/* Hero  -  product stage: headline left, lead + buttons right, the stand big below */}
         <section aria-labelledby="hero-h" className="relative flex min-h-[calc(100svh-4rem)] flex-col">
           <div className={`${wrap} grid gap-8 pt-12 md:pt-16 lg:grid-cols-12 lg:items-end`}>
             <h1 id="hero-h" className="g-rise font-dish text-[44px] leading-[1.02] text-balance md:text-[72px] lg:col-span-7">
@@ -619,6 +622,7 @@ export default function LandingPage({ initialPlans = [], initialTrial = null }: 
               {(
                 [
                   ["/login", "signIn"],
+                  ["/contact", "navContact"],
                   ["/terms", "termsLink"],
                   ["/privacy", "privacyLink"],
                 ] as const

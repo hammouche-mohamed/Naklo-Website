@@ -16,7 +16,7 @@ export async function POST(request: NextRequest) {
   const session = await getValidatedSession(request);
   if (!session?.restaurantId) return NextResponse.json({ error: "Unauthorized", code: "PHB-001" }, { status: 401 });
   if (!OWNER_ROLES.includes(session.selectedRole || session.role)) return NextResponse.json({ error: "Forbidden", code: "PHB-002" }, { status: 403 });
-  if (!rateLimit(`photo-bg:${session.restaurantId}`, 40, 10 * 60_000)) return NextResponse.json({ error: "Too many photos in a row. Wait a few minutes.", code: "PHB-003" }, { status: 429 });
+  if (!(await rateLimit(`photo-bg:${session.restaurantId}`, 40, 10 * 60_000))) return NextResponse.json({ error: "Too many photos in a row. Wait a few minutes.", code: "PHB-003" }, { status: 429 });
   if (Number(request.headers.get("content-length")) !== PIXEL_BYTES) return NextResponse.json({ error: "Unexpected data.", code: "PHB-004" }, { status: 400 });
 
   try {

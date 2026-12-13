@@ -37,7 +37,7 @@ export default function ReceiptPage() {
       .then((d) => {
         setOrder(d.order);
         setState("ready");
-        // Staff open receipts in a new tab from POS/Admin — print straight away there
+        // Staff open receipts in a new tab from POS/Admin  -  print straight away there
         if (window.opener) setTimeout(() => window.print(), 500);
       })
       .catch(() => setState("error"));
@@ -105,7 +105,7 @@ export default function ReceiptPage() {
       <article className="receipt mx-auto max-w-[360px] rounded-[20px] bg-white px-6 py-7 text-[#1b1410] shadow-g-card print:max-w-none print:rounded-none print:px-0 print:py-2 print:shadow-none">
         <header className="text-center">
           <h1 translate="no" className="font-dish text-[24px] font-semibold leading-tight">
-            {order.restaurant?.name ?? "—"}
+            {order.restaurant?.name ?? " - "}
           </h1>
           {order.restaurant?.address && <p className="mt-1 text-[13px] text-[#6b5d50]">{order.restaurant.address}</p>}
           {order.restaurant?.phone && <p className="tabular text-[13px] text-[#6b5d50]">{order.restaurant.phone}</p>}

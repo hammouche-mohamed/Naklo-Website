@@ -222,7 +222,7 @@ export async function urgentEmail(a: { rule: string; severity: string; ip: strin
   const sev = a.severity.toUpperCase();
   const row = (k: string, v: string | null) => (v ? `<tr><td style="padding:4px 14px 4px 0;color:#6b6258">${k}</td><td style="padding:4px 0"><b>${esc(v)}</b></td></tr>` : "");
   const html = `<div style="font-family:Arial,sans-serif;max-width:560px;margin:auto;color:#1b1612">
-<div style="background:${a.severity === "critical" ? "#b91c1c" : "#c2410c"};color:#fff;padding:14px 18px;border-radius:10px 10px 0 0;font-size:18px"><b>URGENT — Naklo security (${sev})</b></div>
+<div style="background:${a.severity === "critical" ? "#b91c1c" : "#c2410c"};color:#fff;padding:14px 18px;border-radius:10px 10px 0 0;font-size:18px"><b>URGENT  -  Naklo security (${sev})</b></div>
 <div style="border:1px solid #e5ded2;border-top:0;padding:18px;border-radius:0 0 10px 10px">
 <p style="font-size:17px;margin:0 0 12px"><b>${esc(rule.title)}</b></p>
 ${a.detail ? `<p style="margin:0 0 12px">${esc(a.detail)}</p>` : ""}
@@ -235,7 +235,7 @@ ${test ? `<p style="color:#6b6258;font-size:13px">This is a test message: nothin
 </div></div>`;
   let ok = false;
   for (const addr of to) {
-    const r = await sendMail({ to: addr, subject: `${test ? "[TEST] " : ""}URGENT — Naklo security: ${rule.title}`, html });
+    const r = await sendMail({ to: addr, subject: `${test ? "[TEST] " : ""}URGENT  -  Naklo security: ${rule.title}`, html });
     if (r.ok) ok = true;
   }
   if (ok && !test) mails.push(now);

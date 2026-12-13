@@ -31,7 +31,7 @@ export async function GET(request: NextRequest) {
   if (!r) return NextResponse.json({ error: "Not found", code: "ADR-103" }, { status: 404 });
   const check = request.nextUrl.searchParams.get("check");
   if (check !== null) {
-    if (!rateLimit(`sub-check:${g.restaurantId}`, 60, 60_000)) return NextResponse.json({ error: "Too many requests.", code: "ADR-104" }, { status: 429 });
+    if (!(await rateLimit(`sub-check:${g.restaurantId}`, 60, 60_000))) return NextResponse.json({ error: "Too many requests.", code: "ADR-104" }, { status: 429 });
     const name = check.trim().toLowerCase();
     return NextResponse.json({ name, result: name === r.slug ? "same" : await slugStatus(name, g.restaurantId) });
   }
@@ -62,7 +62,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   const g = await guard(request);
   if (g.error) return g.error;
-  if (!rateLimit(`sub-change:${g.restaurantId}`, 8, 60 * 60_000)) return NextResponse.json({ error: "Too many tries. Try again later.", code: "ADR-105" }, { status: 429 });
+  if (!(await rateLimit(`sub-change:${g.restaurantId}`, 8, 60 * 60_000))) return NextResponse.json({ error: "Too many tries. Try again later.", code: "ADR-105" }, { status: 429 });
   const b = await request.json().catch(() => ({}));
   const r = await prisma.restaurant.findUnique({ where: { id: g.restaurantId }, select: { slug: true, name: true, slugChosenAt: true } });
   if (!r) return NextResponse.json({ error: "Not found", code: "ADR-103" }, { status: 404 });

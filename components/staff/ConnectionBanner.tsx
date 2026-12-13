@@ -36,6 +36,11 @@ export default function ConnectionBanner() {
     text = t("sessionExpired");
     icon = "lock_clock";
     action = { label: t("signInAgain"), run: () => window.location.assign("/login?expired=1") };
+  } else if (trouble === "replaced") {
+    tone = "error";
+    text = t("anotherDeviceTitle");
+    icon = "devices";
+    action = { label: t("signInAgain"), run: () => window.location.assign("/login?replaced=1") };
   } else if (rejected > 0) {
     tone = "error";
     text = t("queueRejected", { n: rejected });
@@ -64,6 +69,30 @@ export default function ConnectionBanner() {
     tone = "ok";
     text = t("queueSent");
     icon = "check_circle";
+  }
+  if (trouble === "replaced") {
+    return (
+      <div className="fixed inset-0 z-[100] grid place-items-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="device-replaced-title">
+        <div className="w-full max-w-md rounded-[18px] border border-s-line bg-s-surface p-5 shadow-2xl">
+          <div className="grid h-11 w-11 place-items-center rounded-full bg-s-danger-soft text-s-danger">
+            <Icon name="devices" size={22} />
+          </div>
+          <h2 id="device-replaced-title" className="mt-4 font-dish text-[26px] leading-tight text-s-ink">
+            {t("anotherDeviceTitle")}
+          </h2>
+          <p className="mt-2 text-[14px] leading-relaxed text-s-ink-2">
+            {t("anotherDeviceBody")}
+          </p>
+          <button
+            type="button"
+            onClick={() => window.location.assign("/login?replaced=1")}
+            className="mt-5 h-12 w-full rounded-[10px] bg-s-accent text-[14px] font-medium text-s-on-accent"
+          >
+            {t("signInAgain")}
+          </button>
+        </div>
+      </div>
+    );
   }
   if (!tone) return null;
 

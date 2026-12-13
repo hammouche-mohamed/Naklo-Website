@@ -208,9 +208,9 @@ export default function MoneyTab() {
                       <dl className="grid gap-x-8 gap-y-2 border-t border-s-line bg-s-raised px-5 py-4 text-[13px] sm:grid-cols-2">
                         <Info k="Restaurant" v={`${p.restaurant}${p.ownerEmail ? ` · ${p.ownerEmail}` : ""}`} />
                         <Info k="Créée" v={fmtDate(p.createdAt)} />
-                        <Info k="Payée le" v={p.paidAt ? fmtDate(p.paidAt) : "—"} />
-                        <Info k="Raison de l'échec" v={p.reason ? REASON[p.reason] ?? p.reason : "—"} />
-                        <Info k="N° Chargily" v={p.checkoutId ?? "—"} mono />
+                        <Info k="Payée le" v={p.paidAt ? fmtDate(p.paidAt) : " - "} />
+                        <Info k="Raison de l'échec" v={p.reason ? REASON[p.reason] ?? p.reason : " - "} />
+                        <Info k="N° Chargily" v={p.checkoutId ?? " - "} mono />
                         <Info k="N° de facture" v={p.id} mono />
                         {p.reference && <Info k="Référence (ancien virement)" v={p.reference} mono />}
                         {p.checkoutUrl && p.status === "pending" && (
@@ -249,7 +249,7 @@ export default function MoneyTab() {
               <li key={e.id} className="flex flex-wrap items-start gap-x-4 gap-y-1 px-5 py-3 text-[13px]">
                 <span className="tabular w-36 text-s-ink-3">{fmtDate(e.createdAt)}</span>
                 <span className="min-w-0 flex-1">
-                  <span className="font-medium">{e.restaurant ?? "—"}</span> · <span translate="no" className="tabular text-s-accent">{e.action}</span> · {e.actorName}
+                  <span className="font-medium">{e.restaurant ?? " - "}</span> · <span translate="no" className="tabular text-s-accent">{e.action}</span> · {e.actorName}
                   {e.detail && <span className="block break-words text-s-ink-2">{e.detail}</span>}
                 </span>
               </li>

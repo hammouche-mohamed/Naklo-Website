@@ -291,7 +291,7 @@ export default function SubscriptionPage() {
           <p className="flex items-center gap-2 border-t border-s-line bg-s-accent-soft px-6 py-3 text-[14px]">
             <Icon name="hourglass_top" size={18} className="text-s-accent" />
             <span className="min-w-0 flex-1">
-              {t("invoicePending")} — {sub.plans.find((p) => p.id === pending.planId)?.name ?? pending.planId} · {price(pending.amount)}
+              {t("invoicePending")}  -  {sub.plans.find((p) => p.id === pending.planId)?.name ?? pending.planId} · {price(pending.amount)}
             </span>
             {pending.checkoutUrl && (
               <a href={pending.checkoutUrl} className="rounded-[8px] bg-s-accent px-3 py-1.5 text-[13px] font-medium text-s-on-accent hover:opacity-90">

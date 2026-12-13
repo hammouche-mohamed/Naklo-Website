@@ -86,7 +86,8 @@ Back in the first terminal, open `.env` (`nano .env`) and check:
 
 ```bash
 npx prisma generate
-npx prisma db push
+npm run db:migrate
+npm run db:migrate:status
 npm run admin:create -- you@example.com "a long strong password of 12+ characters"
 npm run build
 exit
@@ -237,7 +238,7 @@ Back up first (console > Sauvegardes), then:
 sudo -iu naklo
 cd app
 git pull
-npm ci && npx prisma generate && npx prisma db push && npm run build
+npm ci && npx prisma generate && npm run db:migrate && npm run build
 exit
 sudo systemctl restart naklo
 ```

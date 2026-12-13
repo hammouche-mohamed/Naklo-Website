@@ -30,7 +30,7 @@ export async function POST(request: NextRequest) {
     if (file.size > MAX_UPLOAD_BYTES) return NextResponse.json({ error: "Image too large (900 KB max: photos are shrunk before sending).", code: "UPL-005" }, { status: 413 });
 
     const buf = Buffer.from(await file.arrayBuffer());
-    // Verify magic bytes — never trust the declared MIME type alone
+    // Verify magic bytes  -  never trust the declared MIME type alone
     const isJpg = buf[0] === 0xff && buf[1] === 0xd8;
     const isPng = buf[0] === 0x89 && buf[1] === 0x50;
     const isWebp = buf.subarray(0, 4).toString() === "RIFF" && buf.subarray(8, 12).toString() === "WEBP";

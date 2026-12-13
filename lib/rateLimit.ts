@@ -1,14 +1,32 @@
 /**
- * Tiny in-memory sliding-window limiter for public endpoints (orders, waiter
- * calls, login). Per server instance — good enough to stop casual abuse; put a
- * shared store (Redis) behind it if Naklo ever runs on several instances.
+ * Distributed sliding-window limiter. Redis is preferred for atomic operations
+ * across PM2 instances. The process memory map is a bounded fallback only when
+ * Redis is unavailable or not configured.
  */
 // shared by every route in the process (routes are bundled separately: a module-level Map would give each route its own counters)
 const shared = globalThis as unknown as { __nakloHits?: Map<string, number[]> };
 const hits = (shared.__nakloHits ??= new Map<string, number[]>());
 let lastSweep = 0;
 
-export function rateLimit(key: string, limit: number, windowMs: number): boolean {
+export async function rateLimit(key: string, limit: number, windowMs: number): Promise<boolean> {
+  const { redisClient } = await import("@/lib/redis");
+  const redis = redisClient();
+  if (redis) {
+    try {
+      if (redis.status === "wait") await redis.connect();
+      const redisKey = `naklo:ratelimit:${key}`;
+      const count = await redis.eval(
+        "local c=redis.call('INCR',KEYS[1]); if c==1 then redis.call('PEXPIRE',KEYS[1],ARGV[1]) end; return c",
+        1,
+        redisKey,
+        String(windowMs)
+      ) as number;
+      if (count <= limit) return true;
+      return false;
+    } catch {
+      // Redis outage: bounded process-local fallback keeps the app available.
+    }
+  }
   const now = Date.now();
   const list = (hits.get(key) ?? []).filter((t) => now - t < windowMs);
   if (list.length >= limit) {

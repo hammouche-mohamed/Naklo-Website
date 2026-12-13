@@ -20,14 +20,14 @@ export async function POST(request: NextRequest) {
       return blocked;
     }
   }
-  if (!rateLimit(`forgot:${clientIp(request.headers)}`, 6, 15 * 60_000)) {
-    return NextResponse.json({ error: "Too many requests — try again later.", code: "AUT-001" }, { status: 429 });
+  if (!(await rateLimit(`forgot:${clientIp(request.headers)}`, 6, 15 * 60_000))) {
+    return NextResponse.json({ error: "Too many requests  -  try again later.", code: "AUT-001" }, { status: 429 });
   }
   const b = await request.json().catch(() => ({}));
   const email = typeof b.email === "string" ? b.email.trim().toLowerCase().slice(0, 190) : "";
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return NextResponse.json({ error: "Enter a valid e-mail address.", code: "AUT-030" }, { status: 400 });
   // one e-mail address cannot be flooded with codes
-  if (!rateLimit(`forgot-mail:${email}`, 3, 15 * 60_000)) return NextResponse.json({ success: true });
+  if (!(await rateLimit(`forgot-mail:${email}`, 3, 15 * 60_000))) return NextResponse.json({ success: true });
 
   const user = await prisma.user.findUnique({ where: { email }, include: { restaurant: { select: { name: true } } } });
   if (user && user.role === "RESTAURANT_OWNER") {

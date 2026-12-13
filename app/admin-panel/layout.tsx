@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Naklo Admin Panel — Platform Management",
-  description: "Naklo platform control center — manage all restaurants, subscriptions, and system health.",
+  title: "Naklo Admin Panel  -  Platform Management",
+  description: "Naklo platform control center  -  manage all restaurants, subscriptions, and system health.",
   robots: { index: false, follow: false, noarchive: true },
 };
 

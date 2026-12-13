@@ -13,7 +13,7 @@
  */
 import { useSyncExternalStore } from "react";
 
-export type Trouble = "expired" | "server" | "denied" | null;
+export type Trouble = "expired" | "replaced" | "server" | "denied" | null;
 
 let trouble: Trouble = null;
 let installed = false;
@@ -47,7 +47,8 @@ async function confirmExpiry() {
   checking = true;
   try {
     const res = await original("/api/auth/session", { cache: "no-store" });
-    if (res.ok && (await res.json().catch(() => ({}))).session === null) set("expired");
+    const data = await res.json().catch(() => ({}));
+    if (data.session === null) set(data.reason === "device_replaced" ? "replaced" : "expired");
   } catch {
     /* no answer: the other checks cover it */
   } finally {
@@ -60,7 +61,7 @@ async function recheck() {
     const res = await original("/api/auth/session", { cache: "no-store" });
     if (res.status < 500) {
       const j = res.ok ? await res.json().catch(() => ({})) : {};
-      if (j.session === null) set("expired");
+      if (j.session === null) set(j.reason === "device_replaced" ? "replaced" : "expired");
       else if (trouble === "server") set(null);
     }
   } catch {
@@ -92,7 +93,9 @@ export function installNetWatch() {
         else if (trouble === "server" && res.ok) set(null);
       } else if (path === "/api/auth/session" && res.ok) {
         // the regular check of the offline system doubles as the check that the sign-in is still valid
-        res.clone().json().then((j) => j?.session === null && set("expired")).catch(() => {});
+        res.clone().json().then((j) => {
+          if (j?.session === null) set(j.reason === "device_replaced" ? "replaced" : "expired");
+        }).catch(() => {});
       }
       return res;
     } catch (e) {

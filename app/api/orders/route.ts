@@ -63,7 +63,11 @@ interface LineIn {
   notes?: string | null;
 }
 
-class SkipStock extends Error {}
+class InsufficientStockError extends Error {
+  constructor(public readonly itemName: string) {
+    super(itemName);
+  }
+}
 
 const parse = <T,>(raw: string | null): T[] => {
   try {
@@ -76,16 +80,18 @@ const parse = <T,>(raw: string | null): T[] => {
 
 /**
  * Place an order (diner QR flow and waiter POS). Prices are always computed
- * here from the menu — the client only sends dish ids, quantities and options.
+ * here from the menu  -  the client only sends dish ids, quantities and options.
  */
 export async function POST(request: NextRequest) {
+  let restaurantId = "";
+  let clientRef: string | null = null;
   try {
-    if (!rateLimit(`order:${clientIp(request.headers)}`, 12, 10 * 60_000)) {
-      return NextResponse.json({ error: "Too many orders — please wait a moment.", code: "ORD-023" }, { status: 429 });
+    if (!(await rateLimit(`order:${clientIp(request.headers)}`, 12, 10 * 60_000))) {
+      return NextResponse.json({ error: "Too many orders  -  please wait a moment.", code: "ORD-023" }, { status: 429 });
     }
 
     const body = await request.json();
-    const restaurantId = String(body.restaurantId ?? "");
+    restaurantId = String(body.restaurantId ?? "");
     const orderType = body.orderType === "takeaway" ? "takeaway" : "dine-in";
     const tableId = orderType === "dine-in" && body.tableId ? String(body.tableId) : null;
     const specialInstructions = typeof body.specialInstructions === "string" ? body.specialInstructions.trim().slice(0, 500) || null : null;
@@ -94,22 +100,22 @@ export async function POST(request: NextRequest) {
     const staffSession = await getSessionFromRequest(request);
     const customerName = typeof body.customerName === "string" ? body.customerName.trim().slice(0, 80) || null : null;
     const customerPhone = typeof body.customerPhone === "string" ? body.customerPhone.replace(/[^\d+]/g, "").slice(0, 20) || null : null;
-    const clientRef = typeof body.clientRef === "string" && /^[\w-]{8,64}$/.test(body.clientRef) ? body.clientRef : null;
+    clientRef = typeof body.clientRef === "string" && /^[\w-]{8,64}$/.test(body.clientRef) ? body.clientRef : null;
 
     if (!restaurantId || lines.length === 0) return NextResponse.json({ error: "Invalid order data", code: "ORD-024" }, { status: 400 });
 
     // Anyone who can read a table QR can order: besides the per-address limit, cap what anonymous guests can send to ONE restaurant or ONE table
     // (rotating addresses would otherwise let a prankster flood a kitchen). Signed-in staff are not limited this way.
     const isStaffOfThis = staffSession?.restaurantId === restaurantId;
-    if (!isStaffOfThis && (!rateLimit(`order-rest:${restaurantId}`, 90, 10 * 60_000) || (tableId && !rateLimit(`order-table:${tableId}`, 10, 10 * 60_000)))) {
-      return NextResponse.json({ error: "Too many orders right now — please ask the staff.", code: "ORD-025" }, { status: 429 });
+    if (!isStaffOfThis && (!(await rateLimit(`order-rest:${restaurantId}`, 90, 10 * 60_000)) || (tableId && !(await rateLimit(`order-table:${tableId}`, 10, 10 * 60_000))))) {
+      return NextResponse.json({ error: "Too many orders right now  -  please ask the staff.", code: "ORD-025" }, { status: 429 });
     }
     if (orderType === "dine-in" && !tableId) return NextResponse.json({ error: "Table required for dine-in orders", code: "ORD-026" }, { status: 400 });
 
     // A retried offline order: hand back the one already created instead of making a duplicate
     if (clientRef) {
-      const dup = await prisma.order.findUnique({ where: { clientRef }, include: { items: true, table: { select: { id: true, number: true } } } });
-      if (dup && dup.restaurantId === restaurantId) return NextResponse.json({ success: true, order: dup, duplicate: true });
+      const dup = await prisma.order.findFirst({ where: { restaurantId, clientRef }, include: { items: true, table: { select: { id: true, number: true } } } });
+      if (dup) return NextResponse.json({ success: true, order: dup, duplicate: true });
     }
 
     const restaurant = await prisma.restaurant.findUnique({ where: { id: restaurantId }, include: { settings: true } });
@@ -145,7 +151,7 @@ export async function POST(request: NextRequest) {
     const promos = await prisma.promotion.findMany({ where: { restaurantId, active: true } });
     if (promoCode && !codeExists(promos, promoCode)) {
       // guessing codes: count wrong ones per restaurant too, so rotating addresses does not help
-      if (!rateLimit(`promo-fail:${restaurantId}`, 40, 10 * 60_000)) return NextResponse.json({ error: "Too many attempts", code: "ORD-031" }, { status: 429 });
+      if (!(await rateLimit(`promo-fail:${restaurantId}`, 40, 10 * 60_000))) return NextResponse.json({ error: "Too many attempts", code: "ORD-031" }, { status: 429 });
       return NextResponse.json({ error: "This promo code is not valid.", code: "ORD-032" }, { status: 400 });
     }
     let discountTotal = 0;
@@ -154,7 +160,7 @@ export async function POST(request: NextRequest) {
     const orderItems: { menuItemId: string; name: string; price: number; qty: number; notes: string | null; stationId: string | null }[] = [];
     for (const l of lines) {
       const dish = byId.get(String(l.id ?? ""));
-      if (!dish) return NextResponse.json({ error: "A dish in your order no longer exists — please refresh the menu.", code: "ORD-033" }, { status: 409 });
+      if (!dish) return NextResponse.json({ error: "A dish in your order no longer exists  -  please refresh the menu.", code: "ORD-033" }, { status: 409 });
       if (!dish.available) return NextResponse.json({ error: `${dish.name} is sold out.`, code: "ORD-034" }, { status: 409 });
       const qty = Math.max(1, Math.min(99, Math.round(Number(l.qty) || 1)));
 
@@ -162,7 +168,7 @@ export async function POST(request: NextRequest) {
       const packParts: string[] = [];
       for (const pl of parsePack(dish.packItems)) {
         const c = inPack.get(pl.id);
-        if (!c) return NextResponse.json({ error: `${dish.name} is no longer available — please refresh the menu.`, code: "ORD-035" }, { status: 409 });
+        if (!c) return NextResponse.json({ error: `${dish.name} is no longer available  -  please refresh the menu.`, code: "ORD-035" }, { status: 409 });
         if (!c.available) return NextResponse.json({ error: `${dish.name} is unavailable: ${c.name} is sold out.`, code: "ORD-036" }, { status: 409 });
         packParts.push(`${pl.qty}× ${c.name}`);
       }
@@ -198,14 +204,88 @@ export async function POST(request: NextRequest) {
     }
     const total = orderItems.reduce((s, i) => s + i.price * i.qty, 0);
 
-    const order = await prisma.$transaction(async (tx) => {
-      const created = await tx.order.create({
-        data: { restaurantId, clientRef, customerName, customerPhone, discount: discountTotal, promoLabel: promoNames.size ? [...promoNames].join(", ").slice(0, 190) : null, waiterId: waiterId ?? null, tableId: table?.id ?? null, orderType, specialInstructions, total, status: "new", estimatedWaitMins: 20, items: { create: orderItems } },
-        include: { items: true, table: true },
+    const lowStockNotifications: { name: string; left: number }[] = [];
+    let order;
+    try {
+      order = await prisma.$transaction(async (tx) => {
+        if (restaurant.settings?.stockEnabled) {
+          const take = new Map<string, number>();
+          for (const i of orderItems) {
+            const inside = parsePack(byId.get(i.menuItemId)?.packItems);
+            if (inside.length) {
+              for (const c of inside) take.set(c.id, (take.get(c.id) ?? 0) + c.qty * i.qty);
+            } else {
+              take.set(i.menuItemId, (take.get(i.menuItemId) ?? 0) + i.qty);
+            }
+          }
+
+          const usages = await tx.inventoryUsage.findMany({
+            where: { menuItemId: { in: [...take.keys()] }, inventoryItem: { restaurantId } },
+            include: { inventoryItem: true },
+          });
+          const need = new Map<string, { name: string; qty: number; stock: number | null; threshold: number }>();
+          for (const u of usages) {
+            if (u.inventoryItem.stock === null) continue;
+            const ordered = take.get(u.menuItemId) ?? 0;
+            const qty = u.qtyPerItem * ordered;
+            const cur = need.get(u.inventoryItemId) ?? {
+              name: u.inventoryItem.name,
+              qty: 0,
+              stock: u.inventoryItem.stock,
+              threshold: u.inventoryItem.lowThreshold ?? 3,
+            };
+            cur.qty += qty;
+            need.set(u.inventoryItemId, cur);
+          }
+          for (const [id, needItem] of need) {
+            const qty = Math.ceil(needItem.qty);
+            if (needItem.stock !== null && needItem.stock < qty) {
+              throw new InsufficientStockError(needItem.name);
+            }
+            const claimed = await tx.inventoryItem.updateMany({
+              where: { id, restaurantId, stock: { gte: qty } },
+              data: { stock: { decrement: qty } },
+            });
+            if (claimed.count !== 1) throw new InsufficientStockError(needItem.name);
+            const remaining = await tx.inventoryItem.findUnique({
+              where: { id },
+              select: { stock: true, name: true, lowThreshold: true },
+            });
+            const left = remaining?.stock ?? 0;
+            if (left <= (remaining?.lowThreshold ?? needItem.threshold) && needItem.stock !== null && needItem.stock > (remaining?.lowThreshold ?? needItem.threshold)) {
+              lowStockNotifications.push({ name: remaining?.name ?? needItem.name, left });
+            }
+          }
+        }
+
+        const created = await tx.order.create({
+          data: { restaurantId, clientRef, customerName, customerPhone, discount: discountTotal, promoLabel: promoNames.size ? [...promoNames].join(", ").slice(0, 190) : null, waiterId: waiterId ?? null, tableId: table?.id ?? null, orderType, specialInstructions, total, status: "new", estimatedWaitMins: 20, items: { create: orderItems } },
+          include: { items: true, table: true },
+        });
+        if (table) await tx.table.update({ where: { id: table.id }, data: { status: "occupied", ...(waiterId && !tableOwner ? { waiterId } : {}) } });
+        return created;
       });
-      if (table) await tx.table.update({ where: { id: table.id }, data: { status: "occupied", ...(waiterId && !tableOwner ? { waiterId } : {}) } });
-      return created;
-    });
+    } catch (error) {
+      if (error instanceof InsufficientStockError) throw error;
+      const prismaError = error as { code?: string };
+      if (prismaError.code === "P2002" && clientRef) {
+        const duplicate = await prisma.order.findFirst({
+          where: { restaurantId, clientRef },
+          include: { items: true, table: { select: { id: true, number: true } } },
+        });
+        if (duplicate) return NextResponse.json({ success: true, order: duplicate, duplicate: true });
+      }
+      throw error;
+    }
+
+    for (const low of lowStockNotifications) {
+      await createNotification({
+        restaurantId,
+        type: "low_stock",
+        title: `Low stock: ${low.name}`,
+        description: `${low.name}  -  ${low.left} left`,
+      });
+    }
 
     // Customer list: guests who leave a phone number (takeaway) are remembered with their spending
     if (customerPhone && customerPhone.replace(/\D/g, "").length >= 6) {
@@ -221,48 +301,28 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Stock (optional module): decrement mapped inventory, alert when low (best effort, outside the order transaction)
-    try {
-      if (!restaurant.settings?.stockEnabled) throw new SkipStock();
-      // a pack uses up the stock of every dish inside it
-      const take = new Map<string, number>();
-      for (const i of orderItems) {
-        const inside = parsePack(byId.get(i.menuItemId)?.packItems);
-        if (inside.length) for (const c of inside) take.set(c.id, (take.get(c.id) ?? 0) + c.qty * i.qty);
-        else take.set(i.menuItemId, (take.get(i.menuItemId) ?? 0) + i.qty);
-      }
-      const usages = await prisma.inventoryUsage.findMany({ where: { menuItemId: { in: [...take.keys()] } }, include: { inventoryItem: true } });
-      const need = new Map<string, { item: (typeof usages)[number]["inventoryItem"]; qty: number }>();
-      for (const u of usages) {
-        if (u.inventoryItem.stock === null) continue;
-        const ordered = take.get(u.menuItemId) ?? 0;
-        const cur = need.get(u.inventoryItemId) ?? { item: u.inventoryItem, qty: 0 };
-        cur.qty += u.qtyPerItem * ordered;
-        need.set(u.inventoryItemId, cur);
-      }
-      for (const [id, { item, qty }] of need) {
-        const left = Math.max(0, (item.stock ?? 0) - Math.ceil(qty));
-        await prisma.inventoryItem.update({ where: { id }, data: { stock: left } });
-        if (left <= (item.lowThreshold ?? 3) && (item.stock ?? 0) > (item.lowThreshold ?? 3)) {
-          await createNotification({ restaurantId, type: "low_stock", title: `Low stock: ${item.name}`, description: `${item.name} — ${left} left` });
-        }
-      }
-    } catch (err) {
-      if (!(err instanceof SkipStock)) console.error("[ORDER_INVENTORY_UPDATE]", err);
-    }
-
     const ref = order.id.slice(-4).toUpperCase();
     const count = orderItems.reduce((s, i) => s + i.qty, 0);
     await createNotification({
       restaurantId,
       type: "new_order",
       title: `New Order #${ref}`,
-      description: `${table ? `Table ${table.number}` : "Takeaway"} — ${count} item${count !== 1 ? "s" : ""}`,
+      description: `${table ? `Table ${table.number}` : "Takeaway"}  -  ${count} item${count !== 1 ? "s" : ""}`,
     });
 
     countTraffic(restaurantId, "orders");
     return NextResponse.json({ success: true, order });
   } catch (error) {
+    if (error instanceof InsufficientStockError) {
+      if (clientRef) {
+        const duplicate = await prisma.order.findFirst({
+          where: { restaurantId, clientRef },
+          include: { items: true, table: { select: { id: true, number: true } } },
+        });
+        if (duplicate) return NextResponse.json({ success: true, order: duplicate, duplicate: true });
+      }
+      return NextResponse.json({ error: `Insufficient stock: ${error.itemName}.`, code: "ORD-044" }, { status: 409 });
+    }
     console.error("[CREATE_ORDER]", error);
     return NextResponse.json({ error: "Server error", code: "ORD-039" }, { status: 500 });
   }

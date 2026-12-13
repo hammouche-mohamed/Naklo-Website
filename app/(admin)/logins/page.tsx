@@ -81,7 +81,7 @@ export default function LoginsPage() {
   }, [loadDevices]);
 
   const signOut = async (d: Dev | null) => {
-    const label = d ? d.name || (d.role && ROLE_KEY[d.role] ? t(ROLE_KEY[d.role]) : "—") : "";
+    const label = d ? d.name || (d.role && ROLE_KEY[d.role] ? t(ROLE_KEY[d.role]) : " - ") : "";
     const ok = d
       ? await confirm({ title: t("deviceSignOutTitle"), body: t("deviceSignOutBody", { name: label }), confirmLabel: t("deviceSignOut"), danger: true })
       : await confirm({ title: t("deviceSignOutAllTitle"), body: t("deviceSignOutAllBody"), confirmLabel: t("deviceSignOutAll"), danger: true });
@@ -173,12 +173,12 @@ export default function LoginsPage() {
               <Icon name="devices" size={22} className="mt-0.5 shrink-0 text-s-ink-3" />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[15px] font-medium">
-                  {d.name || "—"}
+                  {d.name || " - "}
                   {d.id === current && <span className="ms-2 rounded-full bg-s-accent-soft px-2 py-0.5 text-[11px] font-medium text-s-accent">{t("deviceThis")}</span>}
                 </p>
                 <p className="text-[12px] text-s-accent">{d.role && ROLE_KEY[d.role] ? t(ROLE_KEY[d.role]) : d.role}</p>
                 <p className="mt-1.5 truncate text-[12px] text-s-ink-3">
-                  {d.device || "—"} · <span className="tabular" dir="ltr">{d.ip || "—"}</span>
+                  {d.device || " - "} · <span className="tabular" dir="ltr">{d.ip || " - "}</span>
                 </p>
                 <p className="text-[12px] text-s-ink-3">
                   {t("deviceSince")} {date(d.createdAt, { day: "numeric", month: "short" })} {time(d.createdAt)} · {t("deviceActive")} {date(d.lastSeenAt, { day: "numeric", month: "short" })} {time(d.lastSeenAt)}
@@ -201,13 +201,13 @@ export default function LoginsPage() {
           <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {people.map((p, i) => (
               <li key={i} className="rounded-[14px] border border-s-line bg-s-surface p-4">
-                <p className="truncate text-[15px] font-medium">{p.actorName || "—"}</p>
+                <p className="truncate text-[15px] font-medium">{p.actorName || " - "}</p>
                 <p className="text-[12px] text-s-accent">{p.role && ROLE_KEY[p.role] ? t(ROLE_KEY[p.role]) : p.role}</p>
                 <p className="mt-2 text-[12px] text-s-ink-3">
                   {date(p.createdAt, { day: "numeric", month: "short" })} {time(p.createdAt)}
                 </p>
                 <p className="truncate text-[12px] text-s-ink-3">
-                  {p.device || "—"} · <span className="tabular" dir="ltr">{p.ip || "—"}</span>
+                  {p.device || " - "} · <span className="tabular" dir="ltr">{p.ip || " - "}</span>
                 </p>
               </li>
             ))}
@@ -265,12 +265,12 @@ export default function LoginsPage() {
                     <Icon name={ev.icon} size={20} className={`mt-0.5 shrink-0 ${ev.bad ? "text-s-danger" : "text-s-ink-3"}`} />
                     <div className="min-w-0 flex-1">
                       <p className="text-[14px]">
-                        <span className="font-medium">{e.actorName || e.email || "—"}</span>
+                        <span className="font-medium">{e.actorName || e.email || " - "}</span>
                         {e.role && <span className="text-s-ink-3"> ({ROLE_KEY[e.role] ? t(ROLE_KEY[e.role]) : e.role})</span>} · <span className={ev.bad ? "text-s-danger" : "text-s-accent"}>{t(ev.key)}</span>
                       </p>
                       <p className="mt-0.5 break-words text-[12px] text-s-ink-3">
                         {[e.device, e.ip, e.email && !e.actorName ? null : e.email].filter(Boolean).join(" · ")}
-                        {e.detail ? ` — ${e.detail}` : ""}
+                        {e.detail ? `  -  ${e.detail}` : ""}
                       </p>
                     </div>
                     <span className="tabular shrink-0 text-[12px] text-s-ink-3">

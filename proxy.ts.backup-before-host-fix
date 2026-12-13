@@ -118,7 +118,7 @@ async function handle(request: NextRequest) {
   if (pathname.startsWith("/api/") && !pathname.startsWith("/api/cron/")) {
     const ip = clientIp(request.headers);
     const tooMany = pathname.startsWith("/api/auth/") && pathname !== "/api/auth/session" ? !rateLimit(`flood-auth:${ip}`, 60, 60_000) : !rateLimit(`flood-api:${ip}`, 1500, 60_000);
-    if (tooMany) return NextResponse.json({ error: "Too many requests — slow down.", code: "GWY-001" }, { status: 429, headers: { "Retry-After": "60" } });
+    if (tooMany) return NextResponse.json({ error: "Too many requests  -  slow down.", code: "GWY-001" }, { status: 429, headers: { "Retry-After": "60" } });
   }
 
   // ── cross-site request forgery + oversized bodies, for every state-changing API call ──
@@ -165,7 +165,7 @@ async function handle(request: NextRequest) {
   const session = await getSessionFromRequest(request);
   const isApiRoute = pathname.startsWith("/api/");
 
-  // No session — return JSON for API requests, redirect for page requests
+  // No session  -  return JSON for API requests, redirect for page requests
   if (!session) {
     if (isApiRoute) {
       return NextResponse.json({ error: "Unauthorized", code: "GWY-004" }, { status: 401 });
@@ -213,7 +213,7 @@ async function handle(request: NextRequest) {
   }
 
   // A restaurant account must pick a station first (admin needs the admin
-  // password there) — until then it can't reach any protected page or API.
+  // password there)  -  until then it can't reach any protected page or API.
   if (session.role === "RESTAURANT_OWNER" && !session.selectedRole) {
     if (isApiRoute) return NextResponse.json({ error: "Select a role first", code: "GWY-007" }, { status: 403 });
     return NextResponse.redirect(new URL("/select-role", request.url));
@@ -261,7 +261,7 @@ async function hostStep(request: NextRequest): Promise<{ res?: NextResponse; slu
   const target = await resolveHost(label);
   if (target.kind === "missing") {
     // names tried at random (bots, typos): cheap to answer, but not unlimited per address
-    if (!rateLimit(`host-miss:${clientIp(request.headers)}`, 60, 60_000)) return { res: NextResponse.json({ error: "Too many requests — slow down.", code: "GWY-001" }, { status: 429, headers: { "Retry-After": "60" } }) };
+    if (!rateLimit(`host-miss:${clientIp(request.headers)}`, 60, 60_000)) return { res: NextResponse.json({ error: "Too many requests  -  slow down.", code: "GWY-001" }, { status: 429, headers: { "Retry-After": "60" } }) };
     return { res: page("/restaurant-not-found", 404) };
   }
   if (target.kind === "moved") {

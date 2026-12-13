@@ -9,6 +9,7 @@ import { useAlerts } from "@/lib/staff/alerts";
 import { playAlert, unlockAudio } from "@/lib/sounds";
 import { useStaffFlags } from "@/lib/staff/flags";
 import { useStaffT, minutesSince, type StaffKey } from "@/lib/staff/i18n";
+import { useNakloEvents } from "@/lib/staff/realtime";
 
 type Col = "new" | "preparing" | "ready";
 const COLS: { id: Col; key: StaffKey; next: { status: string; key: StaffKey; icon: string } }[] = [
@@ -46,6 +47,7 @@ export default function KitchenBoardPage() {
       setLoaded(true);
     }
   }, []);
+  useNakloEvents(load);
 
   useEffect(() => {
     load();

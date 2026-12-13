@@ -36,7 +36,7 @@ export default function ContactPage() {
       return;
     }
     const text = `Bonjour Naklo, je souhaite une démonstration.\n\n${body}`;
-    window.location.href = `mailto:${NAKLO.email}?subject=${encodeURIComponent(`Démo Naklo — ${f.restaurant}`)}&body=${encodeURIComponent(text)}`;
+    window.location.href = `mailto:${NAKLO.email}?subject=${encodeURIComponent(`Démo Naklo  -  ${f.restaurant}`)}&body=${encodeURIComponent(text)}`;
   };
 
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value });

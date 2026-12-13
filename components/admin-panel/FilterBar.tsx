@@ -6,8 +6,8 @@ import { Icon, SButton } from "@/components/staff/ui";
 export const fieldCls = "h-10 rounded-[10px] border border-s-line bg-s-bg px-3 text-[14px] focus:border-s-accent focus:outline-none";
 
 export const fmtDate = (iso: string | Date | null | undefined) =>
-  iso ? new Intl.DateTimeFormat("fr-DZ", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", numberingSystem: "latn" }).format(new Date(iso)) : "—";
-export const fmtDay = (iso: string | Date | null | undefined) => (iso ? new Intl.DateTimeFormat("fr-DZ", { day: "numeric", month: "short", year: "numeric", numberingSystem: "latn" }).format(new Date(iso)) : "—");
+  iso ? new Intl.DateTimeFormat("fr-DZ", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", numberingSystem: "latn" }).format(new Date(iso)) : " - ";
+export const fmtDay = (iso: string | Date | null | undefined) => (iso ? new Intl.DateTimeFormat("fr-DZ", { day: "numeric", month: "short", year: "numeric", numberingSystem: "latn" }).format(new Date(iso)) : " - ");
 export const fmtDA = (n: number) => `${new Intl.NumberFormat("fr-DZ", { maximumFractionDigits: 0, numberingSystem: "latn" }).format(n)} DA`;
 export const fmtNum = (n: number) => new Intl.NumberFormat("fr-DZ", { maximumFractionDigits: 0, numberingSystem: "latn" }).format(n);
 

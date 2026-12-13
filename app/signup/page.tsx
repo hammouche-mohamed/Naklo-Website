@@ -12,12 +12,6 @@ import { ROOT_HOST, slugProblem } from "@/lib/hosts";
 const field =
   "h-12 w-full rounded-[10px] border border-s-line bg-s-surface px-3.5 text-[16px] text-s-ink placeholder:text-s-ink-3 focus:border-s-accent focus:outline-none aria-[invalid=true]:border-s-danger";
 
-const suggest = () => {
-  // unambiguous characters (no 0/O, 1/I)
-  const a = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  return Array.from(crypto.getRandomValues(new Uint32Array(6)), (n) => a[n % a.length]).join("");
-};
-
 /** Self-service sign-up with the free trial the platform admin configured. */
 export default function SignupPage() {
   const { t } = useAuthT();
@@ -25,15 +19,11 @@ export default function SignupPage() {
   const [trialDays, setTrialDays] = useState<number | null>(null);
   const [planName, setPlanName] = useState("");
   const [requestedSubdomain, setRequestedSubdomain] = useState("");
-  const [f, setF] = useState({ restaurantName: "", ownerName: "", email: "", phone: "", password: "", managementPassword: "", kitchenCode: "", waiterCode: "", cashierCode: "" });
+  const [f, setF] = useState({ restaurantName: "", ownerName: "", email: "", phone: "", password: "" });
   const [show, setShow] = useState(false);
   const [error, setError] = useState<{ msg: string; field?: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
-  // suggested team codes (editable); generated in the browser so the server render stays the same
-  useEffect(() => {
-    setF((x) => ({ ...x, kitchenCode: x.kitchenCode || suggest(), waiterCode: x.waiterCode || suggest(), cashierCode: x.cashierCode || suggest() }));
-  }, []);
   useEffect(() => {
     const requested = new URLSearchParams(window.location.search).get("subdomain")?.trim().toLowerCase() ?? "";
     if (slugProblem(requested) === null) setRequestedSubdomain(requested);
@@ -54,14 +44,19 @@ export default function SignupPage() {
     e.preventDefault();
     setError(null);
     if (f.password.length < 8) return setError({ msg: t("weakPassword"), field: "password" });
-    if (f.managementPassword && f.managementPassword.length < 8) return setError({ msg: t("weakPassword"), field: "managementPassword" });
-    for (const k of ["kitchenCode", "waiterCode", "cashierCode"] as const) if (!/^[A-Za-z0-9]{4,12}$/.test(f[k])) return setError({ msg: t("codeFormat"), field: k });
     setBusy(true);
     try {
       const payload = requestedSubdomain ? { ...f, subdomain: requestedSubdomain } : f;
       const res = await fetch("/api/auth/signup", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
       const d = await res.json().catch(() => ({}));
-      if (res.ok) return router.push(d.redirect || "/select-role");
+      if (res.ok) {
+        if (d.credentials) {
+          try {
+            sessionStorage.setItem("naklo_signup_credentials", JSON.stringify(d.credentials));
+          } catch {}
+        }
+        return router.push(d.redirect || "/select-role");
+      }
       if (res.status === 429) setError({ msg: t("tooMany") });
       else if (d.exists) setError({ msg: t("emailTaken"), field: "email" });
       else setError({ msg: d.error || t("signupFailed"), field: d.field });
@@ -115,30 +110,6 @@ export default function SignupPage() {
           </span>
           <span className="text-[12px] text-s-ink-3">{t("passwordHint")}</span>
         </label>
-
-        <fieldset className="rounded-[14px] border border-s-line p-4">
-          <legend className="px-2 text-[13px] font-medium text-s-ink">{t("teamAccess")}</legend>
-          <p className="text-[12px] text-s-ink-3">{t("teamAccessHint")}</p>
-          <div className="mt-3 grid gap-3 sm:grid-cols-3">
-            {(
-              [
-                ["kitchenCode", t("kitchenCodeL")],
-                ["waiterCode", t("waiterCodeL")],
-                ["cashierCode", t("cashierCodeL")],
-              ] as const
-            ).map(([k, label]) => (
-              <label key={k} className="flex flex-col gap-1.5 text-[13px] text-s-ink-2">
-                {label}
-                <input name={k} autoComplete="off" spellCheck={false} maxLength={12} value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, "") })} aria-invalid={error?.field === k} className={`${field} tabular tracking-[0.15em]`} />
-              </label>
-            ))}
-          </div>
-          <label className="mt-3 flex flex-col gap-1.5 text-[13px] text-s-ink-2">
-            {t("ownerPwL")}
-            <input name="managementPassword" type={show ? "text" : "password"} autoComplete="new-password" minLength={8} value={f.managementPassword} onChange={set("managementPassword")} aria-invalid={error?.field === "managementPassword"} className={field} />
-            <span className="text-[12px] text-s-ink-3">{t("ownerPwHint")}</span>
-          </label>
-        </fieldset>
 
         {error && (
           <p role="alert" className="flex items-center gap-2 text-[14px] text-s-danger">

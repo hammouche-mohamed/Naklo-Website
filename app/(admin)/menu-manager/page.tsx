@@ -298,7 +298,7 @@ export default function MenuManagerPage() {
                               {badge && <span className="shrink-0 rounded-full bg-s-accent-soft px-2 py-0.5 text-[11px] text-s-accent">{badge}</span>}
                             </span>
                             <span className="block truncate text-[12px] text-s-ink-3">
-                              {[d.nameAr, d.nameEn].filter(Boolean).join(" · ") || d.description || "—"}
+                              {[d.nameAr, d.nameEn].filter(Boolean).join(" · ") || d.description || " - "}
                             </span>
                           </span>
                         </button>
@@ -307,7 +307,7 @@ export default function MenuManagerPage() {
                           type="button"
                           role="switch"
                           aria-checked={d.available}
-                          aria-label={`${t("available")} — ${d.name}`}
+                          aria-label={`${t("available")}  -  ${d.name}`}
                           onClick={() => toggle(d)}
                           className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${d.available ? "bg-s-free" : "bg-s-line-strong"}`}
                         >

@@ -196,10 +196,10 @@ export default function AnalyticsPage() {
             <StatTile label={t("revenue")} value={price(data.metrics.revenue)} trend={data.metrics.revenueTrend} />
             <StatTile label={t("ordersCount")} value={num(data.metrics.orders)} trend={data.metrics.ordersTrend} hint={data.metrics.orders ? `${data.metrics.itemsPerOrder} ${t("itemsPerOrder").toLowerCase()}` : undefined} />
             <StatTile label={t("avgTicket")} value={price(data.metrics.avgTicket)} trend={data.metrics.avgTrend} />
-            <StatTile label={t("peakHour")} value={data.metrics.peakHour === null ? "—" : `${data.metrics.peakHour}:00`} />
+            <StatTile label={t("peakHour")} value={data.metrics.peakHour === null ? " - " : `${data.metrics.peakHour}:00`} />
             <StatTile
               label={t("bestDay")}
-              value={data.metrics.bestDay ? short(data.metrics.bestDay.date) : "—"}
+              value={data.metrics.bestDay ? short(data.metrics.bestDay.date) : " - "}
               hint={data.metrics.bestDay ? price(data.metrics.bestDay.revenue) : undefined}
             />
             <StatTile label={t("cancelledOrders")} value={num(data.metrics.cancelled)} hint={data.metrics.cancelled ? t("cancelRateHint", { n: data.metrics.cancelRate }) : undefined} />

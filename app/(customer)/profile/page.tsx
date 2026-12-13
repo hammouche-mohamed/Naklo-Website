@@ -120,7 +120,7 @@ export default function MyOrdersPage() {
                             {when} {formatTime(o.createdAt, lang)}
                           </span>
                         </p>
-                        <p className="font-dish mt-1.5 truncate text-[24px] leading-tight">{o.restaurant?.name ?? "—"}</p>
+                        <p className="font-dish mt-1.5 truncate text-[24px] leading-tight">{o.restaurant?.name ?? " - "}</p>
                         <p className="mt-1 line-clamp-1 text-[14px] font-light text-g-ink-2">
                           {o.items.map((i) => `${i.qty}× ${i.name}`).join(", ")}
                         </p>

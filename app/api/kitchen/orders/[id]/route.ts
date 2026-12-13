@@ -21,6 +21,7 @@ export async function PATCH(
     if (!session || !session.restaurantId) {
       return NextResponse.json({ error: "Unauthorized", code: "KIT-005" }, { status: 401 });
     }
+    const restaurantId = session.restaurantId;
 
     const { id } = await params;
     const reqBody = await request.json();
@@ -38,83 +39,145 @@ export async function PATCH(
       include: { table: true },
     });
 
-    if (!order || order.restaurantId !== session.restaurantId) {
+    if (!order || order.restaurantId !== restaurantId) {
       return NextResponse.json({ error: "Order not found", code: "KIT-007" }, { status: 404 });
     }
 
     const orderRef = order.id.slice(-4).toUpperCase();
 
-    // Stations: one station finished its dishes. The order is "ready" only when every station is done.
-    if (stationDone) {
-      if (order.status === "new") {
-        await prisma.order.update({ where: { id }, data: { status: "preparing", startedAt: order.startedAt ?? new Date() } });
-        order.status = "preparing";
-      }
-      if (order.status !== "preparing") return NextResponse.json({ error: "This order is not being prepared.", code: "KIT-008" }, { status: 400 });
-      await prisma.orderItem.updateMany({
-        where: { orderId: id, readyAt: null, ...(stationDone === "none" ? { stationId: null } : { stationId: String(stationDone) }) },
-        data: { readyAt: new Date() },
+    const result = await prisma.$transaction(async (tx) => {
+      const current = await tx.order.findFirst({
+        where: { id, restaurantId },
+        include: { table: true },
       });
-      const left = await prisma.orderItem.count({ where: { orderId: id, readyAt: null } });
-      if (left > 0) return NextResponse.json({ success: true, partial: true, left });
-      status = "ready";
-    }
+      if (!current) return { kind: "missing" as const };
 
-    if (status && status !== order.status) {
-      // money integrity: once an order is paid or prepared, only management can undo it (cancelling a sale after the cash is taken is the classic skim)
-      if (!isOwner && (order.paidAt || (status === "cancelled" && ["ready", "completed"].includes(order.status)))) {
-        await audit(session.restaurantId, actorOf(session), "order.change.refused", `#${orderRef} ${order.status} -> ${status}${order.paidAt ? " (paid)" : ""}`, order.id);
-        return NextResponse.json({ error: "Only management can change a paid or prepared order.", code: "KIT-009" }, { status: 403 });
+      let currentStatus = current.status;
+      let targetStatus = status;
+      const now = new Date();
+
+      // Stations: mark only this station's lines, atomically with the order transition.
+      if (stationDone) {
+        if (currentStatus === "new") {
+          const claimed = await tx.order.updateMany({
+            where: { id, restaurantId, status: "new" },
+            data: { status: "preparing", startedAt: current.startedAt ?? now },
+          });
+          if (claimed.count !== 1) return { kind: "conflict" as const };
+          currentStatus = "preparing";
+        }
+        if (currentStatus !== "preparing") return { kind: "invalid" as const, error: "This order is not being prepared.", code: "KIT-008" };
+        await tx.orderItem.updateMany({
+          where: stationDone === "none"
+            ? { orderId: id, readyAt: null, stationId: null }
+            : { orderId: id, readyAt: null, stationId: String(stationDone) },
+          data: { readyAt: now },
+        });
+        const left = await tx.orderItem.count({ where: { orderId: id, readyAt: null } });
+        if (left > 0) {
+          const updated = await tx.order.findUnique({ where: { id }, include: { items: true, table: true } });
+          return { kind: "partial" as const, left, updated };
+        }
+        targetStatus = "ready";
       }
-      const allowed = VALID_TRANSITIONS[order.status] ?? [];
-      if (!allowed.includes(status)) {
-        return NextResponse.json({ error: `Cannot change order from "${order.status}" to "${status}"`, code: "KIT-010" },
-          { status: 400 }
-        );
+
+      if (targetStatus && targetStatus !== currentStatus) {
+        if (!isOwner && (current.paidAt || (targetStatus === "cancelled" && ["ready", "completed"].includes(currentStatus)))) {
+          return { kind: "forbidden" as const };
+        }
+        if (!(VALID_TRANSITIONS[currentStatus] ?? []).includes(targetStatus)) {
+          return { kind: "transition" as const, from: currentStatus, to: targetStatus };
+        }
       }
-    }
 
-    const updateData: { status?: string; paidAt?: Date; startedAt?: Date; readyAt?: Date; servedAt?: Date; servedById?: string } = {};
-    if (status) updateData.status = status;
-    const now = new Date();
-    if (status === "preparing" && !order.startedAt) updateData.startedAt = now;
-    if (status === "ready" && status !== order.status) updateData.readyAt = now;
-    if (status === "completed" && status !== order.status) {
-      updateData.servedAt = now;
-      if (session.staffId) updateData.servedById = session.staffId;
-    }
+      const updateData: { status?: string; paidAt?: Date; startedAt?: Date; readyAt?: Date; servedAt?: Date; servedById?: string } = {};
+      if (targetStatus && targetStatus !== currentStatus) updateData.status = targetStatus;
+      if (targetStatus === "preparing" && !current.startedAt) updateData.startedAt = now;
+      if (targetStatus === "ready" && targetStatus !== currentStatus) updateData.readyAt = now;
+      if (targetStatus === "completed" && targetStatus !== currentStatus) {
+        updateData.servedAt = now;
+        if (session.staffId) updateData.servedById = session.staffId;
+      }
 
-    const updated = await prisma.order.update({
-      where: { id },
-      data: updateData,
-      include: { items: true, table: true },
+      if (targetStatus && targetStatus !== currentStatus) {
+        const claimed = await tx.order.updateMany({
+          where: { id, restaurantId, status: currentStatus },
+          data: updateData,
+        });
+        if (claimed.count !== 1) return { kind: "conflict" as const };
+      }
+
+      let freedTableNumber: string | null = null;
+      if (current.tableId && current.orderType === "dine-in") {
+        if (targetStatus === "preparing" && currentStatus === "new") {
+          await tx.table.updateMany({
+            where: { id: current.tableId, restaurantId },
+            data: { reservedUntil: new Date(Date.now() + 4 * 60 * 60 * 1000), status: "occupied" },
+          });
+        }
+        if (targetStatus === "cancelled") {
+          const activeOrders = await tx.order.count({
+            where: {
+              tableId: current.tableId,
+              restaurantId,
+              id: { not: id },
+              status: { in: ["new", "preparing", "ready"] },
+            },
+          });
+          if (activeOrders === 0) {
+            await tx.table.updateMany({
+              where: { id: current.tableId, restaurantId },
+              data: { reservedUntil: null, status: "available", waiterId: null },
+            });
+            const table = await tx.table.findFirst({ where: { id: current.tableId, restaurantId }, select: { number: true } });
+            freedTableNumber = table?.number ?? null;
+          }
+        }
+      }
+
+      const updated = await tx.order.findUnique({ where: { id }, include: { items: true, table: true } });
+      return { kind: "ok" as const, oldStatus: currentStatus, updated, freedTableNumber };
     });
-    if (status === "cancelled" && order.status !== "cancelled") await audit(session.restaurantId, actorOf(session), "order.cancel", `#${orderRef} was \"${order.status}\", ${order.total} DZD${order.paidAt ? " (already paid)" : ""}`, order.id);
-    if (order.paidAt && status && status !== order.status) await audit(session.restaurantId, actorOf(session), "order.paid.changed", `#${orderRef} ${order.status} -> ${status}`, order.id);
 
-    if (status === "ready" && order.status !== "ready") {
-      const tableDesc = order.table
-        ? `Table ${order.table.number} — ready to serve`
+    if (result.kind === "missing") return NextResponse.json({ error: "Order not found", code: "KIT-007" }, { status: 404 });
+    if (result.kind === "conflict") return NextResponse.json({ error: "The order changed while you were updating it. Refresh and try again.", code: "KIT-010" }, { status: 409 });
+    if (result.kind === "invalid") return NextResponse.json({ error: result.error, code: result.code }, { status: 400 });
+    if (result.kind === "forbidden") {
+      await audit(restaurantId, actorOf(session), "order.change.refused", `#${orderRef} ${order.status} -> ${status}${order.paidAt ? " (paid)" : ""}`, order.id);
+      return NextResponse.json({ error: "Only management can change a paid or prepared order.", code: "KIT-009" }, { status: 403 });
+    }
+    if (result.kind === "transition") return NextResponse.json({ error: `Cannot change order from "${result.from}" to "${result.to}"`, code: "KIT-010" }, { status: 400 });
+    if (result.kind === "partial") return NextResponse.json({ success: true, partial: true, left: result.left });
+
+    const updated = result.updated;
+    const previousStatus = result.oldStatus;
+    status = status ?? (stationDone ? "ready" : undefined);
+    if (status === "cancelled" && previousStatus !== "cancelled") await audit(restaurantId, actorOf(session), "order.cancel", `#${orderRef} was "${previousStatus}", ${updated?.total ?? 0} DZD${updated?.paidAt ? " (already paid)" : ""}`, id);
+    if (updated?.paidAt && status && status !== previousStatus) await audit(restaurantId, actorOf(session), "order.paid.changed", `#${orderRef} ${previousStatus} -> ${status}`, id);
+
+    if (status === "ready" && previousStatus !== "ready") {
+      const tableDesc = updated?.table
+        ? `Table ${updated.table.number}  -  ready to serve`
         : "Takeaway order ready for pickup";
 
       await createNotification({
-        restaurantId: session.restaurantId,
+        restaurantId,
         type: "order_ready",
         title: `Order Ready #${orderRef}`,
         description: tableDesc,
         recipientRole: "WAITER",
-        tableId: order.tableId,
-        orderId: order.id,
+        tableId: updated?.tableId,
+        orderId: id,
       });
     }
 
-    if (status === "completed" && order.status !== "completed") {
-      const tableDesc = order.table
-        ? `Table ${order.table.number} — ${order.total} DZD`
-        : `Takeaway — ${order.total} DZD`;
+    if (status === "completed" && previousStatus !== "completed") {
+      const tableDesc = updated?.table
+        ? `Table ${updated.table.number}  -  ${updated.total} DZD`
+        : `Takeaway  -  ${updated?.total ?? 0} DZD`;
 
       await createNotification({
-        restaurantId: session.restaurantId,
+        restaurantId,
         type: "order_completed",
         title: `Order Completed #${orderRef}`,
         description: tableDesc,
@@ -122,51 +185,26 @@ export async function PATCH(
       });
     }
 
-    if (status === "cancelled" && order.status !== "cancelled") {
-      const tableDesc = order.table
-        ? `Table ${order.table.number} — order cancelled`
+    if (status === "cancelled" && previousStatus !== "cancelled") {
+      const tableDesc = updated?.table
+        ? `Table ${updated.table.number}  -  order cancelled`
         : "Takeaway order cancelled";
 
       await createNotification({
-        restaurantId: session.restaurantId,
+        restaurantId,
         type: "order_cancelled",
         title: `Order Cancelled #${orderRef}`,
-        description: `${tableDesc} — by ${actorOf(session).name}`,
+        description: `${tableDesc}  -  by ${actorOf(session).name}`,
       });
     }
 
-    if (order.tableId && order.orderType === "dine-in") {
-      if (status === "preparing" && order.status === "new") {
-        const reservedUntil = new Date(Date.now() + 4 * 60 * 60 * 1000);
-        await prisma.table.update({
-          where: { id: order.tableId },
-          data: { reservedUntil, status: "occupied" },
-        });
-      }
-
-      if (status === "cancelled") {
-        const activeOrders = await prisma.order.count({
-          where: {
-            tableId: order.tableId,
-            id: { not: id },
-            status: { in: ["new", "preparing", "ready"] },
-          },
-        });
-
-        if (activeOrders === 0) {
-          const table = await prisma.table.update({
-            where: { id: order.tableId },
-            data: { reservedUntil: null, status: "available", waiterId: null },
-          });
-
-          await createNotification({
-            restaurantId: session.restaurantId,
-            type: "table_freed",
-            title: `Table ${table.number} Available`,
-            description: `Order #${orderRef} cancelled`,
-          });
-        }
-      }
+    if (status === "cancelled" && result.freedTableNumber) {
+      await createNotification({
+        restaurantId,
+        type: "table_freed",
+        title: `Table ${result.freedTableNumber} Available`,
+        description: `Order #${orderRef} cancelled`,
+      });
     }
 
     return NextResponse.json({ success: true, order: updated });

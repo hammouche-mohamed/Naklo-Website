@@ -249,7 +249,7 @@ export default function SecurityTab({ onCounts }: { onCounts: (c: { open: number
                     <span className="text-s-ink-3"> ({s.role ? ROLE[s.role] ?? s.role : "choix du rôle en cours"})</span>
                     {s.restaurantName && <span className="text-s-ink-2"> · {s.restaurantName}</span>}
                     <span className="block text-[12px] text-s-ink-3">
-                      {s.device ?? "—"} · <span className="tabular" dir="ltr">{s.ip ?? "—"}</span> · connecté {fmtDate(s.createdAt)} · actif {fmtDate(s.lastSeenAt)}
+                      {s.device ?? " - "} · <span className="tabular" dir="ltr">{s.ip ?? " - "}</span> · connecté {fmtDate(s.createdAt)} · actif {fmtDate(s.lastSeenAt)}
                     </span>
                   </span>
                   <SButton

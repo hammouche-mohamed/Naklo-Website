@@ -1,11 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getSessionFromRequest } from "@/lib/auth";
+import { COOKIE_NAME, getSessionFromRequest, verifyToken } from "@/lib/auth";
 import { payerOf } from "@/lib/bills";
+import { sessionRevocationReason } from "@/lib/sessions";
 
 export async function GET(request: NextRequest) {
   const session = await getSessionFromRequest(request);
   if (!session) {
-    return NextResponse.json({ success: false, session: null }, { status: 200 });
+    const token = request.cookies.get(COOKIE_NAME)?.value;
+    const payload = token ? await verifyToken(token) : null;
+    const reason = payload?.sid ? await sessionRevocationReason(payload.sid) : null;
+    return NextResponse.json({ success: false, session: null, reason }, { status: 200 });
   }
 
   // may this person take payments / give discounts? (the owner decides per waiter and per cashier)

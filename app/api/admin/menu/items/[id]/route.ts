@@ -45,7 +45,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
         restaurantId: session.restaurantId,
         type: "low_stock",
         title: "Low Stock Alert",
-        description: `${existing.name} — ${s} left`,
+        description: `${existing.name}  -  ${s} left`,
       });
     }
     return NextResponse.json({ success: true, item: updated });

@@ -41,7 +41,7 @@ export async function POST(request: NextRequest) {
     const limit = settings?.discountLimitPct ?? 10;
     if (pct > limit && !me.owner) {
       // above the limit: the owner types the admin password at the till
-      if (!rateLimit(`discount-ok:${restaurantId}`, 6, 10 * 60_000)) return NextResponse.json({ error: "Too many tries. Wait a few minutes.", code: "CSA-007" }, { status: 429 });
+      if (!(await rateLimit(`discount-ok:${restaurantId}`, 6, 10 * 60_000))) return NextResponse.json({ error: "Too many tries. Wait a few minutes.", code: "CSA-007" }, { status: 429 });
       const r = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { adminPassword: true, users: { where: { role: "RESTAURANT_OWNER" }, select: { name: true }, take: 1 } } });
       const pw = String(b.approvalPassword ?? "");
       if (!pw) return NextResponse.json({ error: `A discount above ${limit}% needs the owner password.`, code: "CSA-008", needsApproval: true, limitPct: limit }, { status: 403 });

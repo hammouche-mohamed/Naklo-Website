@@ -7,8 +7,8 @@ import { rateLimit, clientIp } from "@/lib/rateLimit";
 export async function POST(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   try {
     const { id } = await params;
-    if (!rateLimit(`review:${clientIp(request.headers)}`, 12, 60 * 60_000)) {
-      return NextResponse.json({ error: "Too many attempts — try again later.", code: "ORD-001" }, { status: 429 });
+    if (!(await rateLimit(`review:${clientIp(request.headers)}`, 12, 60 * 60_000))) {
+      return NextResponse.json({ error: "Too many attempts  -  try again later.", code: "ORD-001" }, { status: 429 });
     }
     const body = await request.json().catch(() => ({}));
     const rating = Math.round(Number(body.rating));
@@ -27,7 +27,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       restaurantId: order.restaurantId,
       type: "review_new",
       title: `New review ${stars}`,
-      description: `${order.table ? `Table ${order.table.number}` : "Takeaway"}${comment ? ` — “${comment.slice(0, 120)}”` : ""}`,
+      description: `${order.table ? `Table ${order.table.number}` : "Takeaway"}${comment ? `  -  “${comment.slice(0, 120)}”` : ""}`,
       recipientRole: "OWNER",
     });
     return NextResponse.json({ success: true });

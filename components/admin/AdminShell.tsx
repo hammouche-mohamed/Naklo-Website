@@ -363,7 +363,7 @@ function UpgradeBanner() {
       <Icon name="workspace_premium" size={18} className="text-s-accent" />
       <span className="flex-1">
         <b className="font-medium">{trialEnding ? t("trialBannerTitle", { n: sub.daysLeft ?? 0 }) : t("upgradeNudgeTitle")}</b>
-        {" — "}
+        {"  -  "}
         {trialEnding ? t("trialBannerBody") : t("upgradeNudgeBody")}
       </span>
       <Link href="/subscription" className="rounded-[8px] bg-s-accent px-3 py-1 font-medium text-s-on-accent hover:opacity-90">

@@ -51,7 +51,7 @@ export default function ReceiptsPage() {
                   {b.tableLabel ? `${x.table} ${b.tableLabel}` : x.takeaway} · <span className="tabular">{price(b.total)}</span>
                 </p>
                 <p className="tabular text-[12px] text-s-ink-3">
-                  {time(b.createdAt)} · {b.payments.map((p) => `${label(p.method)} ${price(p.amount)}`).join(" + ") || "—"} · {x.by} {b.staffName}
+                  {time(b.createdAt)} · {b.payments.map((p) => `${label(p.method)} ${price(p.amount)}`).join(" + ") || " - "} · {x.by} {b.staffName}
                   {b.discount > 0 && ` · ${x.discount} −${price(b.discount)} (${b.discountReason})`}
                 </p>
               </div>

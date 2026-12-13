@@ -169,7 +169,7 @@ export default function MenuPage() {
   }, [visible]);
 
   useEffect(() => {
-    // Scroll only the tab strip horizontally — never the page
+    // Scroll only the tab strip horizontally  -  never the page
     const strip = tabsRef.current;
     const tab = strip?.querySelector<HTMLElement>(`[data-cat="${activeCat}"]`);
     if (!strip || !tab) return;
@@ -394,7 +394,7 @@ export default function MenuPage() {
             {tableId ? (
               <>
                 {t("table")}{" "}
-                <span className="tabular">{tableNumber && /^\d+$/.test(tableNumber) ? two(Number(tableNumber)) : tableNumber ?? "—"}</span> ·{" "}
+                <span className="tabular">{tableNumber && /^\d+$/.test(tableNumber) ? two(Number(tableNumber)) : tableNumber ?? " - "}</span> ·{" "}
                 {t("dineIn")}
               </>
             ) : (

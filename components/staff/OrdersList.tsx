@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useNakloEvents } from "@/lib/staff/realtime";
 import { Confirm, Empty, Icon, SButton, StatusDot, Tabs, useStaffToast } from "@/components/staff/ui";
 import type { StaffOrder } from "@/components/staff/types";
 import { useStaffT, minutesSince, type StaffKey } from "@/lib/staff/i18n";
@@ -40,6 +41,7 @@ export default function OrdersList({ mode = "waiter" }: { mode?: "waiter" | "own
       setLoaded(true);
     }
   }, []);
+  useNakloEvents(load);
 
   useEffect(() => {
     load();

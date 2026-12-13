@@ -19,6 +19,7 @@ import { spawn } from "node:child_process";
 import { createReadStream, createWriteStream, existsSync, mkdirSync, readFileSync, readdirSync, statSync, copyFileSync, rmSync, writeFileSync } from "node:fs";
 import { pipeline } from "node:stream/promises";
 import { createGzip, createGunzip } from "node:zlib";
+import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 
@@ -67,7 +68,7 @@ mkdirSync(path.join(backupDir, "monthly"), { recursive: true });
 // ---- 1. dump the database, compressed ----
 const target = path.join(backupDir, "daily", `naklo-${day}.sql.gz`);
 {
-  const child = spawn(dump, ["--host", db.host, "--port", db.port, "--user", db.user, "--single-transaction", "--routines", "--hex-blob", "--default-character-set=utf8mb4", db.name], { env: { ...process.env, MYSQL_PWD: db.pass } });
+  const child = spawn(dump, ["--host", db.host, "--port", db.port, "--user", db.user, "--single-transaction", "--routines", "--events", "--triggers", "--hex-blob", "--set-gtid-purged=OFF", "--default-character-set=utf8mb4", db.name], { env: { ...process.env, MYSQL_PWD: db.pass } });
   let err = "";
   child.stderr.on("data", (d) => (err += d));
   const exited = new Promise((resolve) => {
@@ -84,6 +85,14 @@ const target = path.join(backupDir, "daily", `naklo-${day}.sql.gz`);
 }
 const size = statSync(target).size;
 if (size < 200) fail("the dump is empty");
+const checksum = await new Promise((resolve, reject) => {
+  const hash = createHash("sha256");
+  const stream = createReadStream(target);
+  stream.on("data", (d) => hash.update(d));
+  stream.on("end", () => resolve(hash.digest("hex")));
+  stream.on("error", reject);
+});
+status.checksumSha256 = checksum;
 // quick sanity check: a real dump contains CREATE TABLE
 let sawCreate = false;
 await new Promise((resolve) => {

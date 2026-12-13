@@ -58,7 +58,7 @@ function Credentials({ c, onCopy }: { c: Creds; onCopy: () => void }) {
   const text = `E-mail : ${c.email}\nMot de passe : ${c.password}`;
   return (
     <div className="rounded-[12px] border border-s-accent/40 bg-s-accent-soft p-4">
-      <p className="text-[13px] text-s-ink-2">À transmettre à l&apos;assistant — affiché une seule fois. Il devra le changer à sa première connexion.</p>
+      <p className="text-[13px] text-s-ink-2">À transmettre à l&apos;assistant  -  affiché une seule fois. Il devra le changer à sa première connexion.</p>
       <pre className="tabular mt-3 whitespace-pre-wrap break-all text-[14px] text-s-ink">{text}</pre>
       <SButton size="sm" className="mt-3" onClick={async () => { await navigator.clipboard.writeText(text).catch(() => {}); onCopy(); }}>
         <Icon name="content_copy" size={16} />

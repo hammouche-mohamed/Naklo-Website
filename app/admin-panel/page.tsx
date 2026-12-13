@@ -78,7 +78,7 @@ interface Overview {
 type Tab = "dashboard" | "restaurants" | "payments" | "traffic" | "journal" | "security" | "blocked" | "qr" | "plans" | "messages" | "errors" | "backups" | "settings" | "team" | "account";
 
 const da = (n: number) => `${new Intl.NumberFormat("fr-DZ", { numberingSystem: "latn" }).format(n)} DA`;
-const day = (iso: string | null) => (iso ? new Intl.DateTimeFormat("fr-DZ", { day: "numeric", month: "short", year: "numeric", numberingSystem: "latn" }).format(new Date(iso)) : "—");
+const day = (iso: string | null) => (iso ? new Intl.DateTimeFormat("fr-DZ", { day: "numeric", month: "short", year: "numeric", numberingSystem: "latn" }).format(new Date(iso)) : " - ");
 const STATE: Record<State, { label: string; cls: string }> = {
   ACTIVE: { label: "Actif", cls: "text-s-free" },
   GRACE_PERIOD: { label: "Grâce", cls: "text-s-busy" },
@@ -97,7 +97,7 @@ function Credentials({ c, onCopy }: { c: Record<string, string | null | undefine
     .join("\n");
   return (
     <div className="rounded-[12px] border border-s-accent/40 bg-s-accent-soft p-4">
-      <p className="text-[13px] text-s-ink-2">À transmettre au restaurant — affiché une seule fois.</p>
+      <p className="text-[13px] text-s-ink-2">À transmettre au restaurant  -  affiché une seule fois.</p>
       <pre className="tabular mt-3 whitespace-pre-wrap break-all text-[14px] text-s-ink">{text}</pre>
       <SButton
         size="sm"
@@ -474,7 +474,7 @@ export default function PlatformAdminPage() {
                           <div className="min-w-0 flex-1">
                             <p className="font-medium">{i.restaurant.name}</p>
                             <p className="text-[13px] text-s-ink-3">
-                              {planName(i.planId)} · {CYCLE[i.billingCycle] ?? i.billingCycle} · {i.paymentMethod?.toUpperCase() ?? "—"}
+                              {planName(i.planId)} · {CYCLE[i.billingCycle] ?? i.billingCycle} · {i.paymentMethod?.toUpperCase() ?? " - "}
                               {i.reference && <> · réf. <span className="tabular text-s-ink-2">{i.reference}</span></>} · {day(i.createdAt)}
                             </p>
                           </div>
@@ -532,7 +532,7 @@ export default function PlatformAdminPage() {
                       </p>
                       <ul className="mt-4 flex-1 space-y-1.5 text-[13px] text-s-ink-2">
                         {p.features.map((f) => (
-                          <li key={f}>— {f}</li>
+                          <li key={f}> -  {f}</li>
                         ))}
                       </ul>
                       <SButton className="mt-5" onClick={() => openPlan(p)}>
@@ -615,7 +615,7 @@ export default function PlatformAdminPage() {
               {can("restaurants_edit") && (
               <div className="space-y-3">
                 <p className="s-label text-s-ink-3">E-mail de facturation</p>
-                <input type="email" value={contact.billingEmail} onChange={(e) => setContact({ ...contact, billingEmail: e.target.value })} placeholder={`E-mail de facturation (par défaut : ${open.owner?.email ?? "—"})`} className={field} />
+                <input type="email" value={contact.billingEmail} onChange={(e) => setContact({ ...contact, billingEmail: e.target.value })} placeholder={`E-mail de facturation (par défaut : ${open.owner?.email ?? " - "})`} className={field} />
                 <SButton disabled={busy || (contact.billingEmail === (open.billingEmail ?? ""))} onClick={() => call(`/api/admin-panel/restaurants/${open.id}`, "PATCH", { billingEmail: contact.billingEmail }, { title: "Enregistrer ces coordonnées ?", body: "Les factures et rappels seront envoyés à cette adresse.", confirmLabel: "Enregistrer" })}>
                   Enregistrer
                 </SButton>
@@ -632,7 +632,7 @@ export default function PlatformAdminPage() {
                 >
                   {data?.plans.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.name} — {da(p.priceDzd)} / mois
+                      {p.name}  -  {da(p.priceDzd)} / mois
                     </option>
                   ))}
                 </select>

@@ -26,6 +26,8 @@ export default function SelectRolePage() {
   const [accounts, setAccounts] = useState<{ id: string; name: string }[]>([]);
   const [account, setAccount] = useState<{ id: string; name: string } | null>(null);
   const [adminReset, setAdminReset] = useState(false); // forgot the management password: e-mailed code flow
+  const [credentials, setCredentials] = useState<{ kitchenCode: string; waiterCode: string; cashierCode: string; managementPassword: string } | null>(null);
+  const [copied, setCopied] = useState("");
   const input = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -36,7 +38,26 @@ export default function SelectRolePage() {
         setSession({ name: d.session.name, restaurantSlug: d.session.restaurantSlug });
       })
       .catch(() => router.replace("/login"));
+    try {
+      const stored = sessionStorage.getItem("naklo_signup_credentials");
+      if (stored) setCredentials(JSON.parse(stored));
+    } catch {}
   }, [router]);
+
+  const copyCredential = async (value: string, key: string) => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(key);
+      window.setTimeout(() => setCopied(""), 1800);
+    } catch {}
+  };
+
+  const finishCredentialReveal = () => {
+    try {
+      sessionStorage.removeItem("naklo_signup_credentials");
+    } catch {}
+    setCredentials(null);
+  };
 
   useEffect(() => {
     if (picked) input.current?.focus();
@@ -113,6 +134,35 @@ export default function SelectRolePage() {
         <div className="mt-8">
           <ResetFlow mode="admin" onBack={() => setAdminReset(false)} />
         </div>
+      ) : credentials ? (
+        <section className="g-rise mt-8 rounded-[16px] border border-s-accent/30 bg-s-raised p-5" aria-labelledby="signup-credentials-title">
+          <p id="signup-credentials-title" className="font-dish text-[28px] leading-tight">{t("credentialsTitle")}</p>
+          <p className="mt-2 text-[13px] leading-relaxed text-s-ink-3">{t("credentialsHint")}</p>
+          <div className="mt-5 grid gap-2.5 sm:grid-cols-2">
+            {([
+              ["kitchenCode", t("kitchenCodeL"), credentials.kitchenCode],
+              ["waiterCode", t("waiterCodeL"), credentials.waiterCode],
+              ["cashierCode", t("cashierCodeL"), credentials.cashierCode],
+              ["managementPassword", t("ownerPwL"), credentials.managementPassword],
+            ] as const).map(([key, label, value]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => copyCredential(value, key)}
+                className="flex min-h-[72px] items-center justify-between gap-3 rounded-[12px] border border-s-line bg-s-surface px-4 py-3 text-start transition-colors hover:border-s-accent"
+              >
+                <span>
+                  <span className="block text-[12px] text-s-ink-3">{label}</span>
+                  <span className="mt-1 block font-mono text-[16px] font-semibold tracking-[0.12em] text-s-ink">{value}</span>
+                </span>
+                <Icon name={copied === key ? "check" : "content_copy"} size={18} className="shrink-0 text-s-accent" />
+              </button>
+            ))}
+          </div>
+          <SButton type="button" variant="primary" className="mt-5 w-full" onClick={finishCredentialReveal}>
+            {t("credentialsContinue")}
+          </SButton>
+        </section>
       ) : accountMode && !account ? (
         <div className="g-rise mt-8">
           <p className="font-dish text-[28px] leading-none">{t("whoAreYou")}</p>

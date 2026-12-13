@@ -21,7 +21,7 @@ export async function POST(request: NextRequest) {
   const b = await request.json().catch(() => ({}));
 
   if (b.type === "kit" || b.type === "nfc" || b.type === "stand") {
-    if (!rateLimit(`addon:${g.restaurantId}`, 5, 60 * 60_000)) return NextResponse.json({ error: "Too many requests.", code: "ADD-007" }, { status: 429 });
+    if (!(await rateLimit(`addon:${g.restaurantId}`, 5, 60 * 60_000))) return NextResponse.json({ error: "Too many requests.", code: "ADD-007" }, { status: 429 });
     const qty = Math.max(1, Math.min(500, Math.round(Number(b.quantity) || 1)));
     const note = typeof b.note === "string" ? b.note.trim().slice(0, 500) : "";
     const label = b.type === "stand" ? "supports QR imprimés" : b.type === "nfc" ? "cartes NFC" : "kits de table (carte NFC + support QR)";

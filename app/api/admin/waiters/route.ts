@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getValidatedSession } from "@/lib/auth";
 import { effectiveLimits, withinLimit } from "@/lib/subscription";
+import { revokeSessions } from "@/lib/sessions";
 
 const OWNER_ROLES = ["RESTAURANT_OWNER", "ADMIN"];
 
@@ -98,7 +99,7 @@ export async function PATCH(request: NextRequest) {
     const limited = await waiterLimitError(g.restaurantId, cur.id);
     if (limited) return limited;
   }
-  const data: { name?: string; code?: string; active?: boolean; canPay?: boolean | null; canDiscount?: boolean } = {};
+  const data: { name?: string; code?: string; active?: boolean; canPay?: boolean | null; canDiscount?: boolean; activeSessionId?: null } = {};
   if (cur.role === "WAITER" && (typeof body.canPay === "boolean" || body.canPay === null)) data.canPay = body.canPay;
   if (cur.role === "CASHIER" && typeof body.canDiscount === "boolean") data.canDiscount = body.canDiscount;
   if (typeof body.name === "string" && body.name.trim()) data.name = body.name.trim().slice(0, 60);
@@ -109,7 +110,11 @@ export async function PATCH(request: NextRequest) {
     if (code !== cur.code && (await prisma.staffMember.findFirst({ where: { restaurantId: g.restaurantId, code } }))) return NextResponse.json({ error: "This code is already used by another waiter", code: "STF-009" }, { status: 400 });
     data.code = code;
   }
+  if (body.active === false || (typeof body.code === "string" && data.code !== cur.code)) data.activeSessionId = null;
   const s = await prisma.staffMember.update({ where: { id }, data });
+  if ((body.active === false || (typeof body.code === "string" && data.code !== cur.code)) && cur.activeSessionId) {
+    await revokeSessions({ id: cur.activeSessionId }, "owner").catch(() => {});
+  }
   return NextResponse.json({ success: true, staff: { id: s.id, name: s.name, code: s.code, active: s.active } });
 }
 
@@ -119,6 +124,7 @@ export async function DELETE(request: NextRequest) {
   const id = request.nextUrl.searchParams.get("id") ?? "";
   const cur = await prisma.staffMember.findFirst({ where: { id, restaurantId: g.restaurantId } });
   if (!cur) return NextResponse.json({ error: "Not found", code: "STF-010" }, { status: 404 });
+  if (cur.activeSessionId) await revokeSessions({ id: cur.activeSessionId }, "owner").catch(() => {});
   await prisma.staffMember.delete({ where: { id } }); // their past orders stay, just without a name
   return NextResponse.json({ success: true });
 }

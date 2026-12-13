@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/db";
 import { deviceOf } from "@/lib/accessLog";
 import { clientIp } from "@/lib/rateLimit";
+import { redisClient } from "@/lib/redis";
 
 /**
  * Server-side record of every signed-in device. The cookie (a signed token) carries the session id; every request checks that the
@@ -20,6 +21,8 @@ export async function createSession(p: { userId: string; email: string; name?: s
     data: { userId: p.userId, email: p.email, name: p.name ?? null, role: p.role, restaurantId: p.restaurantId ?? null, restaurantName: p.restaurantName ?? null, ip: clientIp(p.headers).slice(0, 64), device: deviceOf(p.headers.get("user-agent")) },
   });
   cache.set(row.id, { ok: true, at: Date.now() });
+  const redis = redisClient();
+  if (redis) void redis.set(`naklo:session:${row.id}:valid`, "1", "PX", TTL).catch(() => {});
   return row.id;
 }
 
@@ -32,8 +35,28 @@ async function flushSeen() {
 
 /** Is this session still allowed? (false once it was signed out / revoked). Unknown ids are refused. */
 export async function sessionValid(sid: string): Promise<boolean> {
-  const hit = cache.get(sid);
   const now = Date.now();
+  const redis = redisClient();
+  if (redis) {
+    try {
+      if (redis.status === "wait") await redis.connect();
+      const sharedValue = await redis.get(`naklo:session:${sid}:valid`);
+      if (sharedValue === "0") {
+        cache.set(sid, { ok: false, at: now });
+        return false;
+      }
+      if (sharedValue === "1") {
+        cache.set(sid, { ok: true, at: now });
+        seen.set(sid, now);
+        if (!g.__nakloSeenTimer) g.__nakloSeenTimer = setTimeout(flushSeen, 60_000);
+        return true;
+      }
+    } catch {
+      // Continue to the database; Redis failure alone never authorizes a session.
+    }
+  }
+
+  const hit = cache.get(sid);
   if (hit && now - hit.at < TTL) {
     if (hit.ok) {
       seen.set(sid, now);
@@ -41,15 +64,19 @@ export async function sessionValid(sid: string): Promise<boolean> {
     }
     return hit.ok;
   }
-  let ok = true; // a database hiccup must never sign everybody out
+  let ok = false;
   try {
     const row = await prisma.authSession.findUnique({ where: { id: sid }, select: { revokedAt: true } });
     ok = !!row && !row.revokedAt;
   } catch {
-    return hit?.ok ?? true;
+    cache.set(sid, { ok: false, at: now });
+    return false;
   }
   if (cache.size > 20_000) cache.clear();
   cache.set(sid, { ok, at: now });
+  if (redis) {
+    void redis.set(`naklo:session:${sid}:valid`, ok ? "1" : "0", "PX", TTL).catch(() => {});
+  }
   if (ok) {
     seen.set(sid, now);
     if (!g.__nakloSeenTimer) g.__nakloSeenTimer = setTimeout(flushSeen, 60_000);
@@ -58,9 +85,96 @@ export async function sessionValid(sid: string): Promise<boolean> {
 }
 
 /** The role was chosen on this device (owner / kitchen / waiter by name). */
-export async function setSessionRole(sid: string | undefined, role: string, staffName?: string | null) {
+export async function setSessionRole(sid: string | undefined, role: string, staffName?: string | null, staffId?: string | null) {
   if (!sid) return;
-  await prisma.authSession.updateMany({ where: { id: sid, revokedAt: null }, data: { role, staffName: staffName ?? null } }).catch(() => {});
+  await prisma.authSession.updateMany({ where: { id: sid, revokedAt: null }, data: { role, staffName: staffName ?? null, ...(staffId ? { staffId } : {}) } }).catch(() => {});
+}
+
+/** Link a personal waiter account to exactly one active device session. */
+export async function activateWaiterSession(restaurantId: string, staffId: string, staffName: string, sid: string): Promise<string | null> {
+  const redis = redisClient();
+  const key = `waiter-device:${restaurantId}:${staffId}`;
+  let release: (() => Promise<void>) | null = null;
+  if (redis) {
+    try {
+      if (redis.status === "wait") await redis.connect();
+      const token = `${process.pid}:${Date.now()}:${Math.random().toString(36).slice(2)}`;
+      if (await redis.set(key, token, "PX", 10_000, "NX") === "OK") {
+        release = async () => {
+          await redis.eval(
+            "if redis.call('GET', KEYS[1]) == ARGV[1] then return redis.call('DEL', KEYS[1]) else return 0 end",
+            1,
+            key,
+            token
+          ).catch(() => 0);
+        };
+      }
+    } catch {
+      // The database pointer below remains the source of truth if Redis is unavailable.
+    }
+  }
+
+  try {
+    let previousId: string | null = null;
+    await prisma.$transaction(async (tx) => {
+      const staff = await tx.staffMember.findFirst({
+        where: { id: staffId, restaurantId, role: "WAITER", active: true },
+        select: { activeSessionId: true },
+      });
+      if (!staff) throw new Error("STAFF_NOT_FOUND");
+
+      previousId = staff.activeSessionId;
+      await tx.staffMember.update({
+        where: { id: staffId },
+        data: { activeSessionId: sid },
+      });
+      await tx.authSession.updateMany({
+        where: { id: sid, revokedAt: null },
+        data: { role: "WAITER", staffId, staffName: staffName },
+      });
+      const revokePrevious = shouldRevokePreviousWaiterDevice(previousId, sid) ? previousId : null;
+      if (revokePrevious) {
+        await tx.authSession.updateMany({
+          where: { id: revokePrevious, revokedAt: null },
+          data: { revokedAt: new Date(), revokedBy: "device_replaced" },
+        });
+      }
+    });
+
+    if (shouldRevokePreviousWaiterDevice(previousId, sid)) {
+      cache.set(previousId, { ok: false, at: Date.now() });
+      if (redis) await redis.set(`naklo:session:${previousId}:valid`, "0", "PX", TTL).catch(() => {});
+    }
+    cache.set(sid, { ok: true, at: Date.now() });
+    if (redis) await redis.set(`naklo:session:${sid}:valid`, "1", "PX", TTL).catch(() => {});
+    return previousId;
+  } finally {
+    if (release) await release();
+  }
+}
+
+/** Clear the active-device pointer when this device signs out or leaves waiter mode. */
+export async function deactivateWaiterSession(restaurantId: string, staffId: string, sid: string): Promise<void> {
+  await prisma.staffMember.updateMany({
+    where: { id: staffId, restaurantId, activeSessionId: sid },
+    data: { activeSessionId: null },
+  }).catch(() => {});
+}
+
+export async function sessionRevocationReason(sid: string): Promise<"device_replaced" | null> {
+  try {
+    const session = await prisma.authSession.findUnique({
+      where: { id: sid },
+      select: { revokedBy: true },
+    });
+    return session?.revokedBy === "device_replaced" ? "device_replaced" : null;
+  } catch {
+    return null;
+  }
+}
+
+export function shouldRevokePreviousWaiterDevice(previousId: string | null, currentId: string): boolean {
+  return !!previousId && previousId !== currentId;
 }
 
 export async function revokeSessions(where: { id?: string; restaurantId?: string; userId?: string; exceptId?: string }, by: "self" | "owner" | "platform" | "security") {
@@ -73,6 +187,10 @@ export async function revokeSessions(where: { id?: string; restaurantId?: string
   const ids = rows.map((r) => r.id);
   await prisma.authSession.updateMany({ where: { id: { in: ids } }, data: { revokedAt: new Date(), revokedBy: by } });
   for (const id of ids) cache.set(id, { ok: false, at: Date.now() }); // this instance knows at once; the others within 20 s
+  const redis = redisClient();
+  if (redis) {
+    await Promise.all(ids.map((id) => redis.set(`naklo:session:${id}:valid`, "0", "PX", TTL).catch(() => {})));
+  }
   return ids.length;
 }
 

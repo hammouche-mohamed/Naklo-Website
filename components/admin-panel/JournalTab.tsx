@@ -211,7 +211,7 @@ export default function JournalTab({ restaurants }: { restaurants: { id: string;
                         <Icon name={k.icon} size={20} className={`mt-0.5 shrink-0 ${k.bad ? "text-s-danger" : "text-s-ink-3"}`} />
                         <span className="tabular w-36 shrink-0 text-s-ink-3">{fmtDate(e.createdAt)}</span>
                         <span className="min-w-0 flex-1">
-                          <span className="font-medium">{e.actorName || e.email || "—"}</span>
+                          <span className="font-medium">{e.actorName || e.email || " - "}</span>
                           {e.role && <span className="text-s-ink-3"> ({ROLE[e.role] ?? e.role})</span>} · <span className={k.bad ? "text-s-danger" : "text-s-accent"}>{k.label}</span>
                           {e.restaurantName && <span className="text-s-ink-2"> · {e.restaurantName}</span>}
                           <span className="block break-words text-[12px] text-s-ink-3">
@@ -224,7 +224,7 @@ export default function JournalTab({ restaurants }: { restaurants: { id: string;
                                 </button>
                               </>
                             )}
-                            {e.detail ? ` — ${e.detail}` : ""}
+                            {e.detail ? `  -  ${e.detail}` : ""}
                           </span>
                         </span>
                       </li>

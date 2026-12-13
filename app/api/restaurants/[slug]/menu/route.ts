@@ -11,7 +11,7 @@ import { parsePack } from "@/lib/packs";
 export async function GET(request: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
   try {
     // generous (a whole dining room shares one Wi-Fi address), but a flood is still stopped
-    if (!rateLimit(`menu:${clientIp(request.headers)}`, 400, 60_000)) return NextResponse.json({ error: "Too many requests", code: "RST-001" }, { status: 429 });
+    if (!(await rateLimit(`menu:${clientIp(request.headers)}`, 400, 60_000))) return NextResponse.json({ error: "Too many requests", code: "RST-001" }, { status: 429 });
     const { slug } = await params;
     const tableId = request.nextUrl.searchParams.get("tableId");
 

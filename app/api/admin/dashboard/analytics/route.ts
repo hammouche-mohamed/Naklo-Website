@@ -76,7 +76,7 @@ export async function GET(request: NextRequest) {
       }
       for (const it of o.items) {
         const line = it.price * it.qty;
-        const cat = it.menuItem?.category?.name ?? "—";
+        const cat = it.menuItem?.category?.name ?? " - ";
         const c = cats.get(cat) ?? { name: cat, qty: 0, revenue: 0 };
         c.qty += it.qty;
         c.revenue += line;
@@ -121,7 +121,7 @@ export async function GET(request: NextRequest) {
     // Dishes on the menu that sell least (zero sellers included)
     const slowItems = menu
       .filter((m) => m.available)
-      .map((m) => ({ name: m.name, category: m.category?.name ?? "—", qty: dishes.get(m.id)?.qty ?? 0, revenue: dishes.get(m.id)?.revenue ?? 0 }))
+      .map((m) => ({ name: m.name, category: m.category?.name ?? " - ", qty: dishes.get(m.id)?.qty ?? 0, revenue: dishes.get(m.id)?.revenue ?? 0 }))
       .sort((a, b) => a.qty - b.qty || a.name.localeCompare(b.name))
       .slice(0, 8);
 

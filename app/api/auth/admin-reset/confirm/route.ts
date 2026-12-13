@@ -17,7 +17,7 @@ export async function POST(request: NextRequest) {
   if (blocked) return blocked;
   const session = await getSessionFromRequest(request);
   if (!session?.restaurantId || session.role !== "RESTAURANT_OWNER") return NextResponse.json({ error: "Unauthorized", code: "AUT-040" }, { status: 401 });
-  if (!rateLimit(`admin-reset-ok:${session.userId}`, 10, 15 * 60_000)) return NextResponse.json({ error: "Too many requests — try again later.", code: "AUT-041" }, { status: 429 });
+  if (!(await rateLimit(`admin-reset-ok:${session.userId}`, 10, 15 * 60_000))) return NextResponse.json({ error: "Too many requests  -  try again later.", code: "AUT-041" }, { status: 429 });
 
   const b = await request.json().catch(() => ({}));
   const code = typeof b.code === "string" ? b.code.replace(/\s/g, "") : "";

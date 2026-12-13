@@ -12,6 +12,8 @@ import { runAddressRelease } from "@/lib/address";
 import { runBackupReminder } from "@/lib/backupReminder";
 import { sweepMedia } from "@/lib/media";
 import { publicAppOrigin, publicRequestOrigin } from "@/lib/hosts";
+import { clearLock } from "@/lib/lock";
+import { acquireLock } from "@/lib/distributedLock";
 
 // This endpoint should be called by a cron job (e.g., EasyCron, AWS Lambda, etc.)
 // It checks for expired subscriptions and moves them to GRACE_PERIOD or EXPIRED status
@@ -27,6 +29,12 @@ export async function POST(request: NextRequest) {
     if (!want || want.length < 16 || !given || given.length !== want.length || !timingSafeEqual(given, want)) {
       return NextResponse.json({ error: "Unauthorized", code: "CRN-001" }, { status: 401 });
     }
+
+    const lock = await acquireLock("cron:subscriptions", 55 * 60_000);
+    if (!lock.acquired) {
+      return NextResponse.json({ success: true, skipped: "already_running" });
+    }
+    try {
 
     const now = new Date();
 
@@ -68,6 +76,7 @@ export async function POST(request: NextRequest) {
             isAccessDisabled: true,
           },
         });
+        clearLock(restaurant.id);
         suspendCount++;
       }
     }
@@ -96,6 +105,9 @@ export async function POST(request: NextRequest) {
       suspendCount,
       totalProcessed: expiredSubscriptions.length,
     });
+    } finally {
+      await lock.release();
+    }
   } catch (error) {
     console.error("[POST_CHECK_SUBSCRIPTIONS]", error);
     return NextResponse.json({ error: "Server error", code: "CRN-002" }, { status: 500 });

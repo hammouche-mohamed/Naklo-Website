@@ -7,7 +7,7 @@ import { createNotification } from "@/lib/notifications";
 import bcrypt from "bcryptjs";
 import { rateLimit } from "@/lib/rateLimit";
 import { logAccess } from "@/lib/accessLog";
-import { setSessionRole } from "@/lib/sessions";
+import { activateWaiterSession, deactivateWaiterSession, setSessionRole } from "@/lib/sessions";
 import { loginFailed, loginLockedFor, loginSucceeded, lockMessage } from "@/lib/loginGuard";
 
 export async function POST(request: NextRequest) {
@@ -25,9 +25,9 @@ export async function POST(request: NextRequest) {
     }
 
     // Codes and the admin password are short: cap guesses per account
-    if (!rateLimit(`role:${session.userId}`, 12, 10 * 60_000)) {
+    if (!(await rateLimit(`role:${session.userId}`, 12, 10 * 60_000))) {
       logAccess({ kind: "locked", email: session.email, restaurantId: session.restaurantId, detail: "Too many role / code attempts", headers: request.headers });
-      return NextResponse.json({ error: "Too many attempts — try again in a few minutes.", code: "AUT-009" }, { status: 429 });
+      return NextResponse.json({ error: "Too many attempts  -  try again in a few minutes.", code: "AUT-009" }, { status: 429 });
     }
     // Short codes are easy to guess: 3 free tries, then a growing wait (15 s, 60 s, 3 min, 5 min ... see lib/loginGuard.ts)
     const guardKey = `role:${session.userId}`;
@@ -130,7 +130,13 @@ export async function POST(request: NextRequest) {
     loginSucceeded(guardKey);
     logAccess({ kind: "role", email: session.email, restaurantId: session.restaurantId, role: ROLE_LABEL[role] ?? role, actorName: staff?.name ?? session.name, detail: (role === "WAITER" || role === "CASHIER") && !staff ? `Shared ${role.toLowerCase()} code` : null, headers: request.headers });
 
-    await setSessionRole(session.sid, ROLE_LABEL[role] ?? role, staff?.name);
+    await setSessionRole(session.sid, ROLE_LABEL[role] ?? role, staff?.name, staff?.id);
+
+    if (role === "WAITER" && staff && session.sid && session.restaurantId) {
+      await activateWaiterSession(session.restaurantId, staff.id, staff.name, session.sid);
+    } else if (session.sid && session.restaurantId && session.staffId) {
+      await deactivateWaiterSession(session.restaurantId, session.staffId, session.sid);
+    }
 
     // Update session with selected role
     const newSession = {

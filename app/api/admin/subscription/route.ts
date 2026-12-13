@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { audit, actorOf } from "@/lib/audit";
 import { getValidatedSession } from "@/lib/auth";
-import { effectiveLimits, lockOf, overLimit, planPrice, SOLD_CYCLES, subscriptionState, type BillingCycle } from "@/lib/subscription";
+import { effectiveLimits, lockOf, overLimit, planPrice, SOLD_CYCLES, subscriptionState, type BillingCycle, type Lock } from "@/lib/subscription";
 import { clearLock } from "@/lib/lock";
 import { signToken, COOKIE_NAME, type SessionPayload } from "@/lib/auth";
 import { publicPlan } from "@/lib/plans";
@@ -16,7 +16,7 @@ const CYCLES: BillingCycle[] = SOLD_CYCLES;
 const DAY = 86_400_000;
 
 /** Re-issue the session cookie when the lock changed (paid / resumed -> opens; expired / paused -> closes). */
-async function syncLock(res: NextResponse, session: SessionPayload, lock: "EXPIRED" | "PAUSED" | null) {
+async function syncLock(res: NextResponse, session: SessionPayload, lock: Lock | null) {
   if ((session.locked ?? null) === lock) return res;
   // after an unlock the owner must pick a role again (and type the admin password): never keep an auto-selected role
   const next: SessionPayload = { ...session, locked: lock ?? undefined, selectedRole: lock ? session.selectedRole : undefined };

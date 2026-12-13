@@ -110,12 +110,12 @@ export default function TeamPage() {
                     maxLength={12}
                     value={value}
                     onChange={(e) => set(e.target.value.toUpperCase())}
-                    placeholder="—"
+                    placeholder=" - "
                     aria-invalid={!valid(value)}
                     className={`${field} tabular font-medium aria-[invalid=true]:border-s-danger`}
                   />
                   {changed && (
-                    <SButton onClick={() => set(original)} aria-label={`${t("cancel")} — ${label}`} title={`${t("cancel")} (${original || "—"})`}>
+                    <SButton onClick={() => set(original)} aria-label={`${t("cancel")}  -  ${label}`} title={`${t("cancel")} (${original || " - "})`}>
                       <Icon name="undo" size={18} />
                     </SButton>
                   )}
@@ -123,7 +123,7 @@ export default function TeamPage() {
                     onClick={async () => {
                       if (await confirm({ title: ts("cfGen"), body: ts("cfGenBody"), confirmLabel: ts("cfBtnGen") })) set(randomCode());
                     }}
-                    aria-label={`${t("generate")} — ${label}`} title={t("generate")}>
+                    aria-label={`${t("generate")}  -  ${label}`} title={t("generate")}>
                     <Icon name="casino" size={18} />
                   </SButton>
                 </div>

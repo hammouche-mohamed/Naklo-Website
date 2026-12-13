@@ -200,7 +200,7 @@ CREATE TABLE `Order` (
     `createdAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     `updatedAt` DATETIME(3) NOT NULL,
 
-    UNIQUE INDEX `Order_clientRef_key`(`clientRef`),
+    UNIQUE INDEX `Order_restaurantId_clientRef_key`(`restaurantId`, `clientRef`),
     INDEX `Order_restaurantId_createdAt_idx`(`restaurantId`, `createdAt`),
     PRIMARY KEY (`id`)
 ) DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;

@@ -65,7 +65,7 @@ async function notifyAdmin(message: string, route: string | null, count: number,
     const esc = (t: string) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
     await sendMail({
       to,
-      subject: `Naklo — ${count === 1 ? "nouvelle erreur" : `erreur répétée (${count}×)`} : ${message.slice(0, 80)}`,
+      subject: `Naklo  -  ${count === 1 ? "nouvelle erreur" : `erreur répétée (${count}×)`} : ${message.slice(0, 80)}`,
       html: `<p><b>${esc(message)}</b></p><p>Source : ${source}${route ? ` · ${esc(route)}` : ""} · ${count} fois</p><p>Voir le détail dans le panneau plateforme, onglet « Erreurs ».</p>`,
     });
   } catch {

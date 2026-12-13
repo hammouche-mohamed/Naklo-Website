@@ -210,7 +210,7 @@ model Order {
   total               Int          @default(0)
   estimatedWaitMins   Int          @default(20)
   paidAt              DateTime? // When payment was completed
-  clientRef           String?      @unique // set by devices that queue orders offline, so a retry never creates a duplicate
+  clientRef           String?      // set by devices that queue orders offline, so a retry never creates a duplicate
   customerName        String?
   customerPhone       String?
   discount            Int          @default(0) // amount taken off by a promotion
@@ -235,6 +235,7 @@ model Order {
   review Review?
 
   @@index([restaurantId, createdAt])
+  @@unique([restaurantId, clientRef])
 }
 
 model OrderItem {
@@ -373,6 +374,7 @@ model StaffMember {
   active       Boolean    @default(true)
   canPay       Boolean? // waiter: may record payments (null = follow the restaurant default); a cashier always may
   canDiscount  Boolean    @default(true) // cashier: may give a manual discount (up to the restaurant limit alone)
+  activeSessionId String? // one personal waiter device may stay active at a time
   createdAt    DateTime   @default(now())
 
   tables      Table[]
@@ -626,6 +628,7 @@ model AuthSession {
   name           String?
   role           String? // OWNER | WAITER | KITCHEN | SUPER_ADMIN (set when the role is chosen)
   staffName      String?
+  staffId        String?
   ip             String?
   device         String?
   createdAt      DateTime  @default(now())
@@ -635,6 +638,7 @@ model AuthSession {
 
   @@index([restaurantId, revokedAt])
   @@index([userId])
+  @@index([restaurantId, staffId, revokedAt])
   @@index([lastSeenAt])
 }
 

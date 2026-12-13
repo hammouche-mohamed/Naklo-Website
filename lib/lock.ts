@@ -9,7 +9,7 @@ import { lockOf, subscriptionState, type Lock } from "@/lib/subscription";
 // and clearing it from a route would not clear the proxy's copy).
 const shared = globalThis as unknown as { __nakloLock?: Map<string, { at: number; lock: Lock | null; epoch: number }> };
 const cache = (shared.__nakloLock ??= new Map());
-const TTL = 15_000;
+const TTL = 1_000;
 
 /** The lock plus the session epoch (bumped on password / code resets so older sessions can be refused). */
 export async function restaurantGuard(restaurantId: string): Promise<{ lock: Lock | null; epoch: number }> {

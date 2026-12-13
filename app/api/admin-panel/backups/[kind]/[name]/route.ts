@@ -10,7 +10,7 @@ import { rateLimit } from "@/lib/rateLimit";
 export async function GET(request: NextRequest, { params }: { params: Promise<{ kind: string; name: string }> }) {
   const session = await getSessionFromRequest(request);
   if (session?.role !== "SUPER_ADMIN") return NextResponse.json({ error: "Unauthorized", code: "BKP-001" }, { status: 401 });
-  if (!rateLimit(`backup-dl:${session.userId}`, 20, 60 * 60_000)) return NextResponse.json({ error: "Too many downloads, try again later.", code: "BKP-002" }, { status: 429 });
+  if (!(await rateLimit(`backup-dl:${session.userId}`, 20, 60 * 60_000))) return NextResponse.json({ error: "Too many downloads, try again later.", code: "BKP-002" }, { status: 429 });
   const { kind, name } = await params;
   const file = backupPath(kind, name);
   if (!file) return NextResponse.json({ error: "Not found", code: "BKP-003" }, { status: 404 });

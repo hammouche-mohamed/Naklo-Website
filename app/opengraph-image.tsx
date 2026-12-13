@@ -3,7 +3,7 @@ import { readFileSync } from "fs";
 import { join } from "path";
 
 // The picture chat apps and social networks show when a link to the site is shared (Twitter / X uses it too)
-export const alt = "Naklo — Menu QR, cuisine et caisse pour restaurants";
+export const alt = "Naklo  -  Menu QR, cuisine et caisse pour restaurants";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 

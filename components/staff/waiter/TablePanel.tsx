@@ -325,7 +325,7 @@ export default function TablePanel({ table, tables = [], menu, onClose, onChange
                       </span>
                     )}
                   </span>
-                  <button type="button" onClick={() => editLine(l)} aria-label={`${t("editLine")} — ${l.name}`} title={t("editLine")} className="grid h-8 w-8 place-items-center rounded-full text-s-ink-3 hover:bg-s-hover hover:text-s-ink">
+                  <button type="button" onClick={() => editLine(l)} aria-label={`${t("editLine")}  -  ${l.name}`} title={t("editLine")} className="grid h-8 w-8 place-items-center rounded-full text-s-ink-3 hover:bg-s-hover hover:text-s-ink">
                     <Icon name="edit_note" size={18} />
                   </button>
                   <div className="flex items-center gap-1">

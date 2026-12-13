@@ -15,7 +15,7 @@ export async function GET(request: NextRequest) {
   ]);
   const ids = [...new Set([...todo, ...done].map((t) => t.restaurantId))];
   const names = new Map((await prisma.restaurant.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } })).map((r) => [r.id, r.name]));
-  const withName = <T extends { restaurantId: string }>(x: T) => ({ ...x, restaurantName: names.get(x.restaurantId) ?? "—" });
+  const withName = <T extends { restaurantId: string }>(x: T) => ({ ...x, restaurantName: names.get(x.restaurantId) ?? " - " });
   return NextResponse.json({ todo: todo.map(withName), done: done.map(withName), open: todo.length });
 }
 

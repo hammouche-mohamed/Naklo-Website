@@ -78,7 +78,7 @@ export default function IngredientPicker({
         <span className={`min-w-0 flex-1 basis-32 truncate text-[14px] ${m === "none" ? "text-s-ink-2" : "font-medium"}`}>{n}</span>
         {m === "extra" && (
           <input
-            aria-label={`${t("price")} — ${n}`}
+            aria-label={`${t("price")}  -  ${n}`}
             type="number"
             inputMode="numeric"
             min={0}

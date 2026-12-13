@@ -6,4 +6,4 @@ const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 export const randomCode = (n = 6) => Array.from({ length: n }, () => CODE_CHARS[randomInt(CODE_CHARS.length)]).join("");
 
 /** One-time password shown to the platform admin once */
-export const tempPassword = () => randomBytes(6).toString("base64url");
+export const tempPassword = () => randomBytes(12).toString("base64url");

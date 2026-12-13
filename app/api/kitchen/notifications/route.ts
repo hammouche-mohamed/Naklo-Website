@@ -5,7 +5,7 @@ import { createNotification } from "@/lib/notifications";
 import { rateLimit, clientIp } from "@/lib/rateLimit";
 
 /**
- * "Call a waiter" — used by diners (no session, from the QR menu) and by the
+ * "Call a waiter"  -  used by diners (no session, from the QR menu) and by the
  * kitchen ("call the floor"). The table must belong to the restaurant.
  */
 export async function POST(request: NextRequest) {
@@ -22,7 +22,7 @@ export async function POST(request: NextRequest) {
     // Diners: at most one call per table every 45 s, and a cap per device
     if (!session) {
       const ip = clientIp(request.headers);
-      if (!rateLimit(`waiter:${restaurantId}:${tableNumber}`, 1, 45_000) || !rateLimit(`waiter-ip:${ip}`, 10, 10 * 60_000)) {
+      if (!(await rateLimit(`waiter:${restaurantId}:${tableNumber}`, 1, 45_000)) || !(await rateLimit(`waiter-ip:${ip}`, 10, 10 * 60_000))) {
         return NextResponse.json({ success: true, throttled: true });
       }
     }

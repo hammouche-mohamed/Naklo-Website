@@ -429,7 +429,7 @@ export default function DishEditor({
                   const it = stock.find((s) => s.id === l.inventoryItemId);
                   return (
                     <li key={l.id} className="flex items-center gap-3 rounded-[10px] border border-s-line px-3 py-2 text-[14px]">
-                      <span className="flex-1">{it?.name ?? "—"}</span>
+                      <span className="flex-1">{it?.name ?? " - "}</span>
                       <span className="tabular text-s-ink-2">
                         {l.qtyPerItem} {it?.unit ?? ""} <span className="text-s-ink-3">{t("perDish")}</span>
                       </span>
@@ -442,7 +442,7 @@ export default function DishEditor({
               </ul>
               <div className="mt-3 grid grid-cols-[1fr_90px_auto] gap-2">
                 <select aria-label={t("stock")} value={newLink.inv} onChange={(e) => setNewLink({ ...newLink, inv: e.target.value })} className={field}>
-                  <option value="">—</option>
+                  <option value=""> - </option>
                   {stock.map((s) => (
                     <option key={s.id} value={s.id}>
                       {s.name}

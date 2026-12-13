@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { createReadStream, existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { getPlatformSettings } from "@/lib/platform";
+import { acquireLock } from "@/lib/distributedLock";
 
 /**
  * Database backups made with scripts/backup.mjs: by hand from the platform panel, or automatically when BACKUP_AUTO=1 (see instrumentation.ts).
@@ -78,6 +79,8 @@ const shared = globalThis as unknown as { __nakloBackupRunning?: boolean };
 /** Run the backup script once (never two at the same time). Resolves with the result, never throws. */
 export async function runBackup(): Promise<{ ok: boolean; error?: string }> {
   if (shared.__nakloBackupRunning) return { ok: false, error: "A backup is already running." };
+  const lock = await acquireLock("backup:create", 30 * 60_000);
+  if (!lock.acquired) return { ok: false, error: "A backup is already running on another worker." };
   shared.__nakloBackupRunning = true;
   const { keep } = await backupSettings();
   return new Promise((resolve) => {
@@ -91,6 +94,7 @@ export async function runBackup(): Promise<{ ok: boolean; error?: string }> {
     });
     child.on("close", (code) => {
       shared.__nakloBackupRunning = false;
+      void lock.release();
       resolve(code === 0 ? { ok: true } : { ok: false, error: out.trim().split("\n").slice(-2).join(" ").slice(0, 300) || `exit ${code}` });
     });
   });

@@ -18,7 +18,7 @@ export async function POST(request: NextRequest) {
   const session = await getValidatedSession(request);
   if (!session?.restaurantId || !session.userId) return NextResponse.json({ error: "Unauthorized", code: "ACC-001" }, { status: 401 });
   if (!OWNER_ROLES.includes(session.selectedRole || session.role)) return NextResponse.json({ error: "Forbidden", code: "ACC-002" }, { status: 403 });
-  if (!rateLimit(`account-pw:${session.userId}`, 8, 15 * 60_000)) return NextResponse.json({ error: "Too many tries. Wait a few minutes.", code: "ACC-003" }, { status: 429 });
+  if (!(await rateLimit(`account-pw:${session.userId}`, 8, 15 * 60_000))) return NextResponse.json({ error: "Too many tries. Wait a few minutes.", code: "ACC-003" }, { status: 429 });
 
   const b = await request.json().catch(() => ({}));
   const current = typeof b.current === "string" ? b.current : "";

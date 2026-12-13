@@ -223,7 +223,7 @@ export default function PacksPage() {
                       <option value="">{t("packChoose")}</option>
                       {dishes.map((d) => (
                         <option key={d.id} value={d.id}>
-                          {d.name} — {price(d.price)}
+                          {d.name}  -  {price(d.price)}
                         </option>
                       ))}
                     </select>

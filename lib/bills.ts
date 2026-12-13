@@ -116,16 +116,16 @@ export async function payBill(input: PayInput): Promise<{ ok: true; billId: stri
   const actor = { name: input.staff.name, role: input.staff.role };
   const where = tableLabel ? `table ${tableLabel}` : "takeaway";
   await audit(input.restaurantId, actor, "bill.pay", `#${created.number} ${where}: ${due} DZD (${pays.map((p) => `${p.method} ${p.amount}`).join(", ") || "free"}) by ${input.staff.role.toLowerCase()} ${input.staff.name}`, created.id);
-  if (off > 0) await audit(input.restaurantId, actor, "bill.discount", `#${created.number} ${where}: -${off} DZD of ${subtotal} (${d!.kind === "percent" ? `${d!.value}%` : `${d!.value} DZD`}) — ${d!.reason}${input.approvedBy ? ` — approved by ${input.approvedBy}` : ""}`, created.id);
+  if (off > 0) await audit(input.restaurantId, actor, "bill.discount", `#${created.number} ${where}: -${off} DZD of ${subtotal} (${d!.kind === "percent" ? `${d!.value}%` : `${d!.value} DZD`})  -  ${d!.reason}${input.approvedBy ? `  -  approved by ${input.approvedBy}` : ""}`, created.id);
 
   if (tableId) {
     const remaining = await prisma.order.count({ where: { tableId, OR: [{ status: { in: ["new", "preparing", "ready"] } }, { status: "completed", paidAt: null }] } });
     if (remaining === 0) {
       const table = await prisma.table.update({ where: { id: tableId }, data: { status: "available", reservedUntil: null, waiterId: null } }).catch(() => null);
-      if (table) await createNotification({ restaurantId: input.restaurantId, type: "table_freed", title: `Table ${table.number} Available`, description: `Payment received — ${due} DZD` }).catch(() => {});
+      if (table) await createNotification({ restaurantId: input.restaurantId, type: "table_freed", title: `Table ${table.number} Available`, description: `Payment received  -  ${due} DZD` }).catch(() => {});
     }
   }
-  await createNotification({ restaurantId: input.restaurantId, type: "order_paid", title: `Payment Received #${created.number}`, description: `${tableLabel ? `Table ${tableLabel}` : "Takeaway"} — ${due} DZD paid` }).catch(() => {});
+  await createNotification({ restaurantId: input.restaurantId, type: "order_paid", title: `Payment Received #${created.number}`, description: `${tableLabel ? `Table ${tableLabel}` : "Takeaway"}  -  ${due} DZD paid` }).catch(() => {});
 
   return { ok: true, billId: created.id, number: created.number, total: due, discount: off };
 }

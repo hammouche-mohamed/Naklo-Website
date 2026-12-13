@@ -22,9 +22,9 @@ export async function POST(request: NextRequest) {
     }
   }
   try {
-    if (!rateLimit(`login:${clientIp(request.headers)}`, 30, 15 * 60_000)) {
+    if (!(await rateLimit(`login:${clientIp(request.headers)}`, 30, 15 * 60_000))) {
       logAccess({ kind: "locked", detail: "Too many sign-in attempts from this address", headers: request.headers });
-      return NextResponse.json({ error: "Too many attempts — try again in a few minutes.", code: "AUT-002" }, { status: 429 });
+      return NextResponse.json({ error: "Too many attempts  -  try again in a few minutes.", code: "AUT-002" }, { status: 429 });
     }
     const body = await request.json();
     const { email, password } = body;

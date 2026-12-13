@@ -54,9 +54,10 @@ export function effectiveLimits(
 
 export type SubState = "ACTIVE" | "GRACE_PERIOD" | "EXPIRED" | "SUSPENDED" | "PAUSED";
 
-/** What blocks a restaurant's sign-in and tools: not paid (EXPIRED) or paused by its owner. */
-export type Lock = "EXPIRED" | "PAUSED";
-export const lockOf = (state: SubState): Lock | null => (state === "EXPIRED" || state === "PAUSED" ? state : null);
+/** What blocks a restaurant's sign-in and tools: suspended, not paid (EXPIRED), or paused by its owner. */
+export type Lock = "EXPIRED" | "PAUSED" | "SUSPENDED";
+export const lockOf = (state: SubState): Lock | null =>
+  (state === "EXPIRED" || state === "PAUSED" || state === "SUSPENDED" ? state : null);
 
 export function subscriptionState(
   r: {

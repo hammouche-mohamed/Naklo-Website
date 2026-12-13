@@ -22,7 +22,12 @@ export default function LoginPage() {
   const [locked, setLocked] = useState<"EXPIRED" | "PAUSED" | null>(null);
   // sent here by a screen whose session had ended: say why
   const [ended, setEnded] = useState(false);
-  useEffect(() => setEnded(new URLSearchParams(window.location.search).get("expired") === "1"), []);
+  const [replaced, setReplaced] = useState(false);
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    setEnded(params.get("expired") === "1");
+    setReplaced(params.get("replaced") === "1");
+  }, []);
   // too many wrong passwords: the wait (seconds) counts down on screen and the button stays off until it ends
   const [wait, setWait] = useState(0);
   useEffect(() => {
@@ -139,10 +144,10 @@ export default function LoginPage() {
           </div>
         </div>
 
-        {ended && !error && (
+        {(ended || replaced) && !error && (
           <p role="status" className="flex items-start gap-2 rounded-[10px] border border-s-line-strong bg-s-surface px-3 py-2.5 text-[14px] text-s-ink-2">
             <Icon name="lock_clock" size={18} />
-            {t("sessionEnded")}
+            {replaced ? t("anotherDeviceLogin") : t("sessionEnded")}
           </p>
         )}
 
