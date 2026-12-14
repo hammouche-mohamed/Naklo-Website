@@ -13,30 +13,42 @@ const field =
 /** Demo / access request. No backend lead store yet: composes an e-mail to Naklo. */
 export default function ContactPage() {
   const { t } = useAuthT();
-  const [f, setF] = useState({ restaurant: "", name: "", phone: "", city: "", tables: "", message: "" });
+  const [f, setF] = useState({ restaurant: "", name: "", phone: "", city: "", message: "" });
   const [touched, setTouched] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(false);
+  const [sendError, setSendError] = useState("");
 
   const missing = !f.restaurant.trim() || !f.name.trim() || !f.phone.trim();
-  const body = [
-    `Restaurant : ${f.restaurant}`,
-    `Nom : ${f.name}`,
-    `Téléphone : ${f.phone}`,
-    f.city && `Ville : ${f.city}`,
-    f.tables && `Tables : ${f.tables}`,
-    f.message && `\n${f.message}`,
-  ]
-    .filter(Boolean)
-    .join("\n");
-
-  const send = () => {
+  const send = async () => {
     setTouched(true);
+    setSendError("");
+    setSent(false);
     if (missing) {
       const first = !f.restaurant.trim() ? "restaurant" : !f.name.trim() ? "name" : "phone";
       document.getElementById(`c-${first}`)?.focus();
       return;
     }
-    const text = `Bonjour Naklo, je souhaite une démonstration.\n\n${body}`;
-    window.location.href = `mailto:${NAKLO.email}?subject=${encodeURIComponent(`Démo Naklo  -  ${f.restaurant}`)}&body=${encodeURIComponent(text)}`;
+    setBusy(true);
+    try {
+      const res = await fetch("/api/contact", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(f),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.sent) {
+        setSendError(typeof data.error === "string" ? data.error : t("sendFailed"));
+        return;
+      }
+      setSent(true);
+      setF({ restaurant: "", name: "", phone: "", city: "", message: "" });
+      setTouched(false);
+    } catch {
+      setSendError(t("sendFailed"));
+    } finally {
+      setBusy(false);
+    }
   };
 
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setF({ ...f, [k]: e.target.value });
@@ -71,10 +83,6 @@ export default function ContactPage() {
           {t("city")}
           <input name="address-level2" autoComplete="address-level2" value={f.city} onChange={set("city")} placeholder="Alger, Oran…" className={field} />
         </label>
-        <label className="flex flex-col gap-1.5 text-[13px] text-s-ink-2">
-          {t("tablesCount")}
-          <input name="tables" type="number" inputMode="numeric" min={1} autoComplete="off" value={f.tables} onChange={set("tables")} className={`${field} tabular`} />
-        </label>
         <label className="flex flex-col gap-1.5 text-[13px] text-s-ink-2 sm:col-span-2">
           {t("message")}
           <textarea
@@ -91,9 +99,21 @@ export default function ContactPage() {
             {t("required")} : {[!f.restaurant.trim() && t("restaurantName"), !f.name.trim() && t("yourName"), !f.phone.trim() && t("phone")].filter(Boolean).join(", ")}
           </p>
         )}
-        <SButton type="submit" variant="primary" size="lg" className="w-full sm:col-span-2">
-          <Icon name="mail" size={18} />
-          {t("sendEmail")}
+        {sent && (
+          <p role="status" className="flex items-center gap-2 rounded-[10px] border border-s-free/40 bg-s-free-soft px-3 py-2.5 text-[13px] text-s-ink sm:col-span-2">
+            <Icon name="check_circle" size={18} className="text-s-free" />
+            {t("sendSent")}
+          </p>
+        )}
+        {sendError && (
+          <p role="alert" className="flex items-center gap-2 rounded-[10px] border border-s-danger/40 bg-s-danger-soft px-3 py-2.5 text-[13px] text-s-danger sm:col-span-2">
+            <Icon name="error" size={18} />
+            {sendError}
+          </p>
+        )}
+        <SButton type="submit" variant="primary" size="lg" className="w-full sm:col-span-2" disabled={busy}>
+          {busy ? <Icon name="progress_activity" size={18} className="animate-spin" /> : <Icon name="mail" size={18} />}
+          {busy ? t("sendSending") : t("sendEmail")}
         </SButton>
       </form>
 

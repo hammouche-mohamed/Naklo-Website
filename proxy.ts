@@ -13,6 +13,7 @@ const PUBLIC_PATHS = [
   "/login",
   "/select-role",
   "/contact",
+  "/api/contact",
   "/signup",
   "/terms",
   "/privacy",
