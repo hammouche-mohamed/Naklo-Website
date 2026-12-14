@@ -79,7 +79,7 @@ export default function ContactPage() {
           {t("phone")}
           <input id="c-phone" name="tel" type="tel" inputMode="tel" autoComplete="tel" value={f.phone} onChange={set("phone")} aria-invalid={err(f.phone)} placeholder="0550 12 34 56…" className={`${field} tabular`} />
         </label>
-        <label className="flex flex-col gap-1.5 text-[13px] text-s-ink-2">
+        <label className="flex flex-col gap-1.5 text-[13px] text-s-ink-2 sm:col-span-2">
           {t("city")}
           <input name="address-level2" autoComplete="address-level2" value={f.city} onChange={set("city")} placeholder="Alger, Oran…" className={field} />
         </label>
