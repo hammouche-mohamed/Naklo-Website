@@ -24,9 +24,12 @@ export default function TeamPage() {
   const { t: ts, lang } = useStaffT();
   const cashierLabel = lang === "ar" ? "رمز الصندوق" : lang === "en" ? "Till code" : "Code de la caisse";
   const cashierHint = lang === "ar" ? "للصندوق عندما لا توجد حسابات شخصية لأمناء الصندوق. مع الحسابات الشخصية يستعمل كل واحد رمزه." : lang === "en" ? "Used by the till when there are no personal cashier accounts. With personal accounts, each cashier uses their own code." : "Utilisé par la caisse s'il n'y a pas de comptes caissiers personnels. Avec des comptes personnels, chacun utilise son propre code.";
+  const tillDisabledBadge = lang === "ar" ? "غير مفعّل" : lang === "en" ? "Disabled" : "Désactivé";
+  const tillDisabledNote = lang === "ar" ? "تم تعطيله لأن لديك حساب أمين صندوق شخصي نشط." : lang === "en" ? "Disabled because you have an active personal cashier account." : "Désactivé car vous avez un compte caissier personnel actif.";
   const confirm = useConfirm();
   const [kitchen, setKitchen] = useState("");
   const [cashier, setCashier] = useState("");
+  const [hasActiveCashier, setHasActiveCashier] = useState(false);
   const [pw, setPw] = useState("");
   const [busy, setBusy] = useState<null | "codes" | "pw">(null);
 
@@ -74,7 +77,7 @@ export default function TeamPage() {
           </ol>
         </Card>
 
-        <WaitersCard />
+        <WaitersCard onActiveCashiersChange={setHasActiveCashier} />
 
         <Card title={`${t("kitchenCode")} · ${cashierLabel}`}>
           <form
@@ -92,11 +95,17 @@ export default function TeamPage() {
             ).map(([id, label, value, set, icon]) => {
               const original = (id === "kitchen" ? restaurant?.kitchenCode : restaurant?.cashierCode) ?? "";
               const changed = value !== original;
+              const isDisabledTill = id === "cashier" && hasActiveCashier;
               return (
-              <div key={id}>
-                <label htmlFor={id} className="mb-1.5 flex items-center gap-2 text-[13px] text-s-ink-2">
-                  <Icon name={icon} size={18} className="text-s-accent" />
-                  {label}
+              <div key={id} className={isDisabledTill ? "opacity-55" : ""}>
+                <label htmlFor={id} className="mb-1.5 flex flex-wrap items-center gap-2 text-[13px] text-s-ink-2">
+                  <Icon name={icon} size={18} className={isDisabledTill ? "text-s-ink-3" : "text-s-accent"} />
+                  <span>{label}</span>
+                  {isDisabledTill && (
+                    <span className="rounded-full border border-s-line-strong bg-s-raised px-2 py-0.5 text-[11px] font-medium text-s-ink-3">
+                      {tillDisabledBadge}
+                    </span>
+                  )}
                 </label>
                 <div className="flex gap-2">
                   <input
@@ -105,18 +114,20 @@ export default function TeamPage() {
                     autoComplete="off"
                     spellCheck={false}
                     maxLength={12}
+                    disabled={isDisabledTill}
                     value={value}
                     onChange={(e) => set(e.target.value.toUpperCase())}
                     placeholder=" - "
-                    aria-invalid={!valid(value)}
-                    className={`${field} tabular font-medium aria-[invalid=true]:border-s-danger`}
+                    aria-invalid={!isDisabledTill && !valid(value)}
+                    className={`${field} tabular font-medium aria-[invalid=true]:border-s-danger disabled:cursor-not-allowed disabled:bg-s-raised disabled:text-s-ink-3`}
                   />
-                  {changed && (
+                  {changed && !isDisabledTill && (
                     <SButton onClick={() => set(original)} aria-label={`${t("cancel")}  -  ${label}`} title={`${t("cancel")} (${original || " - "})`}>
                       <Icon name="undo" size={18} />
                     </SButton>
                   )}
                   <SButton
+                    disabled={isDisabledTill}
                     onClick={async () => {
                       if (await confirm({ title: ts("cfGen"), body: ts("cfGenBody"), confirmLabel: ts("cfBtnGen") })) set(randomCode());
                     }}
@@ -124,6 +135,9 @@ export default function TeamPage() {
                     <Icon name="casino" size={18} />
                   </SButton>
                 </div>
+                {isDisabledTill && (
+                  <p className="mt-1.5 text-[12px] text-s-ink-3">{tillDisabledNote}</p>
+                )}
               </div>
               );
             })}

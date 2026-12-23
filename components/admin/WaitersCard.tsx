@@ -29,7 +29,7 @@ const TXT = {
 const randomPin = () => String(Math.floor(1000 + Math.random() * 9000));
 
 /** Personal waiter accounts: name + personal code, with 30-day performance. */
-export default function WaitersCard() {
+export default function WaitersCard({ onActiveCashiersChange }: { onActiveCashiersChange?: (hasActive: boolean) => void } = {}) {
   const { t, price, num } = useAdminT();
   const { t: ts, lang } = useStaffT();
   const x = TXT[lang];
@@ -47,14 +47,20 @@ export default function WaitersCard() {
       const r = await fetch("/api/admin/waiters", { cache: "no-store" });
       if (r.ok) {
         const d = await r.json();
-        setRows(d.staff ?? []);
+        const staffList: Row[] = d.staff ?? [];
+        setRows(staffList);
         setLimit(d.limit ?? 0);
+        onActiveCashiersChange?.(staffList.some((s) => s.active && s.role === "CASHIER"));
       }
-      else setRows([]);
+      else {
+        setRows([]);
+        onActiveCashiersChange?.(false);
+      }
     } catch {
       setRows([]);
+      onActiveCashiersChange?.(false);
     }
-  }, []);
+  }, [onActiveCashiersChange]);
   useEffect(() => {
     load();
   }, [load]);
