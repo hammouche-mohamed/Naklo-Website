@@ -76,8 +76,13 @@ export default function LoginsPage() {
   }, []);
   useEffect(() => {
     loadDevices();
-    const id = setInterval(loadDevices, 60_000);
-    return () => clearInterval(id);
+    const poll = () => document.visibilityState === "visible" && loadDevices();
+    const id = setInterval(poll, 60_000);
+    document.addEventListener("visibilitychange", poll);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", poll);
+    };
   }, [loadDevices]);
 
   const signOut = async (d: Dev | null) => {

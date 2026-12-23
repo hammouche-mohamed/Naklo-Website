@@ -11,55 +11,69 @@ export async function GET(request: NextRequest) {
   }
 
   const encoder = new TextEncoder();
+  const restaurantId = session.restaurantId;
   let stopped = false;
+  let sending = false;
+  let stop = () => {};
   const stream = new ReadableStream({
     start(controller) {
-      const send = async () => {
+      let interval: ReturnType<typeof setInterval> | null = null;
+      let heartbeat: ReturnType<typeof setInterval> | null = null;
+      let onAbort = () => {};
+      const cleanup = () => {
         if (stopped) return;
-        try {
-          const [orders, notifications] = await Promise.all([
-            prisma.order.findMany({
-              where: {
-                restaurantId: session.restaurantId!,
-                OR: [
-                  { status: { in: ["new", "preparing", "ready"] } },
-                  { createdAt: { gte: new Date(Date.now() - 60_000) } },
-                ],
-              },
-              select: { id: true, status: true, updatedAt: true },
-              orderBy: { updatedAt: "desc" },
-              take: 100,
-            }),
-            prisma.notification.findMany({
-              where: {
-                restaurantId: session.restaurantId!,
-                createdAt: { gte: new Date(Date.now() - 60_000) },
-              },
-              select: { id: true, type: true, read: true, createdAt: true },
-              orderBy: { createdAt: "desc" },
-              take: 100,
-            }),
-          ]);
-          controller.enqueue(encoder.encode(`event: naklo\ndata: ${JSON.stringify({ orders, notifications, at: Date.now() })}\n\n`));
-        } catch {
-          controller.enqueue(encoder.encode("event: naklo-error\ndata: {\"error\":\"retry\"}\n\n"));
-        }
-      };
-
-      void send();
-      const interval = setInterval(send, 3000);
-      const heartbeat = setInterval(() => {
-        if (!stopped) controller.enqueue(encoder.encode(": ping\n\n"));
-      }, 15_000);
-
-      request.signal.addEventListener("abort", () => {
         stopped = true;
-        clearInterval(interval);
-        clearInterval(heartbeat);
+        if (interval) clearInterval(interval);
+        if (heartbeat) clearInterval(heartbeat);
+        request.signal.removeEventListener("abort", onAbort);
+      };
+      onAbort = () => {
+        cleanup();
         try {
           controller.close();
         } catch {}
-      }, { once: true });
+      };
+      stop = cleanup;
+
+      const send = async () => {
+        if (stopped || sending) return;
+        sending = true;
+        try {
+          const orders = await prisma.order.findMany({
+            where: {
+              restaurantId,
+              OR: [
+                { status: { in: ["new", "preparing", "ready"] } },
+                { createdAt: { gte: new Date(Date.now() - 60_000) } },
+              ],
+            },
+            select: { id: true, status: true, updatedAt: true },
+            orderBy: { updatedAt: "desc" },
+            take: 100,
+          });
+          if (!stopped) {
+            controller.enqueue(encoder.encode(`event: naklo\ndata: ${JSON.stringify(orders)}\n\n`));
+          }
+        } catch {
+          if (!stopped) controller.enqueue(encoder.encode("event: naklo-error\ndata: {\"error\":\"retry\"}\n\n"));
+        } finally {
+          sending = false;
+        }
+      };
+
+      request.signal.addEventListener("abort", onAbort, { once: true });
+      if (request.signal.aborted) {
+        onAbort();
+        return;
+      }
+      void send();
+      interval = setInterval(send, 3000);
+      heartbeat = setInterval(() => {
+        if (!stopped) controller.enqueue(encoder.encode(": ping\n\n"));
+      }, 15_000);
+    },
+    cancel() {
+      stop();
     },
   });
 

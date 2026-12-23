@@ -51,11 +51,12 @@ export default function KitchenBoardPage() {
 
   useEffect(() => {
     load();
-    const poll = setInterval(() => document.visibilityState === "visible" && load(), 5000);
-    const clock = setInterval(() => tick((n) => n + 1), 20000);
+    const updateClock = () => document.visibilityState === "visible" && tick((n) => n + 1);
+    const clock = setInterval(updateClock, 20000);
+    document.addEventListener("visibilitychange", updateClock);
     return () => {
-      clearInterval(poll);
       clearInterval(clock);
+      document.removeEventListener("visibilitychange", updateClock);
     };
   }, [load]);
 

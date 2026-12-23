@@ -35,8 +35,13 @@ export default function AddressRequestsCard() {
   }, []);
   useEffect(() => {
     load();
-    const id = setInterval(load, 60_000);
-    return () => clearInterval(id);
+    const poll = () => document.visibilityState === "visible" && load();
+    const id = setInterval(poll, 60_000);
+    document.addEventListener("visibilitychange", poll);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", poll);
+    };
   }, [load]);
 
   const decide = async (r: Req, action: "approve" | "reject") => {

@@ -45,11 +45,12 @@ export default function WaiterFloorPage() {
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => d && setMenu(d.categories ?? []))
       .catch(() => {});
-    const poll = setInterval(() => document.visibilityState === "visible" && load(), 5000);
-    const clock = setInterval(() => tick((n) => n + 1), 30000);
+    const updateClock = () => document.visibilityState === "visible" && tick((n) => n + 1);
+    const clock = setInterval(updateClock, 30000);
+    document.addEventListener("visibilitychange", updateClock);
     return () => {
-      clearInterval(poll);
       clearInterval(clock);
+      document.removeEventListener("visibilitychange", updateClock);
     };
   }, [load]);
 

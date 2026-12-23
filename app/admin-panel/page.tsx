@@ -144,8 +144,13 @@ export default function PlatformAdminPage() {
         .then((d) => d?.counts && setSec(d.counts))
         .catch(() => {});
     load();
-    const id = setInterval(load, 60_000);
-    return () => clearInterval(id);
+    const poll = () => document.visibilityState === "visible" && load();
+    const id = setInterval(poll, 60_000);
+    document.addEventListener("visibilitychange", poll);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", poll);
+    };
   }, [me]); // eslint-disable-line react-hooks/exhaustive-deps
   const [query, setQuery] = useState("");
   const [stateFilter, setStateFilter] = useState<"all" | State>("all");
@@ -165,8 +170,13 @@ export default function PlatformAdminPage() {
     if (!can("qr")) return;
     const check = () => fetch("/api/admin-panel/kits", { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).then((d) => d && setKits(d.open)).catch(() => {});
     check();
-    const id = setInterval(check, 60_000);
-    return () => clearInterval(id);
+    const poll = () => document.visibilityState === "visible" && check();
+    const id = setInterval(poll, 60_000);
+    document.addEventListener("visibilitychange", poll);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", poll);
+    };
   }, [me]); // eslint-disable-line react-hooks/exhaustive-deps
   const [unreadMsgs, setUnreadMsgs] = useState(0);
   const [recentErrors, setRecentErrors] = useState(0);
@@ -329,16 +339,64 @@ export default function PlatformAdminPage() {
           </SButton>}
         </div>
 
-        {!data && failed ? (
-          <LoadFailed onRetry={load} />
-        ) : !data ? (
-          <div className="grid gap-3 lg:grid-cols-4" aria-busy="true">
-            {[0, 1, 2, 3].map((i) => (
-              <div key={i} className="h-32 animate-pulse rounded-[16px] bg-s-surface" />
-            ))}
-          </div>
-        ) : (
-          <>
+        <div className={`mt-2 grid gap-6 ${data ? "lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-8" : ""}`}>
+          {data && (
+            <aside className="min-w-0 lg:sticky lg:top-24 lg:self-start">
+              <nav aria-label="Sections">
+                <ul className="no-scrollbar flex gap-1 overflow-x-auto pb-2 lg:max-h-[calc(100vh-7rem)] lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto lg:pb-0">
+                  {([
+                    { value: "dashboard", label: "Tableau de bord", ok: can("money") },
+                    { value: "restaurants", label: "Restaurants", count: data.restaurants.length, ok: can("restaurants") },
+                    { value: "payments", label: "Argent", count: pending.length || undefined, ok: can("money") },
+                    { value: "traffic", label: "Trafic", ok: can("traffic") },
+                    { value: "journal", label: "Journal", ok: can("logs") },
+                    { value: "security", label: "Sécurité", count: sec.open || undefined, ok: can("security") },
+                    { value: "blocked", label: "Blocage", ok: can("blocking") },
+                    { value: "qr", label: "QR codes", count: kits || undefined, ok: can("qr") },
+                    { value: "plans", label: "Offres", count: data.plans.length, ok: isSuper },
+                    { value: "messages", label: "Messages", count: unreadMsgs || undefined, ok: can("support") },
+                    { value: "errors", label: "Erreurs", count: recentErrors || undefined, ok: can("errors") },
+                    { value: "backups", label: "Sauvegardes", ok: isSuper },
+                    { value: "settings", label: "Réglages", ok: isSuper },
+                    { value: "team", label: "Assistants", ok: isSuper },
+                    { value: "account", label: "Mon compte", count: me?.passwordTemp ? 1 : undefined, ok: true },
+                  ] as { value: Tab; label: string; count?: number; ok: boolean }[])
+                    .filter((option) => option.ok)
+                    .map(({ value, label, count }) => {
+                      const active = tab === value;
+                      return (
+                        <li key={value} className="shrink-0 lg:w-full">
+                          <button
+                            type="button"
+                            aria-current={active ? "page" : undefined}
+                            onClick={() => setTab(value)}
+                            className={`flex min-h-11 items-center gap-2 whitespace-nowrap rounded-[10px] border px-3.5 text-[14px] lg:w-full lg:justify-between ${
+                              active
+                                ? "border-s-accent/30 bg-s-accent-soft text-s-accent"
+                                : "border-transparent text-s-ink-3 hover:bg-s-hover hover:text-s-ink-2"
+                            }`}
+                          >
+                            <span>{label}</span>
+                            {typeof count === "number" && <span className="tabular text-[12px]">{count}</span>}
+                          </button>
+                        </li>
+                      );
+                    })}
+                </ul>
+              </nav>
+            </aside>
+          )}
+          <div className="min-w-0">
+            {!data && failed ? (
+              <LoadFailed onRetry={load} />
+            ) : !data ? (
+              <div className="grid gap-3 lg:grid-cols-4" aria-busy="true">
+                {[0, 1, 2, 3].map((i) => (
+                  <div key={i} className="h-32 animate-pulse rounded-[16px] bg-s-surface" />
+                ))}
+              </div>
+            ) : (
+              <>
             {backupWarn && (
               <button type="button" onClick={() => setTab("backups")} className="mb-4 flex w-full items-center gap-3 rounded-[14px] border border-s-accent/50 bg-s-accent-soft p-4 text-start">
                 <Icon name="backup" size={24} className="shrink-0 text-s-accent" />
@@ -365,31 +423,6 @@ export default function PlatformAdminPage() {
               {can("money") && <StatTile label="Paiements à valider" value={String(data.stats.pending)} />}
               <StatTile label="Commandes aujourd’hui" value={String(data.stats.ordersToday)} hint={can("money") ? da(data.stats.gmvToday) : undefined} />
             </div>}
-
-            <div className="mt-8">
-              <Tabs<Tab>
-                label="Sections"
-                value={tab}
-                onChange={setTab}
-                options={([
-                  { value: "dashboard", label: "Tableau de bord", ok: can("money") },
-                  { value: "restaurants", label: "Restaurants", count: data.restaurants.length, ok: can("restaurants") },
-                  { value: "payments", label: "Argent", count: pending.length || undefined, ok: can("money") },
-                  { value: "traffic", label: "Trafic", ok: can("traffic") },
-                  { value: "journal", label: "Journal", ok: can("logs") },
-                  { value: "security", label: "Sécurité", count: sec.open || undefined, ok: can("security") },
-                  { value: "blocked", label: "Blocage", ok: can("blocking") },
-                  { value: "qr", label: "QR codes", count: kits || undefined, ok: can("qr") },
-                  { value: "plans", label: "Offres", count: data.plans.length, ok: isSuper },
-                  { value: "messages", label: "Messages", count: unreadMsgs || undefined, ok: can("support") },
-                  { value: "errors", label: "Erreurs", count: recentErrors || undefined, ok: can("errors") },
-                  { value: "backups", label: "Sauvegardes", ok: isSuper },
-                  { value: "settings", label: "Réglages", ok: isSuper },
-                  { value: "team", label: "Assistants", ok: isSuper },
-                  { value: "account", label: "Mon compte", count: me?.passwordTemp ? 1 : undefined, ok: true },
-                ] as { value: Tab; label: string; count?: number; ok: boolean }[]).filter((o) => o.ok).map(({ ok, ...o }) => { void ok; return o; })}
-              />
-            </div>
 
             {tab === "dashboard" && (
               <DashboardTab onOpenRestaurant={(id) => { const r = data.restaurants.find((x) => x.id === id); if (r) setOpen(r); }} />
@@ -548,8 +581,10 @@ export default function PlatformAdminPage() {
                 </div>
               </section>
             )}
-          </>
-        )}
+              </>
+            )}
+          </div>
+        </div>
       </main>
 
       {/* Restaurant detail */}

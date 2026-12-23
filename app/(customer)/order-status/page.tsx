@@ -42,8 +42,13 @@ function useElapsedMinutes(iso?: string) {
     if (!iso) return;
     const tick = () => setMins(Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60000)));
     tick();
-    const id = setInterval(tick, 15000);
-    return () => clearInterval(id);
+    const updateWhenVisible = () => document.visibilityState === "visible" && tick();
+    const id = setInterval(updateWhenVisible, 15000);
+    document.addEventListener("visibilitychange", updateWhenVisible);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", updateWhenVisible);
+    };
   }, [iso]);
   return mins;
 }

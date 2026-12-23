@@ -40,6 +40,7 @@ function set(next: Trouble) {
 }
 
 let original: typeof fetch;
+let rechecking = false;
 
 /** Is the person still signed in? (a wrong manager password also answers 401/403, which is not the same thing) */
 async function confirmExpiry() {
@@ -57,6 +58,8 @@ async function confirmExpiry() {
 }
 
 async function recheck() {
+  if (rechecking || document.visibilityState !== "visible") return;
+  rechecking = true;
   try {
     const res = await original("/api/auth/session", { cache: "no-store" });
     if (res.status < 500) {
@@ -66,6 +69,8 @@ async function recheck() {
     }
   } catch {
     /* still down */
+  } finally {
+    rechecking = false;
   }
 }
 
@@ -76,6 +81,9 @@ export function installNetWatch() {
   if (installed || typeof window === "undefined") return;
   installed = true;
   original = window.fetch.bind(window);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && trouble === "server") void recheck();
+  });
   window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     let path = "";
     try {

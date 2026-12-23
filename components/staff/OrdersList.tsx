@@ -45,8 +45,6 @@ export default function OrdersList({ mode = "waiter" }: { mode?: "waiter" | "own
 
   useEffect(() => {
     load();
-    const id = setInterval(() => document.visibilityState === "visible" && load(), 5000);
-    return () => clearInterval(id);
   }, [load]);
 
   const groups = useMemo(

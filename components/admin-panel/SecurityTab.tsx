@@ -89,8 +89,13 @@ export default function SecurityTab({ onCounts }: { onCounts: (c: { open: number
   }, [status, qNow, role, onCounts]);
   useEffect(() => {
     load();
-    const id = setInterval(load, 30_000);
-    return () => clearInterval(id);
+    const poll = () => document.visibilityState === "visible" && load();
+    const id = setInterval(poll, 30_000);
+    document.addEventListener("visibilitychange", poll);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", poll);
+    };
   }, [load]);
 
   const run = async (body: Record<string, unknown>, ask?: { title: string; body: string; confirmLabel: string; danger?: boolean }, ok?: string) => {

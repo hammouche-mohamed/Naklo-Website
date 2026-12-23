@@ -39,8 +39,13 @@ export default function KitTasksCard({ onOpen }: { onOpen?: (n: number) => void 
   }, [onOpen]);
   useEffect(() => {
     load();
-    const id = setInterval(load, 60_000);
-    return () => clearInterval(id);
+    const poll = () => document.visibilityState === "visible" && load();
+    const id = setInterval(poll, 60_000);
+    document.addEventListener("visibilitychange", poll);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", poll);
+    };
   }, [load]);
 
   const mark = async (t: Task, action: "done" | "reopen") => {

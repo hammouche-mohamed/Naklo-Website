@@ -57,6 +57,7 @@ const productOf = el => {
   if (!cache.has(url)) cache.set(url, loadProduct(url));
   return cache.get(url);
 };
+const productHandlers = new WeakMap();
 // the frame's own attributes, as mount options
 function optsOf(el) {
   const d = el.dataset, o = { place: placeOf(el), params: json(d.productParams) };
@@ -67,6 +68,33 @@ function optsOf(el) {
   if (d.productFill) o.fill = +d.productFill;
   if (d.productPalette) o.palette = json(d.productPalette);
   return o;
+}
+function unmount(el) {
+  const ctrl = products.get(el);
+  if (!ctrl) return;
+  products.delete(el);
+  claimed.delete(el);
+  watcher?.disconnect();
+  for (const tracked of products.keys()) watcher?.observe(tracked, { attributes: true, attributeFilter: ATTRS });
+  const handler = productHandlers.get(el);
+  if (handler) el.removeEventListener('product:set', handler);
+  productHandlers.delete(el);
+  ctrl.destroy();
+}
+function updateProducts(mutations) {
+  for (const mutation of mutations) {
+    for (const node of mutation.addedNodes) {
+      if (node.nodeType !== 1) continue;
+      if (node.matches('[data-product]') || node.querySelector('[data-product]')) void mountAll(node);
+    }
+  }
+  for (const el of products.keys()) {
+    if (!el.isConnected) unmount(el);
+  }
+}
+if (typeof document !== 'undefined' && document.documentElement && typeof MutationObserver !== 'undefined') {
+  const lifecycle = new MutationObserver(updateProducts);
+  lifecycle.observe(document.documentElement, { childList: true, subtree: true });
 }
 // a changed attribute shows that variant on the mounted frame
 const ATTRS = ['data-product-color', 'data-product-view', 'data-product-scene'];
@@ -85,14 +113,17 @@ function apply(el, d = {}) {
   if (d.scene != null) el.setAttribute('data-product-scene', d.scene);
 }
 export async function mountAll(root = document) {
-  const els = [...root.querySelectorAll('[data-product]')].filter(el => !claimed.has(el));
+  const els = [...(root instanceof Element && root.matches('[data-product]') ? [root] : []), ...root.querySelectorAll('[data-product]')].filter(el => !claimed.has(el));
   els.forEach(el => claimed.add(el));
   await Promise.all(els.map(async el => {
     try {
       const product = await productOf(el);
+      if (!el.isConnected) { claimed.delete(el); return; }
       products.set(el, product.mount(el, optsOf(el)));
       watcher?.observe(el, { attributes: true, attributeFilter: ATTRS });
-      el.addEventListener('product:set', e => { if (e.detail) apply(el, e.detail); });
+      const handler = e => { if (e.detail) apply(el, e.detail); };
+      productHandlers.set(el, handler);
+      el.addEventListener('product:set', handler);
     } catch (e) { console.error('product-render:', el.dataset.product, e); el.dataset.productError = String(e.message || e).split('\n')[0]; }
   }));
   return products;

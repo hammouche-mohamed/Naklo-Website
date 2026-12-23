@@ -2,7 +2,7 @@
    - app files (JS, CSS, fonts, icon font): saved once, served instantly
    - pages and the last menu / tables / kitchen tickets: network first, the saved copy when offline
    - everything else (orders, payments, login...) always goes to the network, never cached */
-const VERSION = "v8";
+const VERSION = "v9";
 const STATIC = `naklo-static-${VERSION}`;
 const PAGES = `naklo-pages-${VERSION}`;
 const DATA = `naklo-data-${VERSION}`;

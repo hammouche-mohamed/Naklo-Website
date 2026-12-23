@@ -542,7 +542,7 @@ export default function AdminShell({ children }: { children: ReactNode }) {
 
   // keep the days left true on a page that stays open for hours: refresh every 10 minutes and whenever the owner comes back to the tab
   useEffect(() => {
-    const id = setInterval(reload, 10 * 60_000);
+    const id = setInterval(() => document.visibilityState === "visible" && reload(), 10 * 60_000);
     const onVisible = () => document.visibilityState === "visible" && reload();
     document.addEventListener("visibilitychange", onVisible);
     return () => {
