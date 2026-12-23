@@ -77,6 +77,24 @@ interface Overview {
 }
 type Tab = "dashboard" | "restaurants" | "payments" | "traffic" | "journal" | "security" | "blocked" | "qr" | "plans" | "messages" | "errors" | "backups" | "settings" | "team" | "account";
 
+const TAB_ICONS: Record<Tab, string> = {
+  dashboard: "space_dashboard",
+  restaurants: "storefront",
+  payments: "payments",
+  traffic: "monitoring",
+  journal: "history",
+  security: "verified_user",
+  blocked: "block",
+  qr: "qr_code_2",
+  plans: "redeem",
+  messages: "support_agent",
+  errors: "error",
+  backups: "backup",
+  settings: "tune",
+  team: "groups",
+  account: "account_circle",
+};
+
 const da = (n: number) => `${new Intl.NumberFormat("fr-DZ", { numberingSystem: "latn" }).format(n)} DA`;
 const day = (iso: string | null) => (iso ? new Intl.DateTimeFormat("fr-DZ", { day: "numeric", month: "short", year: "numeric", numberingSystem: "latn" }).format(new Date(iso)) : " - ");
 const STATE: Record<State, { label: string; cls: string }> = {
@@ -339,11 +357,12 @@ export default function PlatformAdminPage() {
           </SButton>}
         </div>
 
-        <div className={`mt-2 grid gap-6 ${data ? "lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-8" : ""}`}>
+        <div className={`mt-2 grid gap-6 ${data ? "md:grid-cols-[13.5rem_minmax(0,1fr)] md:gap-7 xl:grid-cols-[14.5rem_minmax(0,1fr)] xl:gap-8" : ""}`}>
           {data && (
-            <aside className="min-w-0 lg:sticky lg:top-24 lg:self-start">
-              <nav aria-label="Sections">
-                <ul className="no-scrollbar flex gap-1 overflow-x-auto pb-2 lg:max-h-[calc(100vh-7rem)] lg:flex-col lg:overflow-x-hidden lg:overflow-y-auto lg:pb-0">
+            <aside className="min-w-0 md:sticky md:top-24 md:self-start">
+              <nav aria-label="Sections" className="md:rounded-[14px] md:border md:border-s-line md:bg-s-raised md:p-2">
+                <p className="s-label hidden px-3 pb-2 pt-1 text-s-ink-3 md:block">Navigation</p>
+                <ul className="no-scrollbar flex gap-1 overflow-x-auto pb-2 md:max-h-[calc(100vh-10rem)] md:flex-col md:overflow-x-hidden md:overflow-y-auto md:pb-0">
                   {([
                     { value: "dashboard", label: "Tableau de bord", ok: can("money") },
                     { value: "restaurants", label: "Restaurants", count: data.restaurants.length, ok: can("restaurants") },
@@ -365,19 +384,20 @@ export default function PlatformAdminPage() {
                     .map(({ value, label, count }) => {
                       const active = tab === value;
                       return (
-                        <li key={value} className="shrink-0 lg:w-full">
+                        <li key={value} className="shrink-0 md:w-full">
                           <button
                             type="button"
                             aria-current={active ? "page" : undefined}
                             onClick={() => setTab(value)}
-                            className={`flex min-h-11 items-center gap-2 whitespace-nowrap rounded-[10px] border px-3.5 text-[14px] lg:w-full lg:justify-between ${
+                            className={`relative flex min-h-11 items-center gap-2 whitespace-nowrap rounded-[10px] border px-3.5 text-[14px] md:w-full md:justify-start ${
                               active
                                 ? "border-s-accent/30 bg-s-accent-soft text-s-accent"
                                 : "border-transparent text-s-ink-3 hover:bg-s-hover hover:text-s-ink-2"
                             }`}
                           >
-                            <span>{label}</span>
-                            {typeof count === "number" && <span className="tabular text-[12px]">{count}</span>}
+                            <Icon name={TAB_ICONS[value]} size={18} fill={active} className="hidden shrink-0 md:inline-flex" />
+                            <span className="min-w-0 flex-1 md:text-start">{label}</span>
+                            {typeof count === "number" && <span className="tabular rounded-full bg-s-surface px-1.5 py-0.5 text-[11px] text-s-ink-3">{count}</span>}
                           </button>
                         </li>
                       );
