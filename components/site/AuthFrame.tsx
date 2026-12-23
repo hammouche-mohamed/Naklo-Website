@@ -9,11 +9,26 @@ import { useAuthT } from "@/lib/site/auth-i18n";
 import type { StaffLang } from "@/lib/staff/i18n";
 
 /** Split layout for login / access pages: atmosphere photo + quiet form column. */
-export default function AuthFrame({ children, image = true }: { children: ReactNode; image?: boolean }) {
+export default function AuthFrame({
+  children,
+  image = true,
+  wide = false,
+}: {
+  children: ReactNode;
+  image?: boolean;
+  wide?: boolean;
+}) {
   const { t, dir, lang, setLang } = useAuthT();
   return (
-    <div dir={dir} className="staff grid min-h-dvh lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-      <div className="flex min-h-dvh flex-col px-6 py-6 sm:px-10">
+    <div
+      dir={dir}
+      className={
+        image
+          ? "staff grid min-h-dvh lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]"
+          : "staff flex min-h-dvh w-full flex-col"
+      }
+    >
+      <div className="flex min-h-dvh w-full flex-col px-6 py-6 sm:px-10">
         <div className="flex items-center justify-between">
           <Link href="/" aria-label="Naklo" className="block">
             <span className="block sm:hidden">
@@ -41,7 +56,9 @@ export default function AuthFrame({ children, image = true }: { children: ReactN
           </div>
         </div>
         <div className="flex flex-1 items-center justify-center py-10">
-          <div className="w-full max-w-[26rem]"><div className="a-rise">{children}</div></div>
+          <div className={`w-full ${wide ? "max-w-[44rem]" : "max-w-[26rem]"}`}>
+            <div className="a-rise">{children}</div>
+          </div>
         </div>
         <Link href="/" className="inline-flex min-h-10 items-center gap-1.5 self-start text-[13px] text-s-ink-3 hover:text-s-ink">
           <Icon name="arrow_back" size={16} className="rtl:rotate-180" />

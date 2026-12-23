@@ -41,7 +41,7 @@ export default function SelectRolePage() {
     try {
       const stored = sessionStorage.getItem("naklo_signup_credentials");
       if (stored) setCredentials(JSON.parse(stored));
-    } catch {}
+    } catch { }
   }, [router]);
 
   const copyCredential = async (value: string, key: string) => {
@@ -49,13 +49,13 @@ export default function SelectRolePage() {
       await navigator.clipboard.writeText(value);
       setCopied(key);
       window.setTimeout(() => setCopied(""), 1800);
-    } catch {}
+    } catch { }
   };
 
   const finishCredentialReveal = () => {
     try {
       sessionStorage.removeItem("naklo_signup_credentials");
-    } catch {}
+    } catch { }
     setCredentials(null);
   };
 
@@ -113,60 +113,77 @@ export default function SelectRolePage() {
   const accountMode = (picked === "WAITER" || picked === "CASHIER") && accounts.length > 0;
 
   const logout = async () => {
-    await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+    await fetch("/api/auth/logout", { method: "POST" }).catch(() => { });
     router.replace("/login");
   };
 
   const current = ROLES.find((r) => r.role === picked);
 
   return (
-    <AuthFrame image={false}>
-      <h1 className="font-dish text-[44px] leading-none">{t("chooseStation")}</h1>
-      <p className="mt-3 text-[15px] text-s-ink-2">{session ? t("chooseSub", { name: session.name }) : "…"}</p>
+    <AuthFrame image={false} wide>
+      <div className="text-center">
+        <h1 className="font-dish text-[44px] leading-none sm:text-[52px]">{t("chooseStation")}</h1>
+        <p className="mt-3 text-[15px] text-s-ink-2">{session ? t("chooseSub", { name: session.name }) : "…"}</p>
+      </div>
       {error && !picked && (
-        <p role="alert" className="mt-4 flex items-center gap-2 text-[14px] text-s-danger">
+        <p role="alert" className="mt-4 flex items-center justify-center gap-2 text-[14px] text-s-danger">
           <Icon name="error" size={18} />
           {error}
         </p>
       )}
 
       {adminReset ? (
-        <div className="mt-8">
+        <div className="mx-auto mt-8 max-w-[28rem]">
           <ResetFlow mode="admin" onBack={() => setAdminReset(false)} />
         </div>
       ) : credentials ? (
-        <section className="g-rise mt-8 rounded-[16px] border border-s-accent/30 bg-s-raised p-5" aria-labelledby="signup-credentials-title">
-          <p id="signup-credentials-title" className="font-dish text-[28px] leading-tight">{t("credentialsTitle")}</p>
-          <p className="mt-2 text-[13px] leading-relaxed text-s-ink-3">{t("credentialsHint")}</p>
-          <div className="mt-5 grid gap-2.5 sm:grid-cols-2">
+        <section
+          className="g-rise mx-auto mt-8 w-full rounded-[20px] border border-s-accent/30 bg-s-raised p-6 sm:p-8"
+          aria-labelledby="signup-credentials-title"
+        >
+          <p id="signup-credentials-title" className="font-dish text-[30px] leading-tight">{t("credentialsTitle")}</p>
+          <p className="mt-2 text-[14px] leading-relaxed text-s-ink-3">{t("credentialsHint")}</p>
+          <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
             {([
               ["kitchenCode", t("kitchenCodeL"), credentials.kitchenCode],
               ["waiterCode", t("waiterCodeL"), credentials.waiterCode],
               ["cashierCode", t("cashierCodeL"), credentials.cashierCode],
               ["managementPassword", t("ownerPwL"), credentials.managementPassword],
-            ] as const).map(([key, label, value]) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => copyCredential(value, key)}
-                className="flex min-h-[72px] items-center justify-between gap-3 rounded-[12px] border border-s-line bg-s-surface px-4 py-3 text-start transition-colors hover:border-s-accent"
-              >
-                <span>
-                  <span className="block text-[12px] text-s-ink-3">{label}</span>
-                  <span className="mt-1 block font-mono text-[16px] font-semibold tracking-[0.12em] text-s-ink">{value}</span>
-                </span>
-                <Icon name={copied === key ? "check" : "content_copy"} size={18} className="shrink-0 text-s-accent" />
-              </button>
-            ))}
+            ] as const).map(([key, label, value]) => {
+              const isPassword = key === "managementPassword";
+              const isCopied = copied === key;
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => copyCredential(value, key)}
+                  className={`flex min-h-[76px] w-full min-w-0 items-center justify-between gap-3 rounded-[12px] border px-4 py-3 text-start transition-colors hover:border-s-accent ${isPassword ? "sm:col-span-3" : ""
+                    } ${isCopied ? "border-s-accent bg-s-accent-soft/40" : "border-s-line bg-s-surface"
+                    }`}
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[12px] text-s-ink-3">{label}</span>
+                    <span
+                      dir="ltr"
+                      className={`mt-1 block break-all font-mono font-semibold text-s-ink rtl:text-end ${isPassword ? "text-[16px] tracking-[0.04em]" : "text-[15px] tracking-[0.1em]"
+                        }`}
+                    >
+                      {value}
+                    </span>
+                  </span>
+                  <Icon name={isCopied ? "check" : "content_copy"} size={18} className="shrink-0 text-s-accent" />
+                </button>
+              );
+            })}
           </div>
-          <SButton type="button" variant="primary" className="mt-5 w-full" onClick={finishCredentialReveal}>
+          <SButton type="button" variant="primary" size="lg" className="mt-6 w-full" onClick={finishCredentialReveal}>
             {t("credentialsContinue")}
           </SButton>
         </section>
       ) : accountMode && !account ? (
-        <div className="g-rise mt-8">
-          <p className="font-dish text-[28px] leading-none">{t("whoAreYou")}</p>
-          <ul className="mt-5 grid gap-2.5 sm:grid-cols-2">
+        <div className="g-rise mx-auto mt-8 max-w-[36rem]">
+          <p className="font-dish text-center text-[28px] leading-none">{t("whoAreYou")}</p>
+          <ul className="mt-5 grid gap-3 sm:grid-cols-2">
             {accounts.map((a) => (
               <li key={a.id}>
                 <button
@@ -184,54 +201,56 @@ export default function SelectRolePage() {
               </li>
             ))}
           </ul>
-          <SButton className="mt-5" onClick={() => { setPicked(null); setAccounts([]); }}>
-            {t("cancel")}
-          </SButton>
+          <div className="mt-5 flex justify-center">
+            <SButton onClick={() => { setPicked(null); setAccounts([]); }}>
+              {t("cancel")}
+            </SButton>
+          </div>
         </div>
       ) : !current ? (
-        <ul className="mt-8 flex flex-col gap-3">
+        <ul className="mt-8 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
           {ROLES.map((r) => (
-            <li key={r.role}>
+            <li key={r.role} className="min-w-0">
               <button
                 type="button"
                 onClick={() => start(r.role)}
                 disabled={busy || !session}
-                className="group flex w-full items-center gap-4 rounded-[14px] border border-s-line bg-s-surface p-4 text-start transition-colors hover:border-s-line-strong hover:bg-s-raised disabled:opacity-60"
+                className="group flex h-full w-full items-center gap-4 rounded-[16px] border border-s-line bg-s-surface p-5 text-start transition-colors hover:border-s-line-strong hover:bg-s-raised disabled:opacity-60"
               >
                 <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-s-accent-soft text-s-accent">
                   <Icon name={r.icon} size={24} />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="font-dish block text-[24px] leading-tight">{t(r.title)}</span>
-                  <span className="block text-[13px] text-s-ink-3">{t(r.desc)}</span>
+                  <span className="font-dish block text-[26px] leading-tight">{t(r.title)}</span>
+                  <span className="mt-0.5 block text-[13px] text-s-ink-3">{t(r.desc)}</span>
                 </span>
-                <Icon name="arrow_forward" size={20} className="text-s-ink-3 transition-transform group-hover:translate-x-0.5 rtl:rotate-180" />
+                <Icon name="arrow_forward" size={20} className="shrink-0 text-s-ink-3 transition-transform group-hover:translate-x-0.5 rtl:rotate-180" />
               </button>
             </li>
           ))}
           {session?.restaurantSlug && (
-            <li>
+            <li className="min-w-0 sm:col-span-2">
               <a
                 href={`/Rpublicsharelink/${session.restaurantSlug}`}
                 target="_blank"
                 rel="noreferrer"
-                className="flex w-full items-center gap-4 rounded-[14px] border border-dashed border-s-line p-4 text-start transition-colors hover:bg-s-hover"
+                className="flex w-full items-center gap-4 rounded-[16px] border border-dashed border-s-line px-5 py-4 text-start transition-colors hover:bg-s-hover"
               >
                 <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full border border-s-line text-s-ink-2">
                   <Icon name="visibility" size={22} />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="font-dish block text-[22px] leading-tight">{t("preview")}</span>
+                  <span className="font-dish block text-[23px] leading-tight">{t("preview")}</span>
                   <span className="block text-[13px] text-s-ink-3">{t("previewDesc")}</span>
                 </span>
-                <Icon name="open_in_new" size={18} className="text-s-ink-3" />
+                <Icon name="open_in_new" size={18} className="shrink-0 text-s-ink-3" />
               </a>
             </li>
           )}
         </ul>
       ) : (
         <form
-          className="g-rise mt-8 rounded-[16px] border border-s-line bg-s-surface p-5"
+          className="g-rise mx-auto mt-8 max-w-[28rem] rounded-[16px] border border-s-line bg-s-surface p-6"
           onSubmit={(e) => {
             e.preventDefault();
             if (secret) choose(current.role, secret, account?.id);
@@ -292,10 +311,12 @@ export default function SelectRolePage() {
         </form>
       )}
 
-      <button type="button" onClick={logout} className="mt-8 inline-flex items-center gap-1.5 text-[13px] text-s-ink-3 hover:text-s-ink">
-        <Icon name="logout" size={16} />
-        {t("logout")}
-      </button>
+      <div className="mt-8 flex justify-center">
+        <button type="button" onClick={logout} className="inline-flex items-center gap-1.5 text-[13px] text-s-ink-3 hover:text-s-ink">
+          <Icon name="logout" size={16} />
+          {t("logout")}
+        </button>
+      </div>
     </AuthFrame>
   );
 }
