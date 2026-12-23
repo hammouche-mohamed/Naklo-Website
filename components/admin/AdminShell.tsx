@@ -232,7 +232,7 @@ function Notifications({ onClose }: { onClose: () => void }) {
   );
 }
 
-function TopBar({ onMenu }: { onMenu: () => void }) {
+function TopBar() {
   const router = useRouter();
   const { t, lang, setLang } = useAdminT();
   const { unread } = useAlerts();
@@ -262,9 +262,6 @@ function TopBar({ onMenu }: { onMenu: () => void }) {
 
   return (
     <header className="sticky top-0 z-30 flex h-16 items-center gap-2 border-b border-s-line bg-s-bg/90 px-4 backdrop-blur-xl md:px-8">
-      <button type="button" onClick={onMenu} aria-label={t("openMenu")} className={`${iconBtn} shrink-0 lg:hidden`}>
-        <Icon name="menu" size={22} />
-      </button>
       <LogoFull height={40} taglineFromSm className="lg:hidden" />
       <div className="ms-auto flex items-center gap-1">
         <Link href="/select-role" className={`${iconBtn} hidden sm:grid`} aria-label={t("switchRole")} title={t("switchRole")}>
@@ -513,7 +510,7 @@ function RenewalPopup() {
 }
 
 export default function AdminShell({ children }: { children: ReactNode }) {
-  const { dir } = useAdminT();
+  const { dir, t } = useAdminT();
   const [restaurant, setRestaurant] = useState<AdminRestaurant | null>(null);
   const [sub, setSub] = useState<SubInfo | null>(null);
   const [failed, setFailed] = useState(false);
@@ -553,18 +550,51 @@ export default function AdminShell({ children }: { children: ReactNode }) {
 
   useEffect(() => setDrawer(false), [pathname]);
 
+  useEffect(() => {
+    if (!drawer) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setDrawer(false);
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [drawer]);
+
   return (
     <AdminCtx.Provider value={{ restaurant, sub, reload, failed }}>
       <AlertsProvider role="OWNER">
         <div dir={dir} className="staff flex min-h-dvh">
-          <aside className="sticky top-0 hidden h-dvh w-[260px] shrink-0 border-e border-s-line bg-s-bg lg:block print:hidden">
-            <Sidebar />
+          <aside className="sticky top-0 h-dvh w-14 shrink-0 border-e border-s-line bg-s-bg print:hidden lg:w-[260px]">
+            <div className="flex h-full flex-col items-center gap-2 py-3 lg:hidden">
+              <Link href="/dashboard" aria-label={t("dashboard")} className="grid h-10 w-10 place-items-center rounded-[10px] hover:bg-s-hover">
+                <img src="/brand/naklo-icon.png" alt="" width={30} height={27} className="block" />
+              </Link>
+              <button
+                type="button"
+                onClick={() => setDrawer(true)}
+                aria-label={t("openMenu")}
+                aria-expanded={drawer}
+                aria-controls="admin-mobile-nav"
+                className="grid h-10 w-10 place-items-center rounded-[10px] text-s-ink-3 hover:bg-s-hover hover:text-s-ink"
+              >
+                <span aria-hidden="true" className="flex flex-col gap-[3px]">
+                  <span className="h-1 w-1 rounded-full bg-current" />
+                  <span className="h-1 w-1 rounded-full bg-current" />
+                  <span className="h-1 w-1 rounded-full bg-current" />
+                </span>
+              </button>
+            </div>
+            <div className="hidden h-full lg:block">
+              <Sidebar />
+            </div>
           </aside>
 
           {drawer && (
             <div className="fixed inset-0 z-[60] lg:hidden">
               <div className="g-fade-in absolute inset-0 bg-black/50" onClick={() => setDrawer(false)} aria-hidden="true" />
-              <div className="g-fade-in absolute inset-y-0 start-0 w-[280px] border-e border-s-line bg-s-bg">
+              <div id="admin-mobile-nav" role="dialog" aria-modal="true" aria-label={t("openMenu")} className="g-fade-in absolute inset-y-0 start-0 w-[280px] border-e border-s-line bg-s-bg">
+                <button type="button" onClick={() => setDrawer(false)} aria-label={t("close")} className="absolute end-3 top-3 z-10 grid h-10 w-10 place-items-center rounded-[10px] text-s-ink-3 hover:bg-s-hover hover:text-s-ink">
+                  <Icon name="close" size={20} />
+                </button>
                 <Sidebar onNavigate={() => setDrawer(false)} />
               </div>
             </div>
@@ -572,7 +602,7 @@ export default function AdminShell({ children }: { children: ReactNode }) {
 
           <div className="flex min-w-0 flex-1 flex-col">
             <div className="print:hidden">
-              <TopBar onMenu={() => setDrawer(true)} />
+              <TopBar />
               <ConnectionBanner />
             <TempAccessBanner />
             <SubBanner />

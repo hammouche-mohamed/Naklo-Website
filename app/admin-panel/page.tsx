@@ -665,6 +665,26 @@ export default function PlatformAdminPage() {
                   ))}
                 </div>
               </div>
+
+              <div>
+                <p className="s-label mb-2 text-s-ink-3">Retirer des jours</p>
+                <div className="flex flex-wrap gap-2">
+                  {[7, 14, 30].map((n) => (
+                    <SButton
+                      key={n}
+                      disabled={busy || !open.sub.endDate}
+                      onClick={() => call(`/api/admin-panel/restaurants/${open.id}`, "PATCH", { reduceDays: n }, {
+                        title: `Retirer ${n} jours ?`,
+                        body: "La date de fin sera avancée de ce nombre de jours. Si elle devient passée, l’accès au restaurant sera désactivé.",
+                        confirmLabel: "Retirer",
+                        danger: true,
+                      })}
+                    >
+                      − {n} j
+                    </SButton>
+                  ))}
+                </div>
+              </div>
               </>)}
 
               {can("restaurants_edit") && (

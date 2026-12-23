@@ -9,11 +9,13 @@ import { addMonths } from "@/lib/subscription";
 import { tempPassword } from "@/lib/credentials";
 import { revokeSessions } from "@/lib/sessions";
 
+const DAY = 86_400_000;
+
 /**
  * Platform admin actions on one restaurant:
- *  { name, plan, active }            edit
- *  { extendMonths: n } / { endDate }  extend or set the paid-until date (re-enables access)
- *  { resetPassword: true }           new owner password, returned once
+ *  { name, plan, active }                edit
+ *  { extendMonths: n } / { extendDays: n } / { reduceDays: n } / { endDate }  adjust the paid-until date
+ *  { resetPassword: true }               new owner password, returned once
  */
 export async function PATCH(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   // any platform user may reach this; each FIELD then needs its own permission
@@ -27,7 +29,7 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     if (
       ((body.name !== undefined || body.active !== undefined || body.billingEmail !== undefined) && denied("restaurants_edit")) ||
       (body.plan !== undefined && denied("money")) ||
-      ((body.extendMonths !== undefined || body.extendDays !== undefined || body.endDate !== undefined) && denied("grants")) ||
+      ((body.extendMonths !== undefined || body.extendDays !== undefined || body.reduceDays !== undefined || body.endDate !== undefined) && denied("grants")) ||
       (body.resetPassword && denied("restaurants_access"))
     ) return NextResponse.json({ error: "Your account is not allowed to do this.", code: "RMG-032" }, { status: 403 });
     const r = await prisma.restaurant.findUnique({ where: { id }, include: { users: { where: { role: "RESTAURANT_OWNER" } } } });
@@ -52,13 +54,21 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
 
     let newEnd: Date | null = null;
     const now = new Date();
+    const reduceDays = body.reduceDays === undefined ? undefined : Number(body.reduceDays);
+    if (
+      reduceDays !== undefined &&
+      (!Number.isInteger(reduceDays) || reduceDays < 1 || reduceDays > 365 || body.extendMonths !== undefined || body.extendDays !== undefined || body.endDate !== undefined)
+    ) return NextResponse.json({ error: "Choose a valid number of days to remove.", code: "RMG-033" }, { status: 400 });
     if (Number(body.extendMonths) > 0) {
       const base = r.subscriptionEndDate && r.subscriptionEndDate > now ? r.subscriptionEndDate : now;
       newEnd = addMonths(base, Math.min(24, Math.round(Number(body.extendMonths))));
     } else if (Number(body.extendDays) > 0) {
       // a longer free trial for this restaurant only (the default stays in the platform settings)
       const base = r.subscriptionEndDate && r.subscriptionEndDate > now ? r.subscriptionEndDate : now;
-      newEnd = new Date(base.getTime() + Math.min(365, Math.round(Number(body.extendDays))) * 86_400_000);
+      newEnd = new Date(base.getTime() + Math.min(365, Math.round(Number(body.extendDays))) * DAY);
+    } else if (reduceDays !== undefined) {
+      if (!r.subscriptionEndDate) return NextResponse.json({ error: "This restaurant has no end date to reduce.", code: "RMG-034" }, { status: 400 });
+      newEnd = new Date(r.subscriptionEndDate.getTime() - reduceDays * DAY);
     } else if (typeof body.endDate === "string" && body.endDate) {
       newEnd = new Date(`${body.endDate}T23:59:59`);
     }
@@ -94,12 +104,12 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
       await prisma.subscriptionHistory.create({
         data: {
           restaurantId: id,
-          action: data.plan && data.plan !== r.plan ? (newEnd ? "UPGRADE" : "PLAN_CHANGED") : "RENEW",
+          action: data.plan && data.plan !== r.plan ? (newEnd ? "UPGRADE" : "PLAN_CHANGED") : reduceDays !== undefined ? "ADJUSTMENT" : "RENEW",
           fromTier: r.plan,
           toTier: (data.plan as string) ?? r.plan,
           startDate: now,
           endDate: newEnd,
-          notes: "Set by platform admin",
+          notes: reduceDays !== undefined ? `Reduced by ${reduceDays} day(s) by platform admin` : "Set by platform admin",
         },
       });
     }

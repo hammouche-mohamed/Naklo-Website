@@ -345,7 +345,7 @@ model SubscriptionHistory {
   restaurant   Restaurant @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
   restaurantId String
 
-  action         String // UPGRADE | DOWNGRADE | RENEW | EXPIRED | REACTIVATED | TRIAL_STARTED
+  action         String // UPGRADE | DOWNGRADE | RENEW | EXPIRED | REACTIVATED | TRIAL_STARTED | ADJUSTMENT
   fromTier       String? // Previous tier (null for first subscription)
   toTier         String // New tier (BASIC | MID | ADVANCED)
   amountPaid     Int? // Amount paid for this action (in currency units)
