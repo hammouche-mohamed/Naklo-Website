@@ -20,6 +20,15 @@ const TXT = {
     pending: "Demande en attente", cancel: "Annuler la demande", cfCancel: "Annuler votre demande ?", cfCancelBtn: "Annuler la demande", canceled: "Demande annulée",
     approved: "Dernière demande acceptée", rejected: "Dernière demande refusée", reasonShort: "Quelques mots suffisent",
     contact: "Ce nom ne peut pas être pris. Quelqu'un d'autre l'a peut-être pris avant vous : contactez-nous et nous vérifions.", contactBtn: "Nous contacter",
+    appealBtn: "Déposer une réclamation",
+    appealIntro: "Vous êtes le vrai propriétaire de ce nom ? Expliquez-nous (ville, téléphone, lien Instagram / Google Maps ou registre de commerce) pour que notre équipe vérifie.",
+    appealPlaceholder: "Ex. : Mon restaurant existe depuis 2019 à Alger, Instagram @..., téléphone...",
+    appealSend: "Envoyer la réclamation",
+    appealSent: "Réclamation envoyée. Notre équipe vérifie et vous répondra dans Support.",
+    appealView: "Voir mes messages",
+    appealCancel: "Annuler",
+    appealMin: "Ajoutez quelques détails (au moins 10 caractères).",
+    appealSubject: "Réclamation d'adresse",
     releaseAt: "Votre essai est terminé. Vous gardez cette adresse jusqu'au {d}. Après cette date elle ne sera plus à vous : abonnez-vous avant.", released: "Votre ancienne adresse a été libérée. Dès que vous vous abonnez, vous pourrez en choisir une nouvelle ici.",
   },
   en: {
@@ -35,6 +44,15 @@ const TXT = {
     pending: "Request waiting", cancel: "Cancel the request", cfCancel: "Cancel your request?", cfCancelBtn: "Cancel the request", canceled: "Request canceled",
     approved: "Last request approved", rejected: "Last request declined", reasonShort: "A few words are enough",
     contact: "This name cannot be taken. Someone else may have taken it before you: contact us and we will check.", contactBtn: "Contact us",
+    appealBtn: "Submit an appeal",
+    appealIntro: "Are you the real owner of this name? Share details (city, phone, Instagram / Google Maps link, or business registration) so our team can verify.",
+    appealPlaceholder: "e.g. Restaurant open since 2019 in Algiers, Instagram @..., phone...",
+    appealSend: "Send appeal",
+    appealSent: "Appeal submitted. Our team will verify and reply to you in Support.",
+    appealView: "View my messages",
+    appealCancel: "Cancel",
+    appealMin: "Please add a few details (at least 10 characters).",
+    appealSubject: "Address appeal",
     releaseAt: "Your trial is over. You keep this address until {d}. After that date it is no longer yours: subscribe before then.", released: "Your old address was released. As soon as you subscribe you can choose a new one here.",
   },
   ar: {
@@ -50,6 +68,15 @@ const TXT = {
     pending: "طلب قيد الانتظار", cancel: "إلغاء الطلب", cfCancel: "إلغاء طلبك؟", cfCancelBtn: "إلغاء الطلب", canceled: "تم إلغاء الطلب",
     approved: "آخر طلب: مقبول", rejected: "آخر طلب: مرفوض", reasonShort: "بضع كلمات تكفي",
     contact: "لا يمكن أخذ هذا الاسم. ربما أخذه شخص آخر قبلك: تواصل معنا وسنتحقق.", contactBtn: "تواصل معنا",
+    appealBtn: "تقديم اعتراض",
+    appealIntro: "هل أنت المالك الحقيقي لهذا الاسم؟ أرسل بعض التفاصيل (المدينة، الهاتف، رابط إنستغرام / خرائط جوجل، أو السجل التجاري) ليتمكن فريقنا من التحقق.",
+    appealPlaceholder: "مثال: المطعم مفتوح منذ 2019 في الجزائر العاصمة، إنستغرام @...، الهاتف...",
+    appealSend: "إرسال الاعتراض",
+    appealSent: "تم إرسال الاعتراض. سيتحقق فريقنا ويرد عليك في صفحة الدعم.",
+    appealView: "عرض رسائلي",
+    appealCancel: "إلغاء",
+    appealMin: "يرجى إضافة بعض التفاصيل (10 أحرف على الأقل).",
+    appealSubject: "اعتراض على عنوان",
     releaseAt: "انتهت تجربتك المجانية. تحتفظ بهذا العنوان حتى {d}. بعد هذا التاريخ لن يكون لك: اشترك قبل ذلك.", released: "تم تحرير عنوانك القديم. بمجرد اشتراكك يمكنك اختيار عنوان جديد هنا.",
   },
 } as const;
@@ -80,6 +107,9 @@ export default function AddressCard() {
   const [reason, setReason] = useState("");
   const [state, setState] = useState<Check>("");
   const [busy, setBusy] = useState(false);
+  const [appealOpen, setAppealOpen] = useState(false);
+  const [appealDetails, setAppealDetails] = useState("");
+  const [appealSentFor, setAppealSentFor] = useState("");
   const seq = useRef(0);
 
   const load = () =>
@@ -124,23 +154,93 @@ export default function AddressCard() {
     } else toast.show(d.error ?? "Error", "error");
   };
 
+  const submitAppeal = async () => {
+    const disputed = name.trim().toLowerCase();
+    const details = appealDetails.trim();
+    if (!info || !disputed || details.length < 10) {
+      toast.show(t.appealMin, "error");
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await fetch("/api/admin/support", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          subject: `${t.appealSubject} : ${disputed}.${info.root}`,
+          body: `Disputed address: ${disputed}.${info.root}\nCurrent address: ${info.slug}.${info.root}\n\n${details}`,
+        }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(d.error || "Error");
+      setAppealSentFor(disputed);
+      setAppealOpen(false);
+      setAppealDetails("");
+      toast.show(t.appealSent);
+    } catch (e) {
+      toast.show(e instanceof Error ? e.message : "Error", "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const disputedName = name.trim().toLowerCase();
   const msg = state === "ok" ? t.ok : state ? t[state] : "";
   const nameRow = (
     <>
       <div className="flex items-center gap-2" dir="ltr">
-        <input name="subdomain" value={name} onChange={(e) => setName(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))} maxLength={30} autoComplete="off" spellCheck={false} placeholder={info.mode === "locked" ? t.newName : info.slug} aria-label={t.newName} className={input} />
+        <input name="subdomain" value={name} onChange={(e) => { setName(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "")); setAppealOpen(false); }} maxLength={30} autoComplete="off" spellCheck={false} placeholder={info.mode === "locked" ? t.newName : info.slug} aria-label={t.newName} className={input} />
         <span className="shrink-0 text-[15px] text-s-ink-3">.{info.root}</span>
       </div>
       <span className={`text-[13px] ${state === "ok" ? "text-s-free" : state ? "text-s-danger" : "text-s-ink-3"}`} role="status">
         {msg || t.rules}
       </span>
-      {(state === "taken" || state === "reserved") && (
+      {state === "reserved" && (
         <p className="rounded-[10px] bg-s-raised px-3 py-2 text-[13px] text-s-ink-2">
           {t.contact}{" "}
           <a href="/support" className="font-medium text-s-accent underline">
             {t.contactBtn}
           </a>
         </p>
+      )}
+      {state === "taken" && (
+        <div className="rounded-[12px] border border-s-accent/30 bg-s-raised p-3.5 text-[13px] text-s-ink-2">
+          {appealSentFor === disputedName ? (
+            <p className="text-s-free">
+              {t.appealSent}{" "}
+              <a href="/support" className="font-medium text-s-accent underline">
+                {t.appealView}
+              </a>
+            </p>
+          ) : !appealOpen ? (
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <p className="min-w-0 flex-1">{t.contact}</p>
+              <SButton size="sm" variant="ghost" onClick={() => setAppealOpen(true)}>
+                {t.appealBtn}
+              </SButton>
+            </div>
+          ) : (
+            <div className="flex flex-col gap-2.5">
+              <p>{t.appealIntro}</p>
+              <textarea
+                value={appealDetails}
+                onChange={(e) => setAppealDetails(e.target.value)}
+                maxLength={1000}
+                rows={3}
+                placeholder={t.appealPlaceholder}
+                className="w-full rounded-[10px] border border-s-line bg-s-bg px-3 py-2 text-[14px] text-s-ink focus:border-s-accent focus:outline-none"
+              />
+              <div className="flex flex-wrap justify-end gap-2">
+                <SButton size="sm" onClick={() => setAppealOpen(false)} disabled={busy}>
+                  {t.appealCancel}
+                </SButton>
+                <SButton size="sm" variant="primary" onClick={submitAppeal} disabled={busy || appealDetails.trim().length < 10}>
+                  {t.appealSend}
+                </SButton>
+              </div>
+            </div>
+          )}
+        </div>
       )}
     </>
   );

@@ -12,6 +12,16 @@ import { ROOT_HOST, slugProblem } from "@/lib/hosts";
 const field =
   "h-12 w-full rounded-[10px] border border-s-line bg-s-surface px-3.5 text-[16px] text-s-ink placeholder:text-s-ink-3 focus:border-s-accent focus:outline-none aria-[invalid=true]:border-s-danger";
 
+const previewSlug = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 30)
+    .replace(/-+$/, "");
+
 /** Self-service sign-up with the free trial the platform admin configured. */
 export default function SignupPage() {
   const { t } = useAuthT();
@@ -85,6 +95,13 @@ export default function SignupPage() {
         <label className="flex flex-col gap-1.5 text-[13px] text-s-ink-2">
           {t("restaurantName")}
           <input name="organization" autoComplete="organization" required value={f.restaurantName} onChange={set("restaurantName")} className={field} />
+          {!requestedSubdomain && (
+            <span className="text-[12px] leading-relaxed text-s-ink-3">
+              {previewSlug(f.restaurantName).length >= 3
+                ? t("restaurantUrlPreview", { url: `${previewSlug(f.restaurantName)}.${ROOT_HOST || "nakloapp.com"}` })
+                : t("restaurantUrlHint")}
+            </span>
+          )}
         </label>
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="flex flex-col gap-1.5 text-[13px] text-s-ink-2">
