@@ -667,7 +667,7 @@ export default function PlatformAdminPage() {
               </div>
 
               <div>
-                <p className="s-label mb-2 text-s-ink-3">Retirer des jours</p>
+                <p className="s-label mb-2 text-s-ink-3">Annuler des jours ajoutés</p>
                 <div className="flex flex-wrap gap-2">
                   {[7, 14, 30].map((n) => (
                     <SButton
@@ -680,7 +680,7 @@ export default function PlatformAdminPage() {
                         danger: true,
                       })}
                     >
-                      − {n} j
+                      -{n} j
                     </SButton>
                   ))}
                 </div>
