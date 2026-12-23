@@ -65,6 +65,7 @@ function RowEditor<R extends { name: string }>({
   priceLabel,
   addLabel,
   deleteLabel,
+  basePrice,
 }: {
   rows: R[];
   setRows: (r: R[]) => void;
@@ -73,27 +74,48 @@ function RowEditor<R extends { name: string }>({
   priceLabel: string;
   addLabel: string;
   deleteLabel: string;
+  basePrice?: number;
 }) {
   return (
     <div className="flex flex-col gap-2">
-      {rows.map((r, i) => (
-        <div key={i} className="grid grid-cols-[1fr_110px_40px] gap-2">
-          <input aria-label={nameLabel} placeholder={nameLabel} value={r.name} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} className={field} />
-          <input
-            aria-label={priceLabel}
-            type="number"
-            inputMode="numeric"
-            min={0}
-            placeholder="+ DA"
-            value={String(r[priceKey] ?? "")}
-            onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, [priceKey]: e.target.value } : x)))}
-            className={`${field} tabular`}
-          />
-          <button type="button" onClick={() => setRows(rows.filter((_, j) => j !== i))} aria-label={deleteLabel} className="grid h-11 place-items-center rounded-[10px] text-s-ink-3 hover:bg-s-danger-soft hover:text-s-danger">
-            <Icon name="close" size={18} />
-          </button>
+      {rows.length > 0 && (
+        <div className="grid grid-cols-[1fr_140px_40px] gap-2 px-1 text-[11px] font-medium uppercase tracking-[0.06em] text-s-ink-3">
+          <span>{nameLabel}</span>
+          <span>{priceLabel}</span>
+          <span aria-hidden="true" />
         </div>
-      ))}
+      )}
+      {rows.map((r, i) => {
+        const extra = Number(r[priceKey]) || 0;
+        const total = typeof basePrice === "number" && basePrice > 0 ? basePrice + extra : null;
+        return (
+          <div key={i} className="grid grid-cols-[1fr_140px_40px] items-start gap-2">
+            <input aria-label={nameLabel} placeholder={nameLabel} value={r.name} onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} className={field} />
+            <div className="flex flex-col gap-0.5">
+              <div className="relative">
+                <span className="pointer-events-none absolute start-2.5 top-1/2 -translate-y-1/2 text-[13px] font-medium text-s-ink-3">+</span>
+                <input
+                  aria-label={priceLabel}
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  placeholder="0"
+                  value={String(r[priceKey] ?? "")}
+                  onChange={(e) => setRows(rows.map((x, j) => (j === i ? { ...x, [priceKey]: e.target.value } : x)))}
+                  className={`${field} tabular !ps-6 !pe-9`}
+                />
+                <span className="pointer-events-none absolute end-2.5 top-1/2 -translate-y-1/2 text-[11px] text-s-ink-3">DA</span>
+              </div>
+              {total !== null && (
+                <span className="tabular px-1 text-[11px] text-s-ink-3">= {total} DA</span>
+              )}
+            </div>
+            <button type="button" onClick={() => setRows(rows.filter((_, j) => j !== i))} aria-label={deleteLabel} className="grid h-11 place-items-center rounded-[10px] text-s-ink-3 hover:bg-s-danger-soft hover:text-s-danger">
+              <Icon name="close" size={18} />
+            </button>
+          </div>
+        );
+      })}
       <button
         type="button"
         onClick={() => setRows([...rows, { name: "", [priceKey]: "0" } as unknown as R])}
@@ -354,7 +376,17 @@ export default function DishEditor({
 
           <div className={section}>
             <h3 className={h3}>{t("sizes")}</h3>
-            <RowEditor rows={sizes} setRows={setSizes} priceKey="extraPrice" nameLabel={t("sizeName")} priceLabel={t("extraPrice")} addLabel={t("addRow")} deleteLabel={t("delete")} />
+            <p className="-mt-1 mb-3 text-[12px] text-s-ink-3">{t("sizesHint")}</p>
+            <RowEditor
+              rows={sizes}
+              setRows={setSizes}
+              priceKey="extraPrice"
+              nameLabel={t("sizeName")}
+              priceLabel={t("extraPrice")}
+              addLabel={t("addRow")}
+              deleteLabel={t("delete")}
+              basePrice={Number(f.price) > 0 ? Math.round(Number(f.price)) : undefined}
+            />
           </div>
           <div className={section}>
             <h3 className={h3}>{t("ingredients")}</h3>

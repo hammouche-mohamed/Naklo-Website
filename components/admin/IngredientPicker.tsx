@@ -41,11 +41,13 @@ export default function IngredientPicker({
   const { t } = useAdminT();
   const [query, setQuery] = useState("");
   const [added, setAdded] = useState<string[]>([]); // typed here, saved to the list when the dish is saved
+  const [inDishOpen, setInDishOpen] = useState(true);
+  const [listOpen, setListOpen] = useState(true);
 
   const modeOf = (n: string): Mode => (required.includes(n) ? "required" : optional.includes(n) ? "optional" : extras.some((e) => e.name === n) ? "extra" : "none");
 
   const setMode = (n: string, m: Mode) => {
-    const keepPrice = extras.find((e) => e.name === n)?.price ?? "0";
+    const keepPrice = extras.find((e) => e.name === n)?.price ?? "";
     setRequired(m === "required" ? [...required.filter((x) => x !== n), n] : required.filter((x) => x !== n));
     setOptional(m === "optional" ? [...optional.filter((x) => x !== n), n] : optional.filter((x) => x !== n));
     setExtras(m === "extra" ? [...extras.filter((e) => e.name !== n), { name: n, price: keepPrice }] : extras.filter((e) => e.name !== n));
@@ -77,16 +79,20 @@ export default function IngredientPicker({
       <li key={n} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2.5">
         <span className={`min-w-0 flex-1 basis-32 truncate text-[14px] ${m === "none" ? "text-s-ink-2" : "font-medium"}`}>{n}</span>
         {m === "extra" && (
-          <input
-            aria-label={`${t("price")}  -  ${n}`}
-            type="number"
-            inputMode="numeric"
-            min={0}
-            placeholder="+ DA"
-            value={extra?.price ?? ""}
-            onChange={(e) => setExtras(extras.map((x) => (x.name === n ? { ...x, price: e.target.value } : x)))}
-            className={`${field} tabular !h-9 !w-24`}
-          />
+          <div className="relative w-28 shrink-0" dir="ltr">
+            <span className="pointer-events-none absolute start-2.5 top-1/2 -translate-y-1/2 text-[12px] font-medium text-s-ink-3">+</span>
+            <input
+              aria-label={`${t("extraPrice")}  -  ${n}`}
+              type="number"
+              inputMode="numeric"
+              min={0}
+              placeholder="0"
+              value={extra?.price === "0" ? "" : (extra?.price ?? "")}
+              onChange={(e) => setExtras(extras.map((x) => (x.name === n ? { ...x, price: e.target.value } : x)))}
+              className={`${field} tabular !h-9 !ps-6 !pe-8`}
+            />
+            <span className="pointer-events-none absolute end-2.5 top-1/2 -translate-y-1/2 text-[11px] text-s-ink-3">DA</span>
+          </div>
         )}
         <div role="radiogroup" aria-label={n} className="inline-flex overflow-hidden rounded-[10px] border border-s-line">
           {MODES.map((o) => {
@@ -160,14 +166,36 @@ export default function IngredientPicker({
 
       {inDish.length > 0 && (
         <div>
-          <p className="s-label mb-1 text-s-ink-3">{t("ingInDish", { n: inDish.length })}</p>
-          <ul className="divide-y divide-s-line border-y border-s-line">{inDish.map(row)}</ul>
+          <button
+            type="button"
+            aria-expanded={!!q || inDishOpen}
+            onClick={() => setInDishOpen((v) => !v)}
+            className="mb-1 flex w-full items-center justify-between gap-2 rounded-[8px] px-1 py-1.5 text-start hover:bg-s-hover"
+          >
+            <span className="s-label text-s-ink-3">{t("ingInDish", { n: inDish.length })}</span>
+            <Icon name={!!q || inDishOpen ? "expand_less" : "expand_more"} size={18} className="shrink-0 text-s-ink-3" />
+          </button>
+          {(!!q || inDishOpen) && (
+            <ul className="divide-y divide-s-line border-y border-s-line">{inDish.map(row)}</ul>
+          )}
         </div>
       )}
       {rest.length > 0 && (
         <div className={inDish.length > 0 ? "mt-5" : ""}>
-          <p className="s-label mb-1 text-s-ink-3">{t("ingFromList")}</p>
-          <ul className="divide-y divide-s-line border-y border-s-line">{rest.map(row)}</ul>
+          <button
+            type="button"
+            aria-expanded={!!q || listOpen}
+            onClick={() => setListOpen((v) => !v)}
+            className="mb-1 flex w-full items-center justify-between gap-2 rounded-[8px] px-1 py-1.5 text-start hover:bg-s-hover"
+          >
+            <span className="s-label text-s-ink-3">
+              {t("ingFromList")} <span className="tabular font-normal">({rest.length})</span>
+            </span>
+            <Icon name={!!q || listOpen ? "expand_less" : "expand_more"} size={18} className="shrink-0 text-s-ink-3" />
+          </button>
+          {(!!q || listOpen) && (
+            <ul className="divide-y divide-s-line border-y border-s-line">{rest.map(row)}</ul>
+          )}
         </div>
       )}
       {matches.length === 0 && !canCreate && <p className="py-6 text-center text-[13px] text-s-ink-3">{t("ingNoMatch")}</p>}
