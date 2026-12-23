@@ -92,7 +92,7 @@ const TAB_ICONS: Record<Tab, string> = {
   backups: "backup",
   settings: "tune",
   team: "groups",
-  account: "account_circle",
+  account: "person",
 };
 
 const da = (n: number) => `${new Intl.NumberFormat("fr-DZ", { numberingSystem: "latn" }).format(n)} DA`;
