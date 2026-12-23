@@ -132,22 +132,24 @@ export default function PromotionsPage() {
       ) : (
         <ul className="flex flex-col gap-3">
           {promos.map((p) => (
-            <li key={p.id} className="flex flex-wrap items-center gap-x-5 gap-y-3 rounded-[14px] border border-s-line bg-s-surface p-5">
-              <span className="font-dish tabular w-[92px] shrink-0 text-[40px] leading-none text-s-accent">{p.kind === "percent" ? `−${p.value}%` : `−${price(p.value)}`}</span>
-              <div className="min-w-0 flex-1">
-                <p className="flex flex-wrap items-center gap-2 text-[16px] font-medium">
-                  {p.name}
-                  <span className={`rounded-full border px-2 py-0.5 text-[11px] font-normal ${statusCls[p.status]}`}>{statusLabel[p.status]}</span>
-                  {p.code && <span className="tabular rounded-[6px] border border-s-line-strong px-2 py-0.5 text-[12px] font-normal tracking-[0.14em]">{p.code}</span>}
-                </p>
-                <p className="mt-1 text-[13px] text-s-ink-3">
-                  {where(p)}
-                  {p.fromTime && p.toTime && ` · ${p.fromTime}–${p.toTime}`}
-                  {p.days && ` · ${(JSON.parse(p.days) as number[]).map((d) => weekdays[d]).join(" ")}`}
-                  {(p.startsAt || p.endsAt) && ` · ${dateInput(p.startsAt) || "…"} → ${dateInput(p.endsAt) || "…"}`}
-                </p>
+            <li key={p.id} className="flex flex-col gap-3 rounded-[14px] border border-s-line bg-s-surface p-4 sm:flex-row sm:items-center sm:gap-5 sm:p-5">
+              <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center sm:gap-5">
+                <span className="font-dish tabular shrink-0 whitespace-nowrap text-[28px] leading-none text-s-accent sm:min-w-[110px] sm:text-[36px]">{p.kind === "percent" ? `−${p.value}%` : `−${price(p.value)}`}</span>
+                <div className="min-w-0 flex-1">
+                  <p className="flex flex-wrap items-center gap-2 text-[16px] font-medium">
+                    <span className="break-words">{p.name}</span>
+                    <span className={`rounded-full border px-2 py-0.5 text-[11px] font-normal ${statusCls[p.status]}`}>{statusLabel[p.status]}</span>
+                    {p.code && <span className="tabular rounded-[6px] border border-s-line-strong px-2 py-0.5 text-[12px] font-normal tracking-[0.14em]">{p.code}</span>}
+                  </p>
+                  <p className="mt-1 break-words text-[13px] text-s-ink-3">
+                    {where(p)}
+                    {p.fromTime && p.toTime && ` · ${p.fromTime}–${p.toTime}`}
+                    {p.days && ` · ${(JSON.parse(p.days) as number[]).map((d) => weekdays[d]).join(" ")}`}
+                    {(p.startsAt || p.endsAt) && ` · ${dateInput(p.startsAt) || "…"} → ${dateInput(p.endsAt) || "…"}`}
+                  </p>
+                </div>
               </div>
-              <div className="flex items-center gap-1">
+              <div className="flex items-center justify-end gap-1 border-t border-s-line pt-2 sm:shrink-0 sm:border-t-0 sm:pt-0">
                 <button type="button" onClick={() => open(p)} aria-label={`${t("edit")} ${p.name}`} className="grid h-10 w-10 place-items-center rounded-[10px] text-s-ink-3 hover:bg-s-hover hover:text-s-ink">
                   <Icon name="edit" size={18} />
                 </button>
