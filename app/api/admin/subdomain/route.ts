@@ -73,6 +73,13 @@ export async function POST(request: NextRequest) {
     return n.count ? NextResponse.json({ success: true }) : NextResponse.json({ error: "No pending request.", code: "ADR-113" }, { status: 404 });
   }
 
+  if (b.action === "keep") {
+    if (r.slugChosenAt) return NextResponse.json({ error: "Your address is already confirmed.", code: "ADR-114" }, { status: 400 });
+    await prisma.restaurant.update({ where: { id: g.restaurantId }, data: { slugChosenAt: new Date(), slugReleaseAt: null } });
+    await audit(g.restaurantId, actor, "settings.address", `${r.slug} (kept initial address)`);
+    return NextResponse.json({ success: true, slug: r.slug, origin: restaurantOrigin(r.slug) });
+  }
+
   const slug = String(b.slug ?? "").trim().toLowerCase();
   if (slug === r.slug) return NextResponse.json({ error: "This is already your address.", code: "ADR-107" }, { status: 400 });
   const s = await slugStatus(slug, g.restaurantId);

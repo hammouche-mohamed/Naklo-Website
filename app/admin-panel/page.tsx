@@ -326,86 +326,125 @@ export default function PlatformAdminPage() {
     router.replace("/login");
   };
 
+  const navItems: { value: Tab; label: string; count?: number; ok: boolean }[] = data
+    ? ([
+        { value: "dashboard", label: "Tableau de bord", ok: can("money") },
+        { value: "restaurants", label: "Restaurants", count: data.restaurants.length, ok: can("restaurants") },
+        { value: "payments", label: "Argent", count: pending.length || undefined, ok: can("money") },
+        { value: "traffic", label: "Trafic", ok: can("traffic") },
+        { value: "journal", label: "Journal", ok: can("logs") },
+        { value: "security", label: "Sécurité", count: sec.open || undefined, ok: can("security") },
+        { value: "blocked", label: "Blocage", ok: can("blocking") },
+        { value: "qr", label: "QR codes", count: kits || undefined, ok: can("qr") },
+        { value: "plans", label: "Offres", count: data.plans.length, ok: isSuper },
+        { value: "messages", label: "Messages", count: unreadMsgs || undefined, ok: can("support") },
+        { value: "errors", label: "Erreurs", count: recentErrors || undefined, ok: can("errors") },
+        { value: "backups", label: "Sauvegardes", ok: isSuper },
+        { value: "settings", label: "Réglages", ok: isSuper },
+        { value: "team", label: "Assistants", ok: isSuper },
+        { value: "account", label: "Mon compte", count: me?.passwordTemp ? 1 : undefined, ok: true },
+      ] as { value: Tab; label: string; count?: number; ok: boolean }[]).filter((option) => option.ok)
+    : [];
+
   return (
-    <div className="staff">
-      <header className="sticky top-0 z-30 border-b border-s-line bg-s-bg/90 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 max-w-[90rem] items-center gap-3 px-4 md:px-8">
-          <LogoFull height={40} taglineFromSm />
-          <span className="s-label text-s-ink-3">Plateforme</span>
-          <div className="ms-auto flex items-center gap-1">
-            <ThemeToggle className="grid h-10 w-10 place-items-center rounded-[10px] text-s-ink-3 hover:bg-s-hover hover:text-s-ink" labels={{ toLight: "Mode clair", toDark: "Mode sombre" }} />
-            <button type="button" onClick={logout} aria-label="Déconnexion" className="grid h-10 w-10 place-items-center rounded-[10px] text-s-ink-3 hover:bg-s-hover hover:text-s-ink">
-              <Icon name="logout" size={20} />
-            </button>
-          </div>
+    <div className="staff flex min-h-dvh w-full">
+      {/* Desktop full-height sidebar anchored at the top-left */}
+      <aside className="hidden lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-[260px] lg:shrink-0 lg:flex-col lg:border-e lg:border-s-line lg:bg-s-surface">
+        <div className="flex shrink-0 flex-col items-start gap-1.5 border-b border-s-line px-5 py-4">
+          <LogoFull height={36} taglineFromSm />
+          <span className="s-label text-[10px] text-s-ink-3">Plateforme</span>
         </div>
-      </header>
-
-      <main className="mx-auto max-w-[90rem] px-4 pb-16 pt-8 md:px-8">
-        <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h1 className="font-dish text-[44px] leading-none">Vue d’ensemble</h1>
-            <p className="mt-2 text-[14px] text-s-ink-3">Restaurants, paiements et offres de la plateforme.</p>
-          </div>
-          {can("restaurants_create") && <SButton variant="primary" onClick={() => {
-            setNewR({ name: "", ownerName: "", ownerEmail: "", planId: data?.plans[0]?.id ?? "", trialDays: "14" });
-            setCreds(null);
-            setCreating(true);
-          }}>
-            <Icon name="add_business" size={18} />
-            Nouveau restaurant
-          </SButton>}
+        <nav aria-label="Sections" className="flex-1 overflow-y-auto px-3 py-4">
+          <ul className="flex flex-col gap-0.5">
+            {navItems.map(({ value, label, count }) => {
+              const active = tab === value;
+              return (
+                <li key={value}>
+                  <button
+                    type="button"
+                    aria-current={active ? "page" : undefined}
+                    onClick={() => setTab(value)}
+                    className={`flex min-h-10 w-full items-center gap-3 rounded-[10px] border px-3 text-start text-[14px] transition-colors ${
+                      active
+                        ? "border-s-accent/30 bg-s-accent-soft font-medium text-s-accent"
+                        : "border-transparent text-s-ink-2 hover:bg-s-hover hover:text-s-ink"
+                    }`}
+                  >
+                    <Icon name={TAB_ICONS[value]} size={18} fill={active} className="shrink-0" />
+                    <span className="min-w-0 flex-1 truncate">{label}</span>
+                    {typeof count === "number" && (
+                      <span className={`tabular rounded-full px-1.5 py-0.5 text-[11px] ${active ? "bg-s-bg/60 text-s-accent" : "bg-s-raised text-s-ink-3"}`}>
+                        {count}
+                      </span>
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+        <div className="flex shrink-0 items-center justify-between border-t border-s-line px-4 py-3">
+          <ThemeToggle className="grid h-10 w-10 place-items-center rounded-[10px] text-s-ink-3 hover:bg-s-hover hover:text-s-ink" labels={{ toLight: "Mode clair", toDark: "Mode sombre" }} />
+          <button type="button" onClick={logout} className="inline-flex h-10 items-center gap-2 rounded-[10px] px-3 text-[13px] text-s-ink-3 hover:bg-s-hover hover:text-s-ink">
+            <Icon name="logout" size={18} />
+            Déconnexion
+          </button>
         </div>
+      </aside>
 
-        <div className={`mt-2 grid gap-6 ${data ? "md:grid-cols-[13.5rem_minmax(0,1fr)] md:gap-7 xl:grid-cols-[14.5rem_minmax(0,1fr)] xl:gap-8" : ""}`}>
-          {data && (
-            <aside className="min-w-0 md:sticky md:top-24 md:self-start">
-              <nav aria-label="Sections" className="md:rounded-[14px] md:border md:border-s-line md:bg-s-raised md:p-2">
-                <p className="s-label hidden px-3 pb-2 pt-1 text-s-ink-3 md:block">Navigation</p>
-                <ul className="no-scrollbar flex gap-1 overflow-x-auto pb-2 md:max-h-[calc(100vh-10rem)] md:flex-col md:overflow-x-hidden md:overflow-y-auto md:pb-0">
-                  {([
-                    { value: "dashboard", label: "Tableau de bord", ok: can("money") },
-                    { value: "restaurants", label: "Restaurants", count: data.restaurants.length, ok: can("restaurants") },
-                    { value: "payments", label: "Argent", count: pending.length || undefined, ok: can("money") },
-                    { value: "traffic", label: "Trafic", ok: can("traffic") },
-                    { value: "journal", label: "Journal", ok: can("logs") },
-                    { value: "security", label: "Sécurité", count: sec.open || undefined, ok: can("security") },
-                    { value: "blocked", label: "Blocage", ok: can("blocking") },
-                    { value: "qr", label: "QR codes", count: kits || undefined, ok: can("qr") },
-                    { value: "plans", label: "Offres", count: data.plans.length, ok: isSuper },
-                    { value: "messages", label: "Messages", count: unreadMsgs || undefined, ok: can("support") },
-                    { value: "errors", label: "Erreurs", count: recentErrors || undefined, ok: can("errors") },
-                    { value: "backups", label: "Sauvegardes", ok: isSuper },
-                    { value: "settings", label: "Réglages", ok: isSuper },
-                    { value: "team", label: "Assistants", ok: isSuper },
-                    { value: "account", label: "Mon compte", count: me?.passwordTemp ? 1 : undefined, ok: true },
-                  ] as { value: Tab; label: string; count?: number; ok: boolean }[])
-                    .filter((option) => option.ok)
-                    .map(({ value, label, count }) => {
-                      const active = tab === value;
-                      return (
-                        <li key={value} className="shrink-0 md:w-full">
-                          <button
-                            type="button"
-                            aria-current={active ? "page" : undefined}
-                            onClick={() => setTab(value)}
-                            className={`relative flex min-h-11 items-center gap-2 whitespace-nowrap rounded-[10px] border px-3.5 text-[14px] md:w-full md:justify-start ${
-                              active
-                                ? "border-s-accent/30 bg-s-accent-soft text-s-accent"
-                                : "border-transparent text-s-ink-3 hover:bg-s-hover hover:text-s-ink-2"
-                            }`}
-                          >
-                            <Icon name={TAB_ICONS[value]} size={18} fill={active} className="hidden shrink-0 md:inline-flex" />
-                            <span className="min-w-0 flex-1 md:text-start">{label}</span>
-                            {typeof count === "number" && <span className="tabular rounded-full bg-s-surface px-1.5 py-0.5 text-[11px] text-s-ink-3">{count}</span>}
-                          </button>
-                        </li>
-                      );
-                    })}
-                </ul>
-              </nav>
-            </aside>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-30 border-b border-s-line bg-s-bg/90 backdrop-blur-xl lg:hidden">
+          <div className="flex h-16 items-center gap-3 px-4 md:px-6">
+            <LogoFull height={38} taglineFromSm />
+            <span className="s-label text-s-ink-3">Plateforme</span>
+            <div className="ms-auto flex items-center gap-1">
+              <ThemeToggle className="grid h-10 w-10 place-items-center rounded-[10px] text-s-ink-3 hover:bg-s-hover hover:text-s-ink" labels={{ toLight: "Mode clair", toDark: "Mode sombre" }} />
+              <button type="button" onClick={logout} aria-label="Déconnexion" className="grid h-10 w-10 place-items-center rounded-[10px] text-s-ink-3 hover:bg-s-hover hover:text-s-ink">
+                <Icon name="logout" size={20} />
+              </button>
+            </div>
+          </div>
+          {navItems.length > 0 && (
+            <nav aria-label="Sections mobile" className="no-scrollbar flex gap-1 overflow-x-auto border-t border-s-line/60 px-4 py-2">
+              {navItems.map(({ value, label, count }) => {
+                const active = tab === value;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    aria-current={active ? "page" : undefined}
+                    onClick={() => setTab(value)}
+                    className={`flex min-h-9 shrink-0 items-center gap-2 whitespace-nowrap rounded-[10px] border px-3 text-[13px] ${
+                      active
+                        ? "border-s-accent/30 bg-s-accent-soft text-s-accent"
+                        : "border-transparent text-s-ink-3 hover:bg-s-hover hover:text-s-ink-2"
+                    }`}
+                  >
+                    <span>{label}</span>
+                    {typeof count === "number" && <span className="tabular rounded-full bg-s-surface px-1.5 py-0.5 text-[11px] text-s-ink-3">{count}</span>}
+                  </button>
+                );
+              })}
+            </nav>
           )}
+        </header>
+
+        <main className="w-full min-w-0 flex-1 px-4 pb-16 pt-7 md:px-8">
+          <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <h1 className="font-dish text-[44px] leading-none">Vue d’ensemble</h1>
+              <p className="mt-2 text-[14px] text-s-ink-3">Restaurants, paiements et offres de la plateforme.</p>
+            </div>
+            {can("restaurants_create") && <SButton variant="primary" onClick={() => {
+              setNewR({ name: "", ownerName: "", ownerEmail: "", planId: data?.plans[0]?.id ?? "", trialDays: "14" });
+              setCreds(null);
+              setCreating(true);
+            }}>
+              <Icon name="add_business" size={18} />
+              Nouveau restaurant
+            </SButton>}
+          </div>
+
           <div className="min-w-0">
             {!data && failed ? (
               <LoadFailed onRetry={load} />
@@ -604,8 +643,8 @@ export default function PlatformAdminPage() {
               </>
             )}
           </div>
-        </div>
-      </main>
+        </main>
+      </div>
 
       {/* Restaurant detail */}
       <Drawer open={!!open} onClose={() => setOpen(null)} label={open?.name ?? ""} width={520}>

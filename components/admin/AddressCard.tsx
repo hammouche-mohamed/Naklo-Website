@@ -12,8 +12,8 @@ const TXT = {
     hint: "Les clients ouvrent votre menu avec cette adresse (liens, Instagram, Google Maps). Choisissez un nom court et facile à retenir.",
     rules: "3 à 30 caractères : lettres minuscules, chiffres et tirets.",
     ok: "Disponible", same: "C'est votre adresse actuelle", format: "Format invalide : 3 à 30 caractères, lettres minuscules, chiffres et tirets au milieu", reserved: "Ce nom est réservé", taken: "Ce nom est déjà pris",
-    once: "Vous pouvez choisir votre adresse une seule fois, gratuitement. Ensuite, tout changement passe par une demande.",
-    save: "Choisir cette adresse", cfTitle: "Choisir cette adresse ?", cfBody: "C'est votre choix gratuit : après cela, un changement devra être demandé et validé par notre équipe. Vos QR codes et cartes NFC ne changent pas.", cfBtn: "Choisir", done: "Adresse enregistrée",
+    once: "Vous pouvez garder votre adresse actuelle ou en choisir une autre une seule fois, gratuitement. Ensuite, tout changement passe par une demande.",
+    save: "Choisir cette adresse", keep: "Garder cette adresse", cfKeepTitle: "Garder cette adresse ?", cfKeepBody: "Votre adresse actuelle deviendra définitive. Tout changement ultérieur passera par une demande validée par notre équipe.", cfKeepBtn: "Garder", kept: "Adresse confirmée", currentLabel: "Adresse actuelle", cfTitle: "Choisir cette adresse ?", cfBody: "C'est votre choix gratuit : après cela, un changement devra être demandé et validé par notre équipe. Vos QR codes et cartes NFC ne changent pas.", cfBtn: "Choisir", done: "Adresse enregistrée",
     locked: "Votre adresse est définitive. Pour la changer, envoyez-nous une demande avec la raison : notre équipe la valide. Vos QR codes et cartes NFC continuent de fonctionner.",
     reqTitle: "Demander un changement", newName: "Nouvelle adresse souhaitée", why: "Pourquoi voulez-vous la changer ?", send: "Envoyer la demande",
     cfReqTitle: "Envoyer cette demande ?", cfReqBody: "Notre équipe l'examine et vous répond ici. L'ancienne adresse continuera de rediriger.", cfReqBtn: "Envoyer", sent: "Demande envoyée",
@@ -36,8 +36,8 @@ const TXT = {
     hint: "Guests open your menu with this address (links, Instagram, Google Maps). Pick a short name that is easy to remember.",
     rules: "3 to 30 characters: lowercase letters, digits and hyphens.",
     ok: "Available", same: "This is your current address", format: "Invalid format: 3 to 30 characters, lowercase letters, digits and hyphens inside", reserved: "This name is reserved", taken: "This name is already taken",
-    once: "You can choose your address once, for free. After that, any change goes through a request.",
-    save: "Choose this address", cfTitle: "Choose this address?", cfBody: "This is your free choice: after it, a change must be requested and approved by our team. Your QR codes and NFC cards do not change.", cfBtn: "Choose", done: "Address saved",
+    once: "You can keep your current address or pick another one once, for free. After that, any change goes through a request.",
+    save: "Choose this address", keep: "Keep this address", cfKeepTitle: "Keep this address?", cfKeepBody: "Your current address will become permanent. Any later change will go through a request reviewed by our team.", cfKeepBtn: "Keep", kept: "Address confirmed", currentLabel: "Current address", cfTitle: "Choose this address?", cfBody: "This is your free choice: after it, a change must be requested and approved by our team. Your QR codes and NFC cards do not change.", cfBtn: "Choose", done: "Address saved",
     locked: "Your address is final. To change it, send us a request with the reason and our team reviews it. Your QR codes and NFC cards keep working.",
     reqTitle: "Request a change", newName: "New address you want", why: "Why do you want to change it?", send: "Send the request",
     cfReqTitle: "Send this request?", cfReqBody: "Our team reviews it and answers you here. The old address keeps redirecting.", cfReqBtn: "Send", sent: "Request sent",
@@ -60,8 +60,8 @@ const TXT = {
     hint: "يفتح الزبائن قائمتك بهذا العنوان (الروابط، إنستغرام، خرائط جوجل). اختر اسمًا قصيرًا يسهل تذكره.",
     rules: "من 3 إلى 30 حرفًا: أحرف إنجليزية صغيرة وأرقام وشرطات.",
     ok: "متاح", same: "هذا هو عنوانك الحالي", format: "صيغة غير صالحة: من 3 إلى 30 حرفًا، أحرف صغيرة وأرقام وشرطات في الوسط", reserved: "هذا الاسم محجوز", taken: "هذا الاسم مستخدم بالفعل",
-    once: "يمكنك اختيار عنوانك مرة واحدة مجانًا. بعد ذلك يتم أي تغيير عبر طلب.",
-    save: "اختيار هذا العنوان", cfTitle: "اختيار هذا العنوان؟", cfBody: "هذا اختيارك المجاني: بعده يجب طلب أي تغيير وموافقة فريقنا. رموز QR وبطاقات NFC لا تتغير.", cfBtn: "اختيار", done: "تم حفظ العنوان",
+    once: "يمكنك الاحتفاظ بعنوانك الحالي أو اختيار عنوان آخر مرة واحدة مجانًا. بعد ذلك يتم أي تغيير عبر طلب.",
+    save: "اختيار هذا العنوان", keep: "الاحتفاظ بهذا العنوان", cfKeepTitle: "الاحتفاظ بهذا العنوان؟", cfKeepBody: "سيصبح عنوانك الحالي نهائيًا. أي تغيير لاحق سيكون عبر طلب يراجعه فريقنا.", cfKeepBtn: "احتفاظ", kept: "تم تأكيد العنوان", currentLabel: "العنوان الحالي", cfTitle: "اختيار هذا العنوان؟", cfBody: "هذا اختيارك المجاني: بعده يجب طلب أي تغيير وموافقة فريقنا. رموز QR وبطاقات NFC لا تتغير.", cfBtn: "اختيار", done: "تم حفظ العنوان",
     locked: "عنوانك نهائي. لتغييره أرسل لنا طلبًا مع السبب وسيراجعه فريقنا. رموز QR وبطاقات NFC تواصل العمل.",
     reqTitle: "طلب تغيير", newName: "العنوان الجديد المطلوب", why: "لماذا تريد تغييره؟", send: "إرسال الطلب",
     cfReqTitle: "إرسال هذا الطلب؟", cfReqBody: "يراجعه فريقنا ويجيبك هنا. العنوان القديم يظل يعيد التوجيه.", cfReqBtn: "إرسال", sent: "تم إرسال الطلب",
@@ -249,9 +249,19 @@ export default function AddressCard() {
     <Card title={t.title}>
       <div className="flex flex-col gap-3 p-5 text-[13px] text-s-ink-2">
         <p>{t.hint}</p>
-        <p className="rounded-[10px] bg-s-raised px-3 py-2 text-[15px] text-s-ink" dir="ltr" translate="no">
-          {info.slug}.{info.root}
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] bg-s-raised px-3.5 py-2.5">
+          <span className="text-[12px] text-s-ink-3">{t.currentLabel}</span>
+          <a
+            href={info.origin ?? `/Rpublicsharelink/${info.slug}`}
+            target="_blank"
+            rel="noreferrer"
+            dir="ltr"
+            translate="no"
+            className="text-[15px] font-medium text-s-ink hover:text-s-accent hover:underline"
+          >
+            {info.slug}.{info.root}
+          </a>
+        </div>
 
         {info.releaseAt && (
           <p className="rounded-[10px] border border-s-accent/40 bg-s-accent-soft px-3 py-2 text-s-ink">{t.releaseAt.replace("{d}", new Date(info.releaseAt).toLocaleDateString(lang === "ar" ? "ar-DZ" : lang === "en" ? "en-GB" : "fr-FR"))}</p>
@@ -262,7 +272,16 @@ export default function AddressCard() {
           <>
             <p className="text-s-ink-3">{t.once}</p>
             {nameRow}
-            <div className="flex justify-end">
+            <div className="flex flex-wrap justify-end gap-2">
+              {!info.released && (
+                <SButton
+                  variant="ghost"
+                  disabled={busy}
+                  onClick={() => send({ action: "keep" }, { title: t.cfKeepTitle, body: t.cfKeepBody, confirmLabel: t.cfKeepBtn }, t.kept)}
+                >
+                  {t.keep}
+                </SButton>
+              )}
               <SButton variant="primary" disabled={busy || state !== "ok"} onClick={() => send({ slug: name.trim().toLowerCase() }, { title: t.cfTitle, body: t.cfBody, confirmLabel: t.cfBtn }, t.done)}>
                 {t.save}
               </SButton>

@@ -73,14 +73,16 @@ export function useGuardedClose(dirty: boolean, onClose: () => void) {
   const ask = useConfirm();
   const { t } = useStaffT();
   const dirtyRef = useRef(dirty);
+  const onCloseRef = useRef(onClose);
   dirtyRef.current = dirty;
+  onCloseRef.current = onClose;
   return useCallback(async () => {
     if (dirtyRef.current) {
       const leave = await ask({ title: t("unsavedTitle"), body: t("unsavedBody"), confirmLabel: t("leaveAnyway"), cancelLabel: t("keepEditing"), danger: true });
       if (!leave) return;
     }
-    onClose();
-  }, [ask, t, onClose]);
+    onCloseRef.current();
+  }, [ask, t]);
 }
 
 /** Page with a form: warns before leaving by a link click, reload or closing the tab while `dirty`. */

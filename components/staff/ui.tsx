@@ -59,6 +59,8 @@ export function StatusDot({ status, pulse = false }: { status: string; pulse?: b
 /* ── Overlay plumbing: focus trap, Escape, scroll lock ───── */
 function useOverlay(open: boolean, onClose: () => void) {
   const ref = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   useEffect(() => {
     if (!open) return;
     const prev = document.activeElement as HTMLElement | null;
@@ -66,7 +68,7 @@ function useOverlay(open: boolean, onClose: () => void) {
     document.body.style.overflow = "hidden";
     ref.current?.focus({ preventScroll: true });
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Escape") onCloseRef.current();
       if (e.key !== "Tab" || !ref.current) return;
       const f = ref.current.querySelectorAll<HTMLElement>(
         'button:not([disabled]), [href], input:not([disabled]), textarea, select, [tabindex]:not([tabindex="-1"])'
@@ -86,7 +88,7 @@ function useOverlay(open: boolean, onClose: () => void) {
       document.removeEventListener("keydown", onKey);
       prev?.focus?.({ preventScroll: true });
     };
-  }, [open, onClose]);
+  }, [open]);
   return ref;
 }
 

@@ -6,6 +6,7 @@ import AuthFrame from "@/components/site/AuthFrame";
 import ResetFlow from "@/components/site/ResetFlow";
 import { Icon, SButton } from "@/components/staff/ui";
 import { useAuthT, type AuthKey } from "@/lib/site/auth-i18n";
+import { ROOT_HOST, subdomainsEnabled } from "@/lib/hosts";
 
 type Role = "ADMIN" | "KITCHEN" | "WAITER" | "CASHIER";
 const ROLES: { role: Role; icon: string; title: AuthKey; desc: AuthKey; secret: AuthKey }[] = [
@@ -242,6 +243,11 @@ export default function SelectRolePage() {
                 <span className="min-w-0 flex-1">
                   <span className="font-dish block text-[23px] leading-tight">{t("preview")}</span>
                   <span className="block text-[13px] text-s-ink-3">{t("previewDesc")}</span>
+                  {subdomainsEnabled && (
+                    <span dir="ltr" translate="no" className="mt-1 inline-block font-mono text-[12px] text-s-accent">
+                      {session.restaurantSlug}.{ROOT_HOST}
+                    </span>
+                  )}
                 </span>
                 <Icon name="open_in_new" size={18} className="shrink-0 text-s-ink-3" />
               </a>
