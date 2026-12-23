@@ -116,19 +116,22 @@ export default function WaitersCard() {
         }
       >
         <p className="px-5 pt-4 text-[13px] leading-relaxed text-s-ink-3">{t("waitersHint")}</p>
-        {rows && (
-          <p className="tabular px-5 pt-2 text-[13px] text-s-ink-2">
-            {limit > 0 ? t("waitersUsed", { n: rows.filter((r) => r.active).length, max: limit }) : t("waitersUsedUnlimited", { n: rows.filter((r) => r.active).length })}
-            {limit > 0 && rows.filter((r) => r.active).length >= limit && (
-              <>
-                {" · "}
-                <a href="/subscription" className="text-s-accent underline underline-offset-2">
-                  {t("upgradeToPro")}
-                </a>
-              </>
-            )}
-          </p>
-        )}
+        {rows && (() => {
+          const waiterCount = rows.filter((r) => r.active && r.role !== "CASHIER").length;
+          return (
+            <p className="tabular px-5 pt-2 text-[13px] text-s-ink-2">
+              {limit > 0 ? t("waitersUsed", { n: waiterCount, max: limit }) : t("waitersUsedUnlimited", { n: waiterCount })}
+              {limit > 0 && waiterCount >= limit && (
+                <>
+                  {" · "}
+                  <a href="/subscription" className="text-s-accent underline underline-offset-2">
+                    {t("upgradeToPro")}
+                  </a>
+                </>
+              )}
+            </p>
+          );
+        })()}
         {rows === null ? (
           <div className="m-5 h-16 animate-pulse rounded-[12px] bg-s-raised" aria-busy="true" />
         ) : rows.length === 0 ? (

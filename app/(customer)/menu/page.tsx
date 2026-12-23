@@ -289,53 +289,26 @@ export default function MenuPage() {
       {/* ── Header: transparent over the cover, ivory once scrolled ── */}
       <header
         className={`fixed inset-x-0 top-0 z-40 transition-[background-color,box-shadow,color] duration-300 ${
-          overHero && !searchOpen ? "bg-transparent" : "bg-g-bg/95 shadow-[0_1px_0_var(--color-g-line)] backdrop-blur-xl"
+          overHero ? "bg-transparent" : "bg-g-bg/95 shadow-[0_1px_0_var(--color-g-line)] backdrop-blur-xl"
         }`}
       >
         <div className="flex h-16 items-center gap-1 px-3 sm:px-6 lg:px-12">
-          <button
-            type="button"
-            onClick={() => setLangOpen(true)}
-            aria-label={t("language")}
-            className={`flex h-10 items-center gap-0.5 rounded-full ps-3 pe-2 text-[13px] font-medium tracking-[0.14em] transition-colors ${overHero && !searchOpen ? "text-white hover:bg-white/15" : "text-g-ink hover:bg-g-sunken"}`}
-          >
-            {lang.toUpperCase()}
-            <Icon name="expand_more" size={16} />
-          </button>
-
-          <ThemeToggle
-            labels={{ toLight: t("lightMode"), toDark: t("darkMode") }}
-            className={searchOpen ? "grid h-10 w-10 place-items-center rounded-full text-g-ink hover:bg-g-sunken" : headerIcon}
-          />
-
           <p
             translate="no"
             aria-hidden={overHero}
-            className={`font-dish min-w-0 flex-1 truncate text-center text-[22px] transition-opacity duration-300 ${
-              overHero && !searchOpen ? "opacity-0" : "opacity-100"
+            className={`font-dish min-w-0 flex-1 truncate text-start text-[22px] transition-opacity duration-300 ${
+              overHero ? "opacity-0" : "opacity-100"
             }`}
           >
             {restaurant.name}
           </p>
 
-          <button
-            type="button"
-            onClick={() => {
-              setSearchOpen((o) => !o);
-              if (searchOpen) setQuery("");
-            }}
-            aria-label={t("searchPlaceholder")}
-            aria-expanded={searchOpen}
-            className={searchOpen ? "grid h-10 w-10 place-items-center rounded-full text-g-ink hover:bg-g-sunken" : headerIcon}
-          >
-            <Icon name={searchOpen ? "close" : "search"} size={22} />
-          </button>
           {tableId && (
             <button
               type="button"
               onClick={() => setWaiterOpen(true)}
               aria-label={t("callWaiterTitle")}
-              className={searchOpen ? "grid h-10 w-10 place-items-center rounded-full text-g-ink hover:bg-g-sunken" : headerIcon}
+              className={headerIcon}
             >
               <Icon name="room_service" size={22} />
             </button>
@@ -344,32 +317,12 @@ export default function MenuPage() {
             <Link
               href="/profile"
               aria-label={t("myOrders")}
-              className={searchOpen ? "grid h-10 w-10 place-items-center rounded-full text-g-ink hover:bg-g-sunken" : headerIcon}
+              className={headerIcon}
             >
               <Icon name="receipt_long" size={22} />
             </Link>
           )}
         </div>
-
-        {searchOpen && (
-          <div className="g-fade-in mx-auto max-w-[76rem] px-5 pb-4">
-            <label className="flex items-center gap-3 border-b border-g-ink pb-2">
-              <Icon name="search" size={20} className="text-g-ink-3" />
-              <span className="sr-only">{t("searchPlaceholder")}</span>
-              <input
-                ref={searchRef}
-                type="search"
-                name="q"
-                autoComplete="off"
-                enterKeyHint="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder={t("searchPlaceholder")}
-                className="h-10 w-full bg-transparent text-[17px] text-g-ink placeholder:text-g-ink-3 focus:outline-none"
-              />
-            </label>
-          </div>
-        )}
       </header>
 
       {/* ── Cover ── */}
@@ -419,6 +372,66 @@ export default function MenuPage() {
       </div>
 
       <main>
+        {/* ── Compact controls bar under the cover: icon-only until search expands ── */}
+        <div className="px-5 pt-4 sm:px-8 lg:px-14">
+          <div className="flex items-center gap-2 border-b border-g-line/70 pb-3">
+            {searchOpen ? (
+              <label className="g-fade-in flex h-10 min-w-0 flex-1 items-center gap-2.5 rounded-full border border-g-line bg-g-surface px-3.5 focus-within:border-g-ink">
+                <Icon name="search" size={18} className="shrink-0 text-g-ink-3" />
+                <span className="sr-only">{t("searchPlaceholder")}</span>
+                <input
+                  ref={searchRef}
+                  type="search"
+                  name="q"
+                  autoComplete="off"
+                  enterKeyHint="search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder={t("searchPlaceholder")}
+                  className="h-full w-full min-w-0 bg-transparent text-[15px] text-g-ink placeholder:text-g-ink-3 focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchOpen(false);
+                    setQuery("");
+                  }}
+                  aria-label={t("close")}
+                  className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-g-ink-3 hover:bg-g-sunken hover:text-g-ink"
+                >
+                  <Icon name="close" size={16} />
+                </button>
+              </label>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setSearchOpen(true)}
+                aria-label={t("searchPlaceholder")}
+                aria-expanded={false}
+                className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-g-line bg-g-surface text-g-ink transition-colors hover:bg-g-sunken"
+              >
+                <Icon name="search" size={20} />
+              </button>
+            )}
+
+            <div className="ms-auto flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setLangOpen(true)}
+                aria-label={t("language")}
+                title={t("language")}
+                className="grid h-10 w-10 place-items-center rounded-full border border-g-line bg-g-surface text-g-ink transition-colors hover:bg-g-sunken"
+              >
+                <Icon name="translate" size={19} />
+              </button>
+              <ThemeToggle
+                labels={{ toLight: t("lightMode"), toDark: t("darkMode") }}
+                className="grid h-10 w-10 place-items-center rounded-full border border-g-line bg-g-surface text-g-ink transition-colors hover:bg-g-sunken"
+              />
+            </div>
+          </div>
+        </div>
+
         {!isOpen && (
           <p className="mx-5 mt-6 border-y border-g-line py-4 text-center text-[14px] text-g-ink-2">{t("closedNotice")}</p>
         )}

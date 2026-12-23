@@ -6,14 +6,14 @@ import { revokeSessions } from "@/lib/sessions";
 
 const OWNER_ROLES = ["RESTAURANT_OWNER", "ADMIN"];
 
-/** Waiter accounts are limited by the plan (Simple 2, Plus 3, Pro unlimited). Returns an error response when the limit is reached. */
+/** Waiter accounts are limited by the plan (Simple 2, Plus 3, Pro unlimited). Cashiers do not count against the waiter limit. */
 async function waiterLimitError(restaurantId: string, excludeId?: string) {
   const r = await prisma.restaurant.findUnique({ where: { id: restaurantId }, select: { plan: true, extraTables: true, extraWaiters: true, extrasPlan: true } });
   const plan = r ? await prisma.platformPlan.findUnique({ where: { id: r.plan } }) : null;
   const max = r ? effectiveLimits(r, plan).waiters : 0;
-  const used = await prisma.staffMember.count({ where: { restaurantId, role: { in: ["WAITER", "CASHIER"] }, active: true, ...(excludeId ? { id: { not: excludeId } } : {}) } });
+  const used = await prisma.staffMember.count({ where: { restaurantId, role: "WAITER", active: true, ...(excludeId ? { id: { not: excludeId } } : {}) } });
   if (withinLimit(used, max)) return null;
-  return NextResponse.json({ error: `Your plan allows ${max} waiter / cashier account(s). Upgrade your plan to add more.`, code: "STF-001", upgrade: true, limit: max }, { status: 403 });
+  return NextResponse.json({ error: `Your plan allows ${max} waiter account(s). Upgrade your plan to add more.`, code: "STF-001", upgrade: true, limit: max }, { status: 403 });
 }
 
 const newCode = async (restaurantId: string) => {
@@ -77,13 +77,15 @@ export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => ({}));
   const name = typeof body.name === "string" ? body.name.trim().slice(0, 60) : "";
   if (!name) return NextResponse.json({ error: "Name required", code: "STF-004" }, { status: 400 });
-  const limited = await waiterLimitError(g.restaurantId);
-  if (limited) return limited;
+  const role = body.role === "CASHIER" ? "CASHIER" : "WAITER";
+  if (role === "WAITER") {
+    const limited = await waiterLimitError(g.restaurantId);
+    if (limited) return limited;
+  }
   let code = typeof body.code === "string" ? body.code.trim().toUpperCase() : "";
   if (code && (code.length < 4 || code.length > 12)) return NextResponse.json({ error: "Code must be 4 to 12 characters", code: "STF-005" }, { status: 400 });
   if (code && (await prisma.staffMember.findFirst({ where: { restaurantId: g.restaurantId, code } }))) return NextResponse.json({ error: "This code is already used by another waiter", code: "STF-006" }, { status: 400 });
   if (!code) code = await newCode(g.restaurantId);
-  const role = body.role === "CASHIER" ? "CASHIER" : "WAITER";
   const s = await prisma.staffMember.create({ data: { restaurantId: g.restaurantId, name, code, role, canPay: role === "WAITER" && typeof body.canPay === "boolean" ? body.canPay : null, canDiscount: role === "CASHIER" ? body.canDiscount !== false : false } });
   return NextResponse.json({ success: true, staff: { id: s.id, name: s.name, code: s.code, active: s.active, role: s.role } });
 }
@@ -95,7 +97,7 @@ export async function PATCH(request: NextRequest) {
   const id = String(body.id ?? "");
   const cur = await prisma.staffMember.findFirst({ where: { id, restaurantId: g.restaurantId } });
   if (!cur) return NextResponse.json({ error: "Not found", code: "STF-007" }, { status: 404 });
-  if (body.active === true && !cur.active) {
+  if (body.active === true && !cur.active && cur.role === "WAITER") {
     const limited = await waiterLimitError(g.restaurantId, cur.id);
     if (limited) return limited;
   }
