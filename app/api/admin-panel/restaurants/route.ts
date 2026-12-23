@@ -69,7 +69,6 @@ export async function POST(request: NextRequest) {
         adminPassword: await bcrypt.hash(adminPassword, 10),
         accessTemp: true, // made by the team: the owner is asked to change the management password and the codes
         kitchenCode: randomCode(),
-        waiterCode: randomCode(),
         users: { create: { email: ownerEmail, name: ownerName, passwordHash: await bcrypt.hash(password, 12), passwordTemp: true, role: "RESTAURANT_OWNER" } },
         settings: { create: { vatRate: 19, serviceCharge: 0, openingHours: "{}" } },
         subscriptionHistory: trialDays
@@ -81,7 +80,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({
       success: true,
       restaurant: { id: restaurant.id, slug: restaurant.slug, name: restaurant.name },
-      credentials: { email: ownerEmail, password, adminPassword, kitchenCode: restaurant.kitchenCode, waiterCode: restaurant.waiterCode },
+      credentials: { email: ownerEmail, password, adminPassword, kitchenCode: restaurant.kitchenCode },
     });
   } catch (error) {
     console.error("[POST_RESTAURANT]", error);

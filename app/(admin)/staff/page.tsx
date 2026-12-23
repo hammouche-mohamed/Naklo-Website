@@ -26,7 +26,6 @@ export default function TeamPage() {
   const cashierHint = lang === "ar" ? "للصندوق عندما لا توجد حسابات شخصية لأمناء الصندوق. مع الحسابات الشخصية يستعمل كل واحد رمزه." : lang === "en" ? "Used by the till when there are no personal cashier accounts. With personal accounts, each cashier uses their own code." : "Utilisé par la caisse s'il n'y a pas de comptes caissiers personnels. Avec des comptes personnels, chacun utilise son propre code.";
   const confirm = useConfirm();
   const [kitchen, setKitchen] = useState("");
-  const [waiter, setWaiter] = useState("");
   const [cashier, setCashier] = useState("");
   const [pw, setPw] = useState("");
   const [busy, setBusy] = useState<null | "codes" | "pw">(null);
@@ -34,11 +33,10 @@ export default function TeamPage() {
   useEffect(() => {
     if (!restaurant) return;
     setKitchen(restaurant.kitchenCode ?? "");
-    setWaiter(restaurant.waiterCode ?? "");
     setCashier(restaurant.cashierCode ?? "");
   }, [restaurant]);
 
-  const dirty = pw.length > 0 || (!!restaurant && (kitchen !== (restaurant.kitchenCode ?? "") || waiter !== (restaurant.waiterCode ?? "") || cashier !== (restaurant.cashierCode ?? "")));
+  const dirty = pw.length > 0 || (!!restaurant && (kitchen !== (restaurant.kitchenCode ?? "") || cashier !== (restaurant.cashierCode ?? "")));
   useUnsavedChanges(dirty);
 
   const patch = async (body: Record<string, unknown>, which: "codes" | "pw") => {
@@ -57,7 +55,7 @@ export default function TeamPage() {
     }
   };
 
-  const codesChanged = !!restaurant && (kitchen !== (restaurant.kitchenCode ?? "") || waiter !== (restaurant.waiterCode ?? "") || cashier !== (restaurant.cashierCode ?? ""));
+  const codesChanged = !!restaurant && (kitchen !== (restaurant.kitchenCode ?? "") || cashier !== (restaurant.cashierCode ?? ""));
   const valid = (c: string) => c === "" || (c.length >= 4 && c.length <= 12);
 
   return (
@@ -78,22 +76,21 @@ export default function TeamPage() {
 
         <WaitersCard />
 
-        <Card title={`${t("kitchenCode")} · ${t("waiterCode")} · ${cashierLabel}`}>
+        <Card title={`${t("kitchenCode")} · ${cashierLabel}`}>
           <form
             className="grid gap-5 p-5 sm:grid-cols-2"
             onSubmit={(e) => {
               e.preventDefault();
-              patch({ kitchenCode: kitchen.trim(), waiterCode: waiter.trim(), cashierCode: cashier.trim() }, "codes");
+              patch({ kitchenCode: kitchen.trim(), cashierCode: cashier.trim() }, "codes");
             }}
           >
             {(
               [
                 ["kitchen", t("kitchenCode"), kitchen, setKitchen, "skillet"],
-                ["waiter", t("waiterCode"), waiter, setWaiter, "room_service"],
                 ["cashier", cashierLabel, cashier, setCashier, "point_of_sale"],
               ] as const
             ).map(([id, label, value, set, icon]) => {
-              const original = (id === "kitchen" ? restaurant?.kitchenCode : id === "waiter" ? restaurant?.waiterCode : restaurant?.cashierCode) ?? "";
+              const original = (id === "kitchen" ? restaurant?.kitchenCode : restaurant?.cashierCode) ?? "";
               const changed = value !== original;
               return (
               <div key={id}>
@@ -132,14 +129,13 @@ export default function TeamPage() {
             })}
             <p className="text-[12px] text-s-ink-3 sm:col-span-2">{t("codeHint")} {cashierHint}</p>
             <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
-              <SButton type="submit" variant="primary" disabled={busy !== null || !valid(kitchen) || !valid(waiter) || !valid(cashier)}>
+              <SButton type="submit" variant="primary" disabled={busy !== null || !valid(kitchen) || !valid(cashier)}>
                 {busy === "codes" ? t("saving") : t("save")}
               </SButton>
               {codesChanged && (
                 <SButton
                   onClick={() => {
                     setKitchen(restaurant?.kitchenCode ?? "");
-                    setWaiter(restaurant?.waiterCode ?? "");
                     setCashier(restaurant?.cashierCode ?? "");
                   }}
                   disabled={busy !== null}
@@ -156,7 +152,7 @@ export default function TeamPage() {
             className="grid gap-4 p-5"
             onSubmit={(e) => {
               e.preventDefault();
-              if (pw.length >= 6) patch({ adminPassword: pw }, "pw");
+              if (pw.length >= 8) patch({ adminPassword: pw }, "pw");
             }}
           >
             <p className="text-[14px] text-s-ink-2">{t("adminPasswordHint")}</p>
@@ -167,14 +163,14 @@ export default function TeamPage() {
                 type="password"
                 name="new-password"
                 autoComplete="new-password"
-                minLength={6}
+                minLength={8}
                 value={pw}
                 onChange={(e) => setPw(e.target.value)}
                 className="h-12 rounded-[10px] border border-s-line bg-s-bg px-3 text-[16px] focus:border-s-accent focus:outline-none"
               />
             </label>
             <div>
-              <SButton type="submit" variant="primary" disabled={busy !== null || pw.length < 6}>
+              <SButton type="submit" variant="primary" disabled={busy !== null || pw.length < 8}>
                 {busy === "pw" ? t("saving") : t("save")}
               </SButton>
             </div>

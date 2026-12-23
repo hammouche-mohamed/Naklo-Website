@@ -62,7 +62,7 @@ export async function POST(request: NextRequest) {
 
   let slug = slugify(name);
   for (let i = 2; await prisma.restaurant.findUnique({ where: { slug } }); i++) slug = `${slugify(name)}-${i}`;
-  const uniqueCode = async (field: "kitchenCode" | "waiterCode") => {
+  const uniqueCode = async (field: "kitchenCode") => {
     for (let i = 0; i < 20; i++) {
       const c = randomCode();
       if (!(await prisma.restaurant.findFirst({ where: { [field]: c } }))) return c;
@@ -79,7 +79,6 @@ export async function POST(request: NextRequest) {
       cuisine: cur.cuisine,
       adminPassword: cur.adminPassword, // same management password (hash), changeable per branch
       kitchenCode: await uniqueCode("kitchenCode"),
-      waiterCode: await uniqueCode("waiterCode"),
       // no trial for a new branch: it starts expired until it is paid
       subscriptionStatus: "EXPIRED",
       subscriptionEndDate: new Date(Date.now() - 10 * 86_400_000), // past the grace period: not operating until paid

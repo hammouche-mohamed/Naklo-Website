@@ -84,7 +84,7 @@ export async function POST(request: NextRequest) {
     if (stem.length < 3 || RESERVED_SLUGS.has(stem)) stem = `${stem}-resto`.slice(0, 30);
     let slug = stem;
     for (let i = 2; await taken(slug); i++) slug = `${stem.slice(0, 26)}-${i}`;
-    const code = async (field: "kitchenCode" | "waiterCode") => {
+    const code = async (field: "kitchenCode") => {
       for (let i = 0; i < 20; i++) {
         const c = randomCode(8);
         if (!(await prisma.restaurant.findFirst({ where: { [field]: c } }))) return c;
@@ -96,7 +96,6 @@ export async function POST(request: NextRequest) {
     const end = trialDays > 0 ? new Date(now.getTime() + trialDays * 86_400_000) : new Date(now.getTime() - 10 * 86_400_000);
     const passwordHash = await bcrypt.hash(password, 12);
     const kitchenCode = await code("kitchenCode");
-    const waiterCode = await code("waiterCode");
     const cashierCode = randomCode(8);
     const managementPassword = tempPassword();
 
@@ -112,7 +111,6 @@ export async function POST(request: NextRequest) {
         planExpiresAt: end,
         adminPassword: await bcrypt.hash(managementPassword, 10),
         kitchenCode,
-        waiterCode,
         cashierCode,
         subscriptionStatus: trialDays > 0 ? "ACTIVE" : "EXPIRED",
         subscriptionStartDate: trialDays > 0 ? now : null,
@@ -130,14 +128,14 @@ export async function POST(request: NextRequest) {
 
     // Welcome e-mail (best effort)
     const base = publicAppOrigin() ?? publicRequestOrigin(request.headers.get("host"));
-    sendMail({ to: email, ...welcomeEmail({ restaurant: restaurantName, ownerName, trialDays, planName: plan?.name, loginUrl: `${base}/login`, kitchenCode, waiterCode, cashierCode }) }).catch(() => {});
+    sendMail({ to: email, ...welcomeEmail({ restaurant: restaurantName, ownerName, trialDays, planName: plan?.name, loginUrl: `${base}/login`, kitchenCode, cashierCode }) }).catch(() => {});
 
     logAccess({ kind: "signup", email, restaurantId: restaurant.id, restaurantName: restaurantName, role: "OWNER", actorName: ownerName, detail: `Free trial ${trialDays} days`, headers: request.headers });
     return NextResponse.json({
       success: true,
       redirect: "/select-role",
       trialDays,
-      credentials: { kitchenCode, waiterCode, cashierCode, managementPassword },
+      credentials: { kitchenCode, cashierCode, managementPassword },
     });
   } catch (error) {
     console.error("[SIGNUP]", error);

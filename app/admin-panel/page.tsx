@@ -810,19 +810,16 @@ export default function PlatformAdminPage() {
                     <Icon name="admin_panel_settings" size={18} />
                     Mot de passe Gestion
                   </SButton>
-                  {(["kitchen", "waiter", "both"] as const).map((w) => (
-                    <SButton
-                      key={w}
-                      disabled={busy}
-                      onClick={async () => {
-                        const r = await call(`/api/admin-panel/restaurants/${open.id}/access`, "POST", { action: "codes", which: w }, { title: w === "kitchen" ? "Nouveau code cuisine ?" : w === "waiter" ? "Nouveau code serveur ?" : "Nouveaux codes cuisine et serveur ?", body: "Les anciens codes ne fonctionneront plus.", confirmLabel: "Générer", danger: true });
-                        if (r?.credentials) setCreds(r.credentials);
-                      }}
-                    >
-                      <Icon name={w === "kitchen" ? "soup_kitchen" : w === "waiter" ? "room_service" : "pin"} size={18} />
-                      {w === "kitchen" ? "Code cuisine" : w === "waiter" ? "Code serveur" : "Les deux codes"}
-                    </SButton>
-                  ))}
+                  <SButton
+                    disabled={busy}
+                    onClick={async () => {
+                      const r = await call(`/api/admin-panel/restaurants/${open.id}/access`, "POST", { action: "codes", which: "kitchen" }, { title: "Nouveau code cuisine ?", body: "L'ancien code ne fonctionnera plus.", confirmLabel: "Générer", danger: true });
+                      if (r?.credentials) setCreds(r.credentials);
+                    }}
+                  >
+                    <Icon name="soup_kitchen" size={18} />
+                    Code cuisine
+                  </SButton>
                 </div>
 
                 <div>
@@ -895,7 +892,6 @@ export default function PlatformAdminPage() {
                 "Mot de passe": r.credentials.password,
                 "Mot de passe admin": r.credentials.adminPassword,
                 "Code cuisine": r.credentials.kitchenCode,
-                "Code serveur": r.credentials.waiterCode,
                 Lien: `${window.location.origin}/Rpublicsharelink/${r.restaurant.slug}`,
               });
             }

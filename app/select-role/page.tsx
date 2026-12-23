@@ -26,7 +26,7 @@ export default function SelectRolePage() {
   const [accounts, setAccounts] = useState<{ id: string; name: string }[]>([]);
   const [account, setAccount] = useState<{ id: string; name: string } | null>(null);
   const [adminReset, setAdminReset] = useState(false); // forgot the management password: e-mailed code flow
-  const [credentials, setCredentials] = useState<{ kitchenCode: string; waiterCode: string; cashierCode: string; managementPassword: string } | null>(null);
+  const [credentials, setCredentials] = useState<{ kitchenCode: string; cashierCode: string; managementPassword: string } | null>(null);
   const [copied, setCopied] = useState("");
   const input = useRef<HTMLInputElement>(null);
 
@@ -101,6 +101,7 @@ export default function SelectRolePage() {
         setAccounts(d.accounts);
         return setPicked(role);
       }
+      if (role === "WAITER") return setError(t("noWaiter"));
       if (role === "CASHIER") {
         if (d.shared) return setPicked("CASHIER"); // the shared till code
         return setError(t("noCashier"));
@@ -143,10 +144,9 @@ export default function SelectRolePage() {
         >
           <p id="signup-credentials-title" className="font-dish text-[30px] leading-tight">{t("credentialsTitle")}</p>
           <p className="mt-2 text-[14px] leading-relaxed text-s-ink-3">{t("credentialsHint")}</p>
-          <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2">
             {([
               ["kitchenCode", t("kitchenCodeL"), credentials.kitchenCode],
-              ["waiterCode", t("waiterCodeL"), credentials.waiterCode],
               ["cashierCode", t("cashierCodeL"), credentials.cashierCode],
               ["managementPassword", t("ownerPwL"), credentials.managementPassword],
             ] as const).map(([key, label, value]) => {
@@ -157,7 +157,7 @@ export default function SelectRolePage() {
                   key={key}
                   type="button"
                   onClick={() => copyCredential(value, key)}
-                  className={`flex min-h-[76px] w-full min-w-0 items-center justify-between gap-3 rounded-[12px] border px-4 py-3 text-start transition-colors hover:border-s-accent ${isPassword ? "sm:col-span-3" : ""
+                  className={`flex min-h-[76px] w-full min-w-0 items-center justify-between gap-3 rounded-[12px] border px-4 py-3 text-start transition-colors hover:border-s-accent ${isPassword ? "sm:col-span-2" : ""
                     } ${isCopied ? "border-s-accent bg-s-accent-soft/40" : "border-s-line bg-s-surface"
                     }`}
                 >

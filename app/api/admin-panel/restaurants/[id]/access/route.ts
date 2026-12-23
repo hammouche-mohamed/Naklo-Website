@@ -52,26 +52,22 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       return NextResponse.json({ success: true, credentials: { "Mot de passe Gestion": pw } });
     }
 
-    // kitchen / waiter station codes
+    // kitchen station code (waiters use personal StaffMember codes reset via staffCode below)
     if (b.action === "codes") {
-      const which = b.which === "kitchen" || b.which === "waiter" ? b.which : "both";
-      const data: { kitchenCode?: string; waiterCode?: string } = {};
-      // station codes are unique across the platform; never equal to a waiter's personal code or to each other
-      const fresh = async (avoid: (string | null | undefined)[]) => {
+      // unique across the platform; never equal to a staff member's personal code
+      const fresh = async () => {
         for (;;) {
           const c = randomCode();
-          if (avoid.includes(c)) continue;
-          if (await prisma.restaurant.findFirst({ where: { OR: [{ kitchenCode: c }, { waiterCode: c }] }, select: { id: true } })) continue;
+          if (await prisma.restaurant.findFirst({ where: { kitchenCode: c }, select: { id: true } })) continue;
           if (await prisma.staffMember.findFirst({ where: { restaurantId: id, code: c }, select: { id: true } })) continue;
           return c;
         }
       };
-      if (which !== "waiter") data.kitchenCode = await fresh([r.waiterCode]);
-      if (which !== "kitchen") data.waiterCode = await fresh([data.kitchenCode ?? r.kitchenCode]);
-      await prisma.restaurant.update({ where: { id }, data: { ...data, accessTemp: true } });
-      await endSessions(`Station codes reset (${which})`);
-      await tell(which === "kitchen" ? "Le code cuisine a été changé." : which === "waiter" ? "Le code serveur a été changé." : "Les codes cuisine et serveur ont été changés.");
-      return NextResponse.json({ success: true, credentials: { ...(data.kitchenCode ? { "Code cuisine": data.kitchenCode } : {}), ...(data.waiterCode ? { "Code serveur": data.waiterCode } : {}) } });
+      const kitchenCode = await fresh();
+      await prisma.restaurant.update({ where: { id }, data: { kitchenCode, accessTemp: true } });
+      await endSessions("Station code reset (kitchen)");
+      await tell("Le code cuisine a été changé.");
+      return NextResponse.json({ success: true, credentials: { "Code cuisine": kitchenCode } });
     }
 
     // a waiter's personal code
@@ -79,7 +75,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       const s = await prisma.staffMember.findFirst({ where: { id: String(b.staffId ?? ""), restaurantId: id } });
       if (!s) return NextResponse.json({ error: "Waiter not found", code: "RMG-005" }, { status: 404 });
       let c = randomCode();
-      while ((await prisma.staffMember.findFirst({ where: { restaurantId: id, code: c } })) || c === r.kitchenCode || c === r.waiterCode) c = randomCode();
+      while ((await prisma.staffMember.findFirst({ where: { restaurantId: id, code: c } })) || c === r.kitchenCode) c = randomCode();
       await prisma.staffMember.update({ where: { id: s.id }, data: { code: c, activeSessionId: null } });
       await endSessions(`Waiter code reset (${s.name})`);
       await tell(`Le code personnel de ${s.name} a été changé.`);

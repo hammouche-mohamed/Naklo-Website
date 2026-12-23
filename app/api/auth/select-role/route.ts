@@ -79,34 +79,33 @@ export async function POST(request: NextRequest) {
         return NextResponse.json({ error: "Restaurant not found", code: "AUT-012" }, { status: 404 });
       }
 
-      // Waiters with personal accounts sign in with their own code
+      // Waiters always sign in with their own personal account and code (enforces plan limit & per-waiter tracking).
       if (role === "WAITER") {
         const accounts = await prisma.staffMember.findMany({ where: { restaurantId: restaurant.id, active: true, role: "WAITER" } });
-        if (accounts.length) {
-          if (!staffId || !staffCode) {
-            return NextResponse.json({ error: "Choose your account and enter your code", code: "AUT-013", codeRequired: true, accounts: true }, { status: 400 });
-          }
-          const acc = accounts.find((a) => a.id === String(staffId));
-          if (!acc || acc.code.trim().toUpperCase() !== String(staffCode).trim().toUpperCase()) {
-            return wrong("Invalid code");
-          }
-          staff = { id: acc.id, name: acc.name };
+        if (!accounts.length) {
+          return NextResponse.json({ error: "No waiter account yet. Ask the owner to add waiters (Team page).", code: "AUT-027" }, { status: 403 });
         }
-      }
-
-      if (!staff) {
-        const requiredCode = role === "KITCHEN" ? restaurant.kitchenCode : restaurant.waiterCode;
+        if (!staffId || !staffCode) {
+          return NextResponse.json({ error: "Choose your account and enter your code", code: "AUT-013", codeRequired: true, accounts: true }, { status: 400 });
+        }
+        const acc = accounts.find((a) => a.id === String(staffId));
+        if (!acc || acc.code.trim().toUpperCase() !== String(staffCode).trim().toUpperCase()) {
+          return wrong("Invalid code");
+        }
+        staff = { id: acc.id, name: acc.name };
+      } else {
+        // KITCHEN: shared station code if configured
+        const requiredCode = restaurant.kitchenCode;
 
         if (requiredCode && requiredCode.trim()) {
           if (!staffCode) {
-            return NextResponse.json({ error: `${role === "KITCHEN" ? "Kitchen" : "Waiter"} code is required`, code: "AUT-014", codeRequired: true }, { status: 400 });
+            return NextResponse.json({ error: "Kitchen code is required", code: "AUT-014", codeRequired: true }, { status: 400 });
           }
 
-          if (staffCode.trim() !== requiredCode.trim()) {
-            return wrong(`Invalid ${role === "KITCHEN" ? "kitchen" : "waiter"} code`);
+          if (staffCode.trim().toUpperCase() !== requiredCode.trim().toUpperCase()) {
+            return wrong("Invalid kitchen code");
           }
         }
-
       }
     }
 
