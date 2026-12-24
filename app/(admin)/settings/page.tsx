@@ -100,7 +100,7 @@ export default function SettingsPage() {
       notifSoundAlerts: (s.notifSoundAlerts as boolean) ?? true,
       stockEnabled: (s.stockEnabled as boolean) ?? false,
       stationsEnabled: (s.stationsEnabled as boolean) ?? false,
-      waiterCanPay: (s.waiterCanPay as boolean) ?? true,
+      waiterCanPay: (s.waiterCanPay as boolean) ?? false,
     };
     setForm(f);
     setLogo(restaurant.logo ?? null);
@@ -283,7 +283,7 @@ export default function SettingsPage() {
 
           <Card title={t("optionsTitle")}>
             <div className="divide-y divide-s-line px-5">
-              <Toggle label={t("waiterPay")} hint={t("waiterPayHint")} on={flags.waiterCanPay !== false} onChange={(v) => setFlags((f) => ({ ...f, waiterCanPay: v }))} />
+              <Toggle label={t("waiterPay")} hint={t("waiterPayHint")} on={!!flags.waiterCanPay} onChange={(v) => setFlags((f) => ({ ...f, waiterCanPay: v }))} />
               <Toggle label={t("stockModule")} hint={t("stockModuleHint")} on={!!flags.stockEnabled} onChange={(v) => setFlags((f) => ({ ...f, stockEnabled: v }))} />
               <Toggle label={t("stationsModule")} hint={t("stationsModuleHint")} on={!!flags.stationsEnabled} onChange={(v) => setFlags((f) => ({ ...f, stationsEnabled: v }))} />
               <label className="flex min-h-12 items-center justify-between gap-4 py-3">

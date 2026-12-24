@@ -129,7 +129,7 @@ model RestaurantSettings {
   notifSoundAlerts  Boolean    @default(true)
   notifDailySummary Boolean    @default(true)
   stockEnabled      Boolean    @default(false) // optional module: stock levels, low-stock alerts, dish links
-  waiterCanPay      Boolean    @default(true) // default for waiters without their own setting: may they record payments? (otherwise management only)
+  waiterCanPay      Boolean    @default(false) // default for waiters without their own setting: may they record payments? (otherwise management only)
   discountLimitPct  Int        @default(10) // a cashier may give a discount up to this % alone; above it the owner types the admin password
   stationsEnabled   Boolean    @default(false) // route dishes to kitchen stations (grill, cold, bar...)
   lateAfterMins     Int        @default(15) // an order not ready after this many minutes is "late"

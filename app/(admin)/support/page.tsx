@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Card, PageHeader } from "@/components/admin/AdminShell";
+import ChatMessageBody, { formatAttachmentTag } from "@/components/shared/ChatMessageBody";
 import { Empty, Icon, LoadFailed, SButton, useStaffToast } from "@/components/staff/ui";
 import { useConfirm } from "@/lib/confirm";
 import { useAdminT } from "@/lib/admin/i18n";
@@ -9,22 +10,30 @@ import { telLink } from "@/lib/phone";
 
 interface Contact { name: string | null; email: string | null; phone: string | null; hours: string | null; message: string | null; replyHours?: number }
 interface Row { id: string; subject: string; status: string; lastMessageAt: string; unread: number; preview: string }
-interface Thread { id: string; subject: string; status: string; messages: { id: string; sender: "OWNER" | "ADMIN"; body: string; createdAt: string }[] }
+interface Msg { id: string; sender: "OWNER" | "ADMIN"; body: string; createdAt: string }
+interface Thread { id: string; subject: string; status: string; lastMessageAt: string; messages: Msg[] }
 
 const input = "w-full rounded-[10px] border border-s-line bg-s-surface px-3 text-[15px] text-s-ink placeholder:text-s-ink-3 focus:border-s-accent focus:outline-none";
+const WEEK_MS = 7 * 86_400_000;
+const EDIT_WINDOW_MS = 60_000;
 
 /** Owner → platform operator: contact details set by the operator, plus a simple message inbox. */
 export default function SupportPage() {
   const { t, date } = useAdminT();
   const toast = useStaffToast();
   const confirm = useConfirm();
+  const fileRef = useRef<HTMLInputElement>(null);
   const [contact, setContact] = useState<Contact | null>(null);
   const [rows, setRows] = useState<Row[] | null>(null);
   const [open, setOpen] = useState<Thread | null>(null);
+  const [listCollapsed, setListCollapsed] = useState(false);
   const [composing, setComposing] = useState(false);
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
   const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingBody, setEditingBody] = useState("");
 
   const [failed, setFailed] = useState(false);
   const load = useCallback(async () => {
@@ -49,6 +58,7 @@ export default function SupportPage() {
       setOpen((await r.json()).thread);
       setComposing(false);
       setBody("");
+      setEditingId(null);
       load();
     }
   };
@@ -65,6 +75,69 @@ export default function SupportPage() {
     setBody("");
     await load();
     openThread(d.threadId);
+  };
+
+  const uploadFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setUploading(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await fetch("/api/support/upload", { method: "POST", body: fd });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) return toast.show(d.error || "Upload failed", "error");
+      const tag = formatAttachmentTag(d.url, d.name, !!d.isImage);
+      setBody((prev) => (prev.trim() ? `${prev.trim()}\n${tag}` : tag));
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const adminRepliedAfter = (msg: Msg) =>
+    !!open?.messages.some((m) => m.sender === "ADMIN" && new Date(m.createdAt).getTime() > new Date(msg.createdAt).getTime());
+
+  const canModifyMsg = (msg: Msg) =>
+    open?.status !== "closed" && msg.sender === "OWNER" && !adminRepliedAfter(msg) && Date.now() - new Date(msg.createdAt).getTime() <= EDIT_WINDOW_MS;
+
+  const canDeleteMsg = (msg: Msg) =>
+    open?.status !== "closed" && msg.sender === "OWNER" && !adminRepliedAfter(msg);
+
+  const canDeleteThread = (th: { status: string; lastMessageAt: string }) =>
+    th.status === "closed" && Date.now() - new Date(th.lastMessageAt).getTime() >= WEEK_MS;
+
+  const saveEdit = async () => {
+    if (!editingId || !editingBody.trim() || !open) return;
+    setBusy(true);
+    const res = await fetch("/api/admin/support", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ messageId: editingId, body: editingBody.trim() }),
+    });
+    const d = await res.json().catch(() => ({}));
+    setBusy(false);
+    if (!res.ok) return toast.show(d.error || "Error", "error");
+    setEditingId(null);
+    openThread(open.id);
+  };
+
+  const deleteMsg = async (msgId: string) => {
+    if (!open) return;
+    if (!(await confirm({ title: t("delete"), danger: true, confirmLabel: t("delete") }))) return;
+    const res = await fetch(`/api/admin/support?messageId=${encodeURIComponent(msgId)}`, { method: "DELETE" });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) return toast.show(d.error || "Error", "error");
+    openThread(open.id);
+  };
+
+  const deleteThread = async (threadId: string) => {
+    if (!(await confirm({ title: t("delete"), danger: true, confirmLabel: t("delete") }))) return;
+    const res = await fetch(`/api/admin/support?threadId=${encodeURIComponent(threadId)}`, { method: "DELETE" });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) return toast.show(d.error || "Error", "error");
+    if (open?.id === threadId) setOpen(null);
+    load();
   };
 
   const hasContact = !!contact && (contact.email || contact.phone || contact.message);
@@ -90,9 +163,23 @@ export default function SupportPage() {
         )}
       </Card>
 
-      <div className="grid gap-5 lg:grid-cols-[320px_1fr]">
+      <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className="hidden" onChange={uploadFile} />
+
+      <div className={`grid gap-5 ${listCollapsed ? "lg:grid-cols-[auto_1fr]" : "lg:grid-cols-[320px_1fr]"}`}>
         <div>
-          {rows === null ? (
+          <div className="mb-2 flex items-center justify-between gap-2">
+            {!listCollapsed && <span className="s-label text-s-ink-3">{t("supportTitle")}</span>}
+            <button
+              type="button"
+              onClick={() => setListCollapsed((v) => !v)}
+              aria-label={listCollapsed ? "Expand chats" : "Collapse chats"}
+              title={listCollapsed ? "Expand" : "Collapse"}
+              className="grid h-8 w-8 place-items-center rounded-[8px] border border-s-line text-s-ink-3 hover:bg-s-hover hover:text-s-ink"
+            >
+              <Icon name={listCollapsed ? "chevron_right" : "chevron_left"} size={18} className="rtl:rotate-180" />
+            </button>
+          </div>
+          {listCollapsed ? null : rows === null ? (
             failed ? <LoadFailed onRetry={load} /> : <div className="h-40 animate-pulse rounded-[14px] bg-s-surface" aria-busy="true" />
           ) : rows.length === 0 && !composing ? (
             <Empty icon="forum" title={t("supportNone")} />
@@ -117,23 +204,74 @@ export default function SupportPage() {
           <div className="space-y-3 rounded-[14px] border border-s-line p-5">
             <label className="block text-[13px] text-s-ink-2">{t("supportSubject")}<input value={subject} onChange={(e) => setSubject(e.target.value)} maxLength={120} className={`${input} mt-1.5 h-11`} /></label>
             <label className="block text-[13px] text-s-ink-2">{t("supportBody")}<textarea value={body} onChange={(e) => setBody(e.target.value)} rows={5} className={`${input} mt-1.5 py-2.5`} /></label>
-            <SButton variant="primary" disabled={busy || !subject.trim() || !body.trim()} onClick={() => send({ subject, body })}>{t("supportSend")}</SButton>
+            <div className="flex flex-wrap items-center gap-2">
+              <SButton size="sm" variant="ghost" disabled={uploading} onClick={() => fileRef.current?.click()}>
+                <Icon name="attach_file" size={16} />
+                {uploading ? "..." : "File / Photo"}
+              </SButton>
+              <SButton variant="primary" disabled={busy || !subject.trim() || !body.trim()} onClick={() => send({ subject, body })}>{t("supportSend")}</SButton>
+            </div>
           </div>
         ) : open ? (
           <div className="rounded-[14px] border border-s-line p-5">
-            <h2 className="font-dish text-[26px] leading-tight">{open.subject}</h2>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-dish text-[26px] leading-tight">{open.subject}</h2>
+              {canDeleteThread(open) && (
+                <SButton size="sm" variant="danger" onClick={() => deleteThread(open.id)}>
+                  <Icon name="delete" size={16} />
+                  {t("delete")}
+                </SButton>
+              )}
+            </div>
             <ul className="mt-4 space-y-3">
               {open.messages.map((m) => (
                 <li key={m.id} className={`max-w-[85%] rounded-[14px] px-4 py-3 text-[15px] ${m.sender === "OWNER" ? "ms-auto bg-s-accent-soft" : "bg-s-surface"}`}>
-                  <p className="whitespace-pre-wrap">{m.body}</p>
-                  <p className="mt-1 text-[11px] text-s-ink-3">{m.sender === "OWNER" ? t("supportYou") : t("supportTeam")} · {date(m.createdAt)}</p>
+                  {editingId === m.id ? (
+                    <div className="space-y-2">
+                      <textarea value={editingBody} onChange={(e) => setEditingBody(e.target.value)} rows={2} className={`${input} py-2`} />
+                      <div className="flex justify-end gap-2">
+                        <SButton size="sm" onClick={() => setEditingId(null)}>{t("cancel")}</SButton>
+                        <SButton size="sm" variant="primary" disabled={busy || !editingBody.trim()} onClick={saveEdit}>{t("save")}</SButton>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <ChatMessageBody body={m.body} />
+                      <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-[11px] text-s-ink-3">
+                        <span>{m.sender === "OWNER" ? t("supportYou") : t("supportTeam")} · {date(m.createdAt)}</span>
+                        {(canModifyMsg(m) || canDeleteMsg(m)) && (
+                          <span className="inline-flex items-center gap-1">
+                            {canModifyMsg(m) && (
+                              <button type="button" onClick={() => { setEditingId(m.id); setEditingBody(m.body); }} className="hover:text-s-ink underline">
+                                {t("edit")}
+                              </button>
+                            )}
+                            {canDeleteMsg(m) && (
+                              <button type="button" onClick={() => deleteMsg(m.id)} className="text-s-danger hover:underline">
+                                {t("delete")}
+                              </button>
+                            )}
+                          </span>
+                        )}
+                      </div>
+                    </>
+                  )}
                 </li>
               ))}
             </ul>
-            <div className="mt-4 flex gap-2">
-              <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={2} placeholder={t("supportReplyPh")} className={`${input} min-h-12 flex-1 py-2.5`} />
-              <SButton variant="primary" disabled={busy || !body.trim()} onClick={() => send({ threadId: open.id, body })}>{t("supportSend")}</SButton>
-            </div>
+            {open.status === "closed" ? (
+              <p className="mt-4 rounded-[10px] border border-s-line bg-s-raised px-4 py-3 text-[13px] text-s-ink-2">
+                {t("supportClosed")} — {t("supportNew")}.
+              </p>
+            ) : (
+              <div className="mt-4 flex flex-wrap items-end gap-2">
+                <SButton size="sm" variant="ghost" disabled={uploading} onClick={() => fileRef.current?.click()} aria-label="Attach file">
+                  <Icon name="attach_file" size={18} />
+                </SButton>
+                <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={2} placeholder={t("supportReplyPh")} className={`${input} min-h-12 flex-1 py-2.5`} />
+                <SButton variant="primary" disabled={busy || !body.trim()} onClick={() => send({ threadId: open.id, body })}>{t("supportSend")}</SButton>
+              </div>
+            )}
           </div>
         ) : null}
       </div>

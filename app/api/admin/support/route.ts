@@ -48,6 +48,9 @@ export async function POST(request: NextRequest) {
   if (b.threadId) {
     const t = await prisma.supportThread.findFirst({ where: { id: String(b.threadId), restaurantId: g.restaurantId } });
     if (!t) return NextResponse.json({ error: "Not found", code: "SUP-011" }, { status: 404 });
+    if (t.status === "closed") {
+      return NextResponse.json({ error: "This conversation is closed. Please start a new message.", code: "SUP-013" }, { status: 403 });
+    }
     await prisma.$transaction([
       prisma.supportMessage.create({ data: { threadId: t.id, sender: "OWNER", body, readByOwner: true } }),
       prisma.supportThread.update({ where: { id: t.id }, data: { lastMessageAt: new Date(), status: "open" } }),
@@ -63,6 +66,68 @@ export async function POST(request: NextRequest) {
   if (s.supportWelcome) await prisma.supportMessage.create({ data: { threadId: t.id, sender: "ADMIN", body: s.supportWelcome, readByAdmin: true } });
   void tellOperator(g.restaurantId!, subject, body);
   return NextResponse.json({ success: true, threadId: t.id });
+}
+
+const WEEK_MS = 7 * 86_400_000;
+const EDIT_WINDOW_MS = 60_000;
+
+/** Edit an own message (within 1 minute, before admin replies, while thread is open). */
+export async function PATCH(request: NextRequest) {
+  const g = await guard(request);
+  if (g.error) return g.error;
+  const b = await request.json().catch(() => ({}));
+  const messageId = String(b.messageId ?? "");
+  const body = typeof b.body === "string" ? b.body.trim().slice(0, 4000) : "";
+  if (!messageId || !body) return NextResponse.json({ error: "Write your message first.", code: "SUP-010" }, { status: 400 });
+  const msg = await prisma.supportMessage.findFirst({
+    where: { id: messageId, sender: "OWNER", thread: { restaurantId: g.restaurantId } },
+    include: { thread: true },
+  });
+  if (!msg) return NextResponse.json({ error: "Not found", code: "SUP-011" }, { status: 404 });
+  if (msg.thread.status === "closed") return NextResponse.json({ error: "This conversation is closed.", code: "SUP-013" }, { status: 403 });
+  if (Date.now() - msg.createdAt.getTime() > EDIT_WINDOW_MS) {
+    return NextResponse.json({ error: "You can only edit a message within 1 minute.", code: "SUP-014" }, { status: 403 });
+  }
+  const repliedAfter = await prisma.supportMessage.findFirst({
+    where: { threadId: msg.threadId, sender: "ADMIN", createdAt: { gt: msg.createdAt } },
+    select: { id: true },
+  });
+  if (repliedAfter) return NextResponse.json({ error: "Cannot edit after support has replied.", code: "SUP-015" }, { status: 403 });
+  await prisma.supportMessage.update({ where: { id: msg.id }, data: { body } });
+  return NextResponse.json({ success: true });
+}
+
+/** Delete an own message (before admin replies, while open) OR delete a closed thread (1 week after close). */
+export async function DELETE(request: NextRequest) {
+  const g = await guard(request);
+  if (g.error) return g.error;
+  const messageId = request.nextUrl.searchParams.get("messageId");
+  const threadId = request.nextUrl.searchParams.get("threadId");
+  if (messageId) {
+    const msg = await prisma.supportMessage.findFirst({
+      where: { id: messageId, sender: "OWNER", thread: { restaurantId: g.restaurantId } },
+      include: { thread: true },
+    });
+    if (!msg) return NextResponse.json({ error: "Not found", code: "SUP-011" }, { status: 404 });
+    if (msg.thread.status === "closed") return NextResponse.json({ error: "This conversation is closed.", code: "SUP-013" }, { status: 403 });
+    const repliedAfter = await prisma.supportMessage.findFirst({
+      where: { threadId: msg.threadId, sender: "ADMIN", createdAt: { gt: msg.createdAt } },
+      select: { id: true },
+    });
+    if (repliedAfter) return NextResponse.json({ error: "Cannot delete after support has replied.", code: "SUP-015" }, { status: 403 });
+    await prisma.supportMessage.delete({ where: { id: msg.id } });
+    return NextResponse.json({ success: true });
+  }
+  if (threadId) {
+    const t = await prisma.supportThread.findFirst({ where: { id: threadId, restaurantId: g.restaurantId } });
+    if (!t) return NextResponse.json({ error: "Not found", code: "SUP-011" }, { status: 404 });
+    if (t.status !== "closed" || Date.now() - t.lastMessageAt.getTime() < WEEK_MS) {
+      return NextResponse.json({ error: "Conversations can only be deleted 1 week after being closed.", code: "SUP-016" }, { status: 403 });
+    }
+    await prisma.supportThread.delete({ where: { id: t.id } });
+    return NextResponse.json({ success: true });
+  }
+  return NextResponse.json({ error: "Missing id", code: "SUP-011" }, { status: 400 });
 }
 
 /** E-mail the platform admin when an owner writes (best effort: the inbox in the panel always has it). */

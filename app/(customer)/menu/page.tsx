@@ -101,14 +101,20 @@ export default function MenuPage() {
           if (data.table?.number) localStorage.setItem("naklo_table_number", String(data.table.number));
         } catch {}
         // the last order from this phone, when it was sent from this restaurant and we kept its dishes
+        // when a table is available/cleaning (reset for next guests), hide past client's "Order again"
+        const tableReset = !!data.table && (data.table.status === "available" || data.table.status === "cleaning");
         try {
-          const ref = myOrders().find((o) => savedOrder(o.id)?.slug === slug);
-          const saved = ref && savedOrder(ref.id);
-          if (ref && saved) {
-            const names = new Map<string, string>();
-            for (const c of data.categories ?? []) for (const i of c.items ?? []) names.set(i.id, i.name);
-            const label = saved.lines.filter((l) => names.has(l.menuItemId)).slice(0, 3).map((l) => `${l.qty}× ${names.get(l.menuItemId)}`).join(", ");
-            setLastOrder(label ? { id: ref.id, label } : null);
+          if (tableReset) {
+            setLastOrder(null);
+          } else {
+            const ref = myOrders().find((o) => savedOrder(o.id)?.slug === slug);
+            const saved = ref && savedOrder(ref.id);
+            if (ref && saved) {
+              const names = new Map<string, string>();
+              for (const c of data.categories ?? []) for (const i of c.items ?? []) names.set(i.id, i.name);
+              const label = saved.lines.filter((l) => names.has(l.menuItemId)).slice(0, 3).map((l) => `${l.qty}× ${names.get(l.menuItemId)}`).join(", ");
+              setLastOrder(label ? { id: ref.id, label } : null);
+            }
           }
         } catch {}
         setStatus("ready");
@@ -326,7 +332,7 @@ export default function MenuPage() {
       </header>
 
       {/* ── Cover ── */}
-      <div ref={heroRef} className="relative h-[54svh] min-h-[360px] max-h-[520px] a-drift overflow-hidden bg-[radial-gradient(120%_90%_at_50%_0%,#d4580a_0%,#7a2e06_42%,#1a110b_100%)]">
+      <div ref={heroRef} className="relative h-[34svh] min-h-[220px] max-h-[300px] sm:h-[46svh] sm:min-h-[320px] sm:max-h-[460px] a-drift overflow-hidden bg-[radial-gradient(120%_90%_at_50%_0%,#d4580a_0%,#7a2e06_42%,#1a110b_100%)]">
         {restaurant.coverPhoto && (
           <img
             src={restaurant.coverPhoto}
@@ -342,7 +348,7 @@ export default function MenuPage() {
           className="absolute inset-0 bg-[linear-gradient(180deg,rgb(12_10_8/0.55)_0%,rgb(12_10_8/0.1)_28%,rgb(12_10_8/0.25)_60%,rgb(12_10_8/0.85)_100%)]"
           aria-hidden="true"
         />
-        <div className="absolute inset-x-0 bottom-0 px-6 pb-10 text-center text-white">
+        <div className="absolute inset-x-0 bottom-0 px-5 pb-6 text-center text-white sm:px-6 sm:pb-10">
           <p style={{ "--i": 1 } as React.CSSProperties} className="a-rise g-label text-white/80">
             {tableId ? (
               <>
@@ -354,11 +360,11 @@ export default function MenuPage() {
               t("takeaway")
             )}
           </p>
-          <h1 translate="no" style={{ "--i": 2 } as React.CSSProperties} className="a-rise font-dish mx-auto mt-3 max-w-[14ch] text-[54px] leading-[0.95] text-balance sm:text-[68px]">
+          <h1 translate="no" style={{ "--i": 2 } as React.CSSProperties} className="a-rise font-dish mx-auto mt-2 max-w-[14ch] text-[38px] leading-[0.95] text-balance sm:mt-3 sm:text-[64px]">
             {restaurant.name}
           </h1>
-          {restaurant.cuisine && <p style={{ "--i": 3 } as React.CSSProperties} className="a-rise font-dish mt-3 text-[19px] italic text-white/85">{restaurant.cuisine}</p>}
-          <p style={{ "--i": 4 } as React.CSSProperties} className="a-rise mt-5 flex items-center justify-center gap-2 text-[13px] tracking-[0.04em] text-white/85">
+          {restaurant.cuisine && <p style={{ "--i": 3 } as React.CSSProperties} className="a-rise font-dish mt-1.5 text-[16px] italic text-white/85 sm:mt-3 sm:text-[19px]">{restaurant.cuisine}</p>}
+          <p style={{ "--i": 4 } as React.CSSProperties} className="a-rise mt-3 flex items-center justify-center gap-2 text-[12px] tracking-[0.04em] text-white/85 sm:mt-5 sm:text-[13px]">
             <span className={`h-1.5 w-1.5 rounded-full ${isOpen ? "bg-[#9fd4a8]" : "bg-[#f0a48f]"}`} aria-hidden="true" />
             {isOpen ? t("openNow") : t("closedNow")}
             {hoursText && (
@@ -433,7 +439,7 @@ export default function MenuPage() {
         </div>
 
         {!isOpen && (
-          <p className="mx-5 mt-6 border-y border-g-line py-4 text-center text-[14px] text-g-ink-2">{t("closedNotice")}</p>
+          <p role="status" className="mx-5 mt-5 rounded-[12px] border border-g-danger/40 bg-g-danger/10 px-4 py-3.5 text-center text-[14px] font-medium text-g-danger sm:mx-8 lg:mx-14">{t("closedNotice")}</p>
         )}
 
         {/* ── Order again ── */}

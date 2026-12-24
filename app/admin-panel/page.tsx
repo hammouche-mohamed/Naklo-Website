@@ -488,7 +488,15 @@ export default function PlatformAdminPage() {
             )}
             {tab === "team" && isSuper && <AssistantsTab />}
             {tab === "account" && me && <PlatformAccount email={me.email} temp={me.passwordTemp} onChanged={loadMe} />}
-            {tab === "messages" && <MessagesTab onUnread={setUnreadMsgs} />}
+            {tab === "messages" && (
+              <MessagesTab
+                onUnread={setUnreadMsgs}
+                onOpenRestaurant={(id) => {
+                  const r = data.restaurants.find((x) => x.id === id);
+                  if (r) setOpen(r);
+                }}
+              />
+            )}
             {tab === "errors" && <ErrorsTab onRecent={setRecentErrors} />}
             {tab === "backups" && <BackupsTab />}
             {tab === "settings" && <PlatformSettingsTab />}

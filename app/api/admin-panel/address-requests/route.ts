@@ -34,14 +34,43 @@ export async function POST(request: NextRequest) {
 
   const tell = (title: string, description: string) => createNotification({ restaurantId: req.restaurantId, type: "staff_announcement", title, description, recipientRole: "OWNER" }).catch(() => {});
 
+  const replyInChat = async (body: string) => {
+    try {
+      const existing = await prisma.supportThread.findFirst({
+        where: {
+          restaurantId: req.restaurantId,
+          OR: [
+            { subject: { contains: req.newSlug } },
+            { subject: { contains: "adresse" } },
+            { subject: { contains: "address" } },
+          ],
+        },
+        orderBy: { lastMessageAt: "desc" },
+      });
+      if (existing) {
+        await prisma.$transaction([
+          prisma.supportMessage.create({ data: { threadId: existing.id, sender: "ADMIN", body, readByAdmin: true } }),
+          prisma.supportThread.update({ where: { id: existing.id }, data: { lastMessageAt: new Date() } }),
+        ]);
+      } else {
+        await prisma.supportThread.create({
+          data: {
+            restaurantId: req.restaurantId,
+            subject: `Changement d'adresse : ${req.currentSlug} → ${req.newSlug}`,
+            messages: { create: { sender: "ADMIN", body, readByAdmin: true } },
+          },
+        });
+      }
+    } catch {}
+  };
+
   if (b.action === "reject") {
     const done = await prisma.addressRequest.updateMany({ where: { id, status: "pending" }, data: { status: "rejected", note, decidedAt: new Date() } });
     if (!done.count) return NextResponse.json({ error: "This request was already handled.", code: "ARQ-004" }, { status: 409 });
     await audit(req.restaurantId, actor, "address.reject", `${req.currentSlug} -> ${req.newSlug}${note ? `: ${note}` : ""}`, id);
-    await tell(
-      "Changement d'adresse refusé · Address change declined · تم رفض تغيير العنوان",
-      `Votre demande « ${req.newSlug} » n'a pas été acceptée.${note ? ` ${note}` : ""} / Your request "${req.newSlug}" was not accepted.${note ? ` ${note}` : ""} / لم يتم قبول طلبك "${req.newSlug}".${note ? ` ${note}` : ""}`,
-    );
+    const msg = `Votre demande « ${req.newSlug} » n'a pas été acceptée.${note ? ` ${note}` : ""} / Your request "${req.newSlug}" was not accepted.${note ? ` ${note}` : ""} / لم يتم قبول طلبك "${req.newSlug}".${note ? ` ${note}` : ""}`;
+    await tell("Changement d'adresse refusé · Address change declined · تم رفض تغيير العنوان", msg);
+    await replyInChat(`Refusé / Declined : ${msg}`);
     return NextResponse.json({ success: true });
   }
 
@@ -57,10 +86,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "The change could not be applied (the name was just taken). Try again.", code: "ARQ-006" }, { status: 409 });
     }
     await audit(req.restaurantId, actor, "address.approve", `${done.old} -> ${req.newSlug}`, id);
-    await tell(
-      "Adresse modifiée · Address changed · تم تغيير العنوان",
-      `Votre nouvelle adresse est « ${req.newSlug} ». L'ancienne continue de rediriger ; vos QR codes et cartes NFC fonctionnent toujours. / Your new address is "${req.newSlug}". The old one still redirects; your QR codes and NFC cards keep working. / عنوانك الجديد هو "${req.newSlug}". العنوان القديم ما زال يعيد التوجيه ورموز QR وبطاقات NFC تعمل كالمعتاد.`,
-    );
+    const msg = `Votre nouvelle adresse est « ${req.newSlug} ». L'ancienne continue de rediriger ; vos QR codes et cartes NFC fonctionnent toujours. / Your new address is "${req.newSlug}". The old one still redirects; your QR codes and NFC cards keep working. / عنوانك الجديد هو "${req.newSlug}". العنوان القديم ما زال يعيد التوجيه ورموز QR وبطاقات NFC تعمل كالمعتاد.`;
+    await tell("Adresse modifiée · Address changed · تم تغيير العنوان", msg);
+    await replyInChat(`Accepté / Approved : ${msg}`);
     return NextResponse.json({ success: true });
   }
   return NextResponse.json({ error: "Invalid action", code: "ARQ-007" }, { status: 400 });

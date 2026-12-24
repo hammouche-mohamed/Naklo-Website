@@ -12,7 +12,7 @@ import BranchSwitcher from "@/components/admin/BranchSwitcher";
 import ConnectionBanner from "@/components/staff/ConnectionBanner";
 import InstallButton from "@/components/staff/InstallButton";
 import { clearOfflineData } from "@/lib/offline/outbox";
-import { AlertsProvider, useAlerts } from "@/lib/staff/alerts";
+import { AlertsProvider, notificationHref, useAlerts, type StaffNotification } from "@/lib/staff/alerts";
 import { useAdminT, type AdminKey } from "@/lib/admin/i18n";
 import type { StaffLang } from "@/lib/staff/i18n";
 
@@ -99,7 +99,7 @@ const NAV: { group: AdminKey; items: { href: string; icon: string; key: AdminKey
   },
 ];
 
-function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
+function Sidebar({ onNavigate, supportUnread = 0 }: { onNavigate?: () => void; supportUnread?: number }) {
   const pathname = usePathname();
   const { t } = useAdminT();
   const { restaurant } = useAdmin();
@@ -116,6 +116,7 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
             <ul className="flex flex-col gap-0.5">
               {g.items.map((n) => {
                 const active = pathname === n.href || pathname.startsWith(n.href + "/");
+                const badge = n.href === "/support" && supportUnread > 0 ? supportUnread : 0;
                 return (
                   <li key={n.href}>
                     <Link
@@ -127,7 +128,12 @@ function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
                       }`}
                     >
                       <Icon name={n.icon} size={20} fill={active} className={active ? "text-s-accent" : ""} />
-                      {t(n.key)}
+                      <span className="min-w-0 flex-1 truncate">{t(n.key)}</span>
+                      {badge > 0 && (
+                        <span className="tabular grid h-5 min-w-5 place-items-center rounded-full bg-s-accent px-1.5 text-[11px] font-semibold text-s-on-accent">
+                          {badge > 99 ? "99+" : badge}
+                        </span>
+                      )}
                     </Link>
                   </li>
                 );
@@ -180,7 +186,7 @@ function LangSelect() {
   );
 }
 
-function Notifications({ onClose }: { onClose: () => void }) {
+function Notifications({ onClose, onSelect }: { onClose: () => void; onSelect: (n: StaffNotification) => void }) {
   const { t, time } = useAdminT();
   const { notifications, markRead, unread, remove, clearAll } = useAlerts();
   const confirm = useConfirm();
@@ -209,16 +215,16 @@ function Notifications({ onClose }: { onClose: () => void }) {
         {notifications.length === 0 && <li className="px-4 py-8 text-center text-[13px] text-s-ink-3">{t("noNotifications")}</li>}
         {notifications.slice(0, 30).map((n) => (
           <li key={n.id} className="group relative">
-            <div className="flex w-full gap-3 py-3 ps-4 pe-11 text-start">
+            <button type="button" onClick={() => onSelect(n)} className="flex w-full gap-3 py-3 ps-4 pe-11 text-start hover:bg-s-hover">
               <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${fresh.has(n.id) ? "bg-s-accent" : "bg-transparent"}`} aria-hidden="true" />
               <span className="min-w-0 flex-1">
                 <span className="flex justify-between gap-3">
                   <span className={`truncate text-[13px] ${n.read ? "text-s-ink-2" : "font-medium"}`}>{n.title}</span>
                   <span className="tabular shrink-0 text-[11px] text-s-ink-3">{time(n.createdAt)}</span>
                 </span>
-                <span className="block text-[12px] text-s-ink-3">{n.description}</span>
+                <span className="mt-0.5 line-clamp-2 block text-[12px] text-s-ink-3">{n.description}</span>
               </span>
-            </div>
+            </button>
             <button type="button" onClick={() => remove(n.id)} aria-label={t("removeNotif")} title={t("removeNotif")} className="absolute end-1.5 top-2.5 grid h-8 w-8 place-items-center rounded-[8px] text-s-ink-3 hover:bg-s-hover hover:text-s-ink">
               <Icon name="close" size={16} />
             </button>
@@ -234,9 +240,10 @@ function Notifications({ onClose }: { onClose: () => void }) {
 
 function TopBar() {
   const router = useRouter();
-  const { t, lang, setLang } = useAdminT();
+  const { t, lang, setLang, time } = useAdminT();
   const { unread } = useAlerts();
   const [open, setOpen] = useState(false);
+  const [selectedNotif, setSelectedNotif] = useState<StaffNotification | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -276,8 +283,53 @@ function TopBar() {
               </span>
             )}
           </button>
-          {open && <Notifications onClose={() => setOpen(false)} />}
+          {open && (
+            <Notifications
+              onClose={() => setOpen(false)}
+              onSelect={(n) => {
+                setOpen(false);
+                setSelectedNotif(n);
+              }}
+            />
+          )}
         </div>
+        {selectedNotif && (() => {
+          const href = notificationHref(selectedNotif, "OWNER");
+          return (
+            <div className="fixed inset-0 z-[95] grid place-items-center p-4" role="dialog" aria-modal="true">
+              <div className="g-fade-in absolute inset-0 bg-black/60" onClick={() => setSelectedNotif(null)} aria-hidden="true" />
+              <div className="g-rise relative w-full max-w-[28rem] rounded-[16px] border border-s-line bg-s-surface p-6 shadow-xl">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <h2 className="font-dish text-[26px] leading-tight">{selectedNotif.title}</h2>
+                    <p className="tabular mt-1 text-[12px] text-s-ink-3">{time(selectedNotif.createdAt)}</p>
+                  </div>
+                  <button type="button" onClick={() => setSelectedNotif(null)} aria-label={t("close")} className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] hover:bg-s-hover">
+                    <Icon name="close" size={18} />
+                  </button>
+                </div>
+                <p className="mt-4 whitespace-pre-wrap break-words text-[14px] leading-relaxed text-s-ink-2">{selectedNotif.description}</p>
+                <div className="mt-6 flex flex-wrap justify-end gap-2">
+                  <button type="button" onClick={() => setSelectedNotif(null)} className="rounded-[10px] border border-s-line px-4 py-2 text-[14px] text-s-ink-2 hover:bg-s-hover">
+                    {t("close")}
+                  </button>
+                  {href && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedNotif(null);
+                        router.push(href);
+                      }}
+                      className="rounded-[10px] bg-s-accent px-4 py-2 text-[14px] font-medium text-s-on-accent hover:opacity-90"
+                    >
+                      {lang === "ar" ? "فتح الصفحة" : lang === "en" ? "Open page" : "Ouvrir la page"}
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          );
+        })()}
         <span className="hidden sm:contents">
           <InstallButton />
         </span>
@@ -515,7 +567,27 @@ export default function AdminShell({ children }: { children: ReactNode }) {
   const [sub, setSub] = useState<SubInfo | null>(null);
   const [failed, setFailed] = useState(false);
   const [drawer, setDrawer] = useState(false);
+  const [supportUnread, setSupportUnread] = useState(0);
   const pathname = usePathname();
+
+  useEffect(() => {
+    let alive = true;
+    const checkSupport = () => {
+      if (document.visibilityState !== "visible") return;
+      fetch("/api/admin/support", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => alive && d && typeof d.unread === "number" && setSupportUnread(d.unread))
+        .catch(() => {});
+    };
+    checkSupport();
+    const id = setInterval(checkSupport, 15_000);
+    document.addEventListener("visibilitychange", checkSupport);
+    return () => {
+      alive = false;
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", checkSupport);
+    };
+  }, [pathname]);
 
   const reload = useCallback(async () => {
     try {
@@ -584,7 +656,7 @@ export default function AdminShell({ children }: { children: ReactNode }) {
               </button>
             </div>
             <div className="hidden h-full lg:block">
-              <Sidebar />
+              <Sidebar supportUnread={supportUnread} />
             </div>
           </aside>
 
@@ -595,7 +667,7 @@ export default function AdminShell({ children }: { children: ReactNode }) {
                 <button type="button" onClick={() => setDrawer(false)} aria-label={t("close")} className="absolute end-3 top-3 z-10 grid h-10 w-10 place-items-center rounded-[10px] text-s-ink-3 hover:bg-s-hover hover:text-s-ink">
                   <Icon name="close" size={20} />
                 </button>
-                <Sidebar onNavigate={() => setDrawer(false)} />
+                <Sidebar onNavigate={() => setDrawer(false)} supportUnread={supportUnread} />
               </div>
             </div>
           )}

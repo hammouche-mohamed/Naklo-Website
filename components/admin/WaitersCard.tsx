@@ -37,7 +37,7 @@ export default function WaitersCard({ onActiveCashiersChange }: { onActiveCashie
   const toast = useStaffToast();
   const [rows, setRows] = useState<Row[] | null>(null);
   const [edit, setEdit] = useState<Row | "new" | null>(null);
-  const [form, setForm] = useState({ name: "", code: "", role: "WAITER" as "WAITER" | "CASHIER", canPay: true, canDiscount: true });
+  const [form, setForm] = useState({ name: "", code: "", role: "WAITER" as "WAITER" | "CASHIER", canPay: false, canDiscount: true });
   const [initial, setInitial] = useState("");
   const [busy, setBusy] = useState(false);
   const [limit, setLimit] = useState(0); // 0 = unlimited
@@ -66,7 +66,7 @@ export default function WaitersCard({ onActiveCashiersChange }: { onActiveCashie
   }, [load]);
 
   const open = (x: Row | "new") => {
-    const f = x === "new" ? { name: "", code: "", role: "WAITER" as const, canPay: true, canDiscount: true } : { name: x.name, code: x.code, role: (x.role ?? "WAITER") as "WAITER" | "CASHIER", canPay: x.canPay !== false, canDiscount: x.canDiscount !== false };
+    const f = x === "new" ? { name: "", code: "", role: "WAITER" as const, canPay: false, canDiscount: true } : { name: x.name, code: x.code, role: (x.role ?? "WAITER") as "WAITER" | "CASHIER", canPay: x.canPay === true, canDiscount: x.canDiscount !== false };
     setForm(f);
     setInitial(JSON.stringify(f));
     setEdit(x);

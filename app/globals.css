@@ -187,6 +187,11 @@ body {
   body { transition: none; }
 }
 
+input[type="password"]::-ms-reveal,
+input[type="password"]::-ms-clear {
+  display: none;
+}
+
 @media print {
   body {
     background: #fff !important;

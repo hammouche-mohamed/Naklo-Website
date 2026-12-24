@@ -12,10 +12,10 @@ import { useStaffT, minutesSince, type StaffKey } from "@/lib/staff/i18n";
 import { useNakloEvents } from "@/lib/staff/realtime";
 
 type Col = "new" | "preparing" | "ready";
-const COLS: { id: Col; key: StaffKey; next: { status: string; key: StaffKey; icon: string } }[] = [
+const COLS: { id: Col; key: StaffKey; prev?: { status: string }; next: { status: string; key: StaffKey; icon: string } }[] = [
   { id: "new", key: "colNew", next: { status: "preparing", key: "start", icon: "skillet" } },
-  { id: "preparing", key: "colPreparing", next: { status: "ready", key: "markReady", icon: "done" } },
-  { id: "ready", key: "colReady", next: { status: "completed", key: "markServed", icon: "room_service" } },
+  { id: "preparing", key: "colPreparing", prev: { status: "new" }, next: { status: "ready", key: "markReady", icon: "done" } },
+  { id: "ready", key: "colReady", prev: { status: "preparing" }, next: { status: "completed", key: "markServed", icon: "room_service" } },
 ];
 
 export default function KitchenBoardPage() {
@@ -26,6 +26,7 @@ export default function KitchenBoardPage() {
   const [query, setQuery] = useState("");
   const [mobileCol, setMobileCol] = useState<Col>("new");
   const [cancelTarget, setCancelTarget] = useState<StaffOrder | null>(null);
+  const [backTarget, setBackTarget] = useState<{ order: StaffOrder; status: string } | null>(null);
   const [msgOpen, setMsgOpen] = useState(false);
   const [msg, setMsg] = useState("");
   const [msgTarget, setMsgTarget] = useState<"WAITER" | "OWNER" | "BOTH">("WAITER");
@@ -308,6 +309,17 @@ export default function KitchenBoardPage() {
               <Icon name="close" size={18} />
             </SButton>
           )}
+          {col.prev && (
+            <SButton
+              size="sm"
+              variant="quiet"
+              onClick={() => setBackTarget({ order: o, status: col.prev!.status })}
+              title={t("back")}
+              aria-label={`${t("back")} #${o.id.slice(-4).toUpperCase()}`}
+            >
+              <Icon name="undo" size={18} />
+            </SButton>
+          )}
           <SButton size="sm" variant="quiet" onClick={() => printTickets([o])} title={t("printTicket")} aria-label={`${t("printTicket")} #${o.id.slice(-4).toUpperCase()}`}>
             <Icon name="print" size={18} />
           </SButton>
@@ -495,6 +507,31 @@ export default function KitchenBoardPage() {
         busy={busy}
         onConfirm={cancel}
         onClose={() => setCancelTarget(null)}
+      />
+
+      <Confirm
+        open={!!backTarget}
+        title={lang === "ar" ? "الرجوع خطوة للخلف؟" : lang === "en" ? "Move this order back one step?" : "Revenir d’une étape ?"}
+        body={
+          backTarget
+            ? lang === "ar"
+              ? `سيعود الطلب #${backTarget.order.id.slice(-4).toUpperCase()} إلى الحالة السابقة.`
+              : lang === "en"
+                ? `Order #${backTarget.order.id.slice(-4).toUpperCase()} will return to the previous step.`
+                : `La commande #${backTarget.order.id.slice(-4).toUpperCase()} reviendra à l’étape précédente.`
+            : undefined
+        }
+        confirmLabel={lang === "ar" ? "نعم، رجوع" : lang === "en" ? "Move back" : "Revenir"}
+        cancelLabel={t("cancel")}
+        busy={busy}
+        onConfirm={async () => {
+          if (!backTarget) return;
+          setBusy(true);
+          await move(backTarget.order, backTarget.status);
+          setBusy(false);
+          setBackTarget(null);
+        }}
+        onClose={() => setBackTarget(null)}
       />
 
       {/* Team message */}

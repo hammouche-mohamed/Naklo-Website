@@ -1,7 +1,22 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
 import { playAlert, unlockAudio } from "@/lib/sounds";
+
+export function notificationHref(n: { type: string; tableId?: string | null }, role: "WAITER" | "KITCHEN" | "OWNER"): string | null {
+  if (role === "OWNER") {
+    if (n.type === "support_reply") return "/support";
+    if (n.type === "low_stock") return "/stock";
+    if (n.type === "staff_login") return "/logins";
+    if (n.type === "new_order" || n.type === "order_completed" || n.type === "order_ready" || n.type === "waiter_call") return "/orders";
+    if (n.type === "staff_announcement") return "/settings";
+    return null;
+  }
+  if (role === "WAITER") return "/pos";
+  if (role === "KITCHEN") return "/kitchen/display";
+  return null;
+}
 
 export interface StaffNotification {
   id: string;
@@ -49,11 +64,14 @@ const VOL_KEY = "naklo_staff_volume";
  * whichever page the staff member is on.
  */
 export function AlertsProvider({ role, children }: { role: "WAITER" | "KITCHEN" | "OWNER"; children: ReactNode }) {
+  const router = useRouter();
   const [notifications, setNotifications] = useState<StaffNotification[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
   const [soundOn, setSoundOnState] = useState(true);
   const [volume, setVolumeState] = useState(0.5);
+  const [popup, setPopup] = useState<StaffNotification | null>(null);
+  const popupTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const seen = useRef<Set<string>>(new Set());
   const first = useRef(true);
   const prefs = useRef({ soundOn: true, volume: 0.5 });
@@ -82,11 +100,17 @@ export function AlertsProvider({ role, children }: { role: "WAITER" | "KITCHEN" 
       const list: StaffNotification[] = data.notifications ?? [];
       const fresh = list.filter((n) => !n.read && !seen.current.has(n.id));
       list.forEach((n) => seen.current.add(n.id));
-      if (!first.current && fresh.length && prefs.current.soundOn) {
-        const urgent = fresh.some((n) => n.type === "waiter_call" || n.type === "order_ready");
-        unlockAudio()
-          .then(() => playAlert(urgent ? "ready" : "new_order", prefs.current.volume))
-          .catch(() => {});
+      if (!first.current && fresh.length) {
+        const newest = fresh[0];
+        setPopup(newest);
+        if (popupTimer.current) clearTimeout(popupTimer.current);
+        popupTimer.current = setTimeout(() => setPopup(null), 3000);
+        if (prefs.current.soundOn) {
+          const urgent = fresh.some((n) => n.type === "waiter_call" || n.type === "order_ready");
+          unlockAudio()
+            .then(() => playAlert(urgent ? "ready" : "new_order", prefs.current.volume))
+            .catch(() => {});
+        }
       }
       first.current = false;
       setNotifications(list);
@@ -208,6 +232,28 @@ export function AlertsProvider({ role, children }: { role: "WAITER" | "KITCHEN" 
       }}
     >
       {children}
+      {popup && (
+        <div
+          role="status"
+          className="fixed end-4 top-20 z-[85] w-[min(23rem,calc(100vw-2rem))] rounded-[14px] border border-s-accent/40 bg-s-surface p-4 shadow-xl print:hidden"
+        >
+          <button
+            type="button"
+            className="block w-full text-start"
+            onClick={async () => {
+              const target = popup;
+              if (popupTimer.current) clearTimeout(popupTimer.current);
+              setPopup(null);
+              await markRead(target.id);
+              const href = notificationHref(target, role);
+              if (href) router.push(href);
+            }}
+          >
+            <p className="text-[14px] font-semibold text-s-ink">{popup.title}</p>
+            <p className="mt-1 line-clamp-2 text-[13px] text-s-ink-2">{popup.description}</p>
+          </button>
+        </div>
+      )}
     </Ctx.Provider>
   );
 }

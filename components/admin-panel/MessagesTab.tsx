@@ -1,22 +1,31 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import ChatMessageBody, { formatAttachmentTag } from "@/components/shared/ChatMessageBody";
 import { Empty, Icon, SButton, useStaffToast } from "@/components/staff/ui";
 import { useConfirm } from "@/lib/confirm";
 
-interface Row { id: string; restaurant: string; subject: string; status: string; lastMessageAt: string; unread: number; late?: boolean; preview: string }
-interface Thread { id: string; subject: string; status: string; restaurant: { name: string }; messages: { id: string; sender: "OWNER" | "ADMIN"; body: string; createdAt: string }[] }
+interface Row { id: string; restaurantId: string; restaurant: string; subject: string; status: string; lastMessageAt: string; unread: number; late?: boolean; preview: string }
+interface Msg { id: string; sender: "OWNER" | "ADMIN"; body: string; createdAt: string }
+interface Thread { id: string; subject: string; status: string; lastMessageAt: string; restaurant: { id: string; name: string }; messages: Msg[] }
 
 const when = (iso: string) => new Intl.DateTimeFormat("fr-DZ", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", numberingSystem: "latn" }).format(new Date(iso));
+const WEEK_MS = 7 * 86_400_000;
+const EDIT_WINDOW_MS = 60_000;
 
 /** Inbox: restaurant owners write to you here; you answer in the app (and by e-mail when e-mail is set up). */
-export default function MessagesTab({ onUnread }: { onUnread: (n: number) => void }) {
+export default function MessagesTab({ onUnread, onOpenRestaurant }: { onUnread: (n: number) => void; onOpenRestaurant?: (restaurantId: string) => void }) {
   const toast = useStaffToast();
   const confirm = useConfirm();
+  const fileRef = useRef<HTMLInputElement>(null);
   const [rows, setRows] = useState<Row[] | null>(null);
   const [open, setOpen] = useState<Thread | null>(null);
+  const [listCollapsed, setListCollapsed] = useState(false);
   const [reply, setReply] = useState("");
   const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingBody, setEditingBody] = useState("");
 
   const loadList = useCallback(async () => {
     const r = await fetch("/api/admin-panel/support", { cache: "no-store" });
@@ -34,6 +43,7 @@ export default function MessagesTab({ onUnread }: { onUnread: (n: number) => voi
     if (r.ok) {
       setOpen((await r.json()).thread);
       setReply("");
+      setEditingId(null);
       loadList();
     }
   };
@@ -50,6 +60,25 @@ export default function MessagesTab({ onUnread }: { onUnread: (n: number) => voi
     openThread(open.id);
   };
 
+  const uploadFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || !open) return;
+    setUploading(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      fd.append("restaurantId", open.restaurant.id);
+      const res = await fetch("/api/support/upload", { method: "POST", body: fd });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) return toast.show(d.error || "Échec de l’envoi", "error");
+      const tag = formatAttachmentTag(d.url, d.name, !!d.isImage);
+      setReply((prev) => (prev.trim() ? `${prev.trim()}\n${tag}` : tag));
+    } finally {
+      setUploading(false);
+    }
+  };
+
   const toggle = async () => {
     if (!open) return;
     const closing = open.status !== "closed";
@@ -58,45 +87,144 @@ export default function MessagesTab({ onUnread }: { onUnread: (n: number) => voi
     openThread(open.id);
   };
 
+  const saveEdit = async () => {
+    if (!editingId || !editingBody.trim() || !open) return;
+    setBusy(true);
+    const res = await fetch("/api/admin-panel/support", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ messageId: editingId, body: editingBody.trim() }) });
+    const d = await res.json().catch(() => ({}));
+    setBusy(false);
+    if (!res.ok) return toast.show(d.error || "Échec", "error");
+    setEditingId(null);
+    openThread(open.id);
+  };
+
+  const deleteMsg = async (msgId: string) => {
+    if (!open) return;
+    if (!(await confirm({ title: "Supprimer ce message ?", danger: true, confirmLabel: "Supprimer" }))) return;
+    const res = await fetch(`/api/admin-panel/support?messageId=${encodeURIComponent(msgId)}`, { method: "DELETE" });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) return toast.show(d.error || "Échec", "error");
+    openThread(open.id);
+  };
+
+  const deleteThread = async () => {
+    if (!open) return;
+    if (!(await confirm({ title: "Supprimer cette conversation ?", body: "Elle sera définitivement supprimée.", danger: true, confirmLabel: "Supprimer" }))) return;
+    const res = await fetch(`/api/admin-panel/support?threadId=${encodeURIComponent(open.id)}`, { method: "DELETE" });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) return toast.show(d.error || "Échec", "error");
+    setOpen(null);
+    loadList();
+  };
+
+  const canDeleteThread = !!open && open.status === "closed" && Date.now() - new Date(open.lastMessageAt).getTime() >= WEEK_MS;
+
   if (!rows) return <div className="mt-5 h-40 animate-pulse rounded-[16px] bg-s-surface" aria-busy="true" />;
   if (!rows.length) return <Empty icon="forum" title="Aucun message" body="Quand un restaurateur vous écrit depuis son espace, la conversation apparaît ici." />;
 
   return (
-    <section className="mt-5 grid gap-5 lg:grid-cols-[340px_1fr]">
-      <ul className="divide-y divide-s-line self-start rounded-[14px] border border-s-line">
-        {rows.map((t) => (
-          <li key={t.id}>
-            <button type="button" onClick={() => openThread(t.id)} aria-current={open?.id === t.id} className={`block w-full px-4 py-3 text-start hover:bg-s-hover ${open?.id === t.id ? "bg-s-hover" : ""}`}>
-              <span className="flex items-center justify-between gap-2">
-                <span className="truncate text-[15px] font-medium">{t.restaurant}</span>
-                {t.late && <span className="rounded-full bg-s-danger-soft px-2 py-0.5 text-[11px] text-s-danger">En retard</span>}
-                {t.unread > 0 && <span className="tabular rounded-full bg-s-accent px-2 py-0.5 text-[11px] text-s-on-accent">{t.unread}</span>}
-              </span>
-              <span className="block truncate text-[14px]">{t.subject}</span>
-              <span className="block truncate text-[12px] text-s-ink-3">{t.status === "closed" ? "Clos · " : ""}{when(t.lastMessageAt)} · {t.preview}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
+    <section className={`mt-5 grid gap-5 ${listCollapsed ? "lg:grid-cols-[auto_1fr]" : "lg:grid-cols-[340px_1fr]"}`}>
+      <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className="hidden" onChange={uploadFile} />
+      <div className="self-start">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          {!listCollapsed && <span className="s-label text-s-ink-3">Conversations</span>}
+          <button
+            type="button"
+            onClick={() => setListCollapsed((v) => !v)}
+            aria-label={listCollapsed ? "Afficher les conversations" : "Réduire les conversations"}
+            title={listCollapsed ? "Afficher" : "Réduire"}
+            className="grid h-8 w-8 place-items-center rounded-[8px] border border-s-line text-s-ink-3 hover:bg-s-hover hover:text-s-ink"
+          >
+            <Icon name={listCollapsed ? "chevron_right" : "chevron_left"} size={18} />
+          </button>
+        </div>
+        {!listCollapsed && (
+          <ul className="divide-y divide-s-line rounded-[14px] border border-s-line">
+            {rows.map((t) => (
+              <li key={t.id}>
+                <button type="button" onClick={() => openThread(t.id)} aria-current={open?.id === t.id} className={`block w-full px-4 py-3 text-start hover:bg-s-hover ${open?.id === t.id ? "bg-s-hover" : ""}`}>
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="truncate text-[15px] font-medium">{t.restaurant}</span>
+                    {t.late && <span className="rounded-full bg-s-danger-soft px-2 py-0.5 text-[11px] text-s-danger">En retard</span>}
+                    {t.unread > 0 && <span className="tabular rounded-full bg-s-accent px-2 py-0.5 text-[11px] text-s-on-accent">{t.unread}</span>}
+                  </span>
+                  <span className="block truncate text-[14px]">{t.subject}</span>
+                  <span className="block truncate text-[12px] text-s-ink-3">{t.status === "closed" ? "Clos · " : ""}{when(t.lastMessageAt)} · {t.preview}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
 
       {open ? (
         <div className="rounded-[14px] border border-s-line p-5">
-          <div className="flex items-start justify-between gap-3">
+          <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="text-[13px] text-s-ink-3">{open.restaurant.name}</p>
               <h2 className="font-dish text-[26px] leading-tight">{open.subject}</h2>
             </div>
-            <SButton onClick={toggle}><Icon name={open.status === "closed" ? "undo" : "task_alt"} size={18} />{open.status === "closed" ? "Rouvrir" : "Clore"}</SButton>
+            <div className="flex flex-wrap items-center gap-2">
+              {onOpenRestaurant && (
+                <SButton size="sm" onClick={() => onOpenRestaurant(open.restaurant.id)}>
+                  <Icon name="storefront" size={16} />
+                  Ouvrir le restaurant
+                </SButton>
+              )}
+              <SButton size="sm" onClick={toggle}>
+                <Icon name={open.status === "closed" ? "undo" : "task_alt"} size={16} />
+                {open.status === "closed" ? "Rouvrir" : "Clore"}
+              </SButton>
+              {canDeleteThread && (
+                <SButton size="sm" variant="danger" onClick={deleteThread}>
+                  <Icon name="delete" size={16} />
+                  Supprimer
+                </SButton>
+              )}
+            </div>
           </div>
           <ul className="mt-4 space-y-3">
-            {open.messages.map((m) => (
-              <li key={m.id} className={`max-w-[85%] rounded-[14px] px-4 py-3 text-[15px] ${m.sender === "ADMIN" ? "ms-auto bg-s-accent-soft" : "bg-s-surface"}`}>
-                <p className="whitespace-pre-wrap">{m.body}</p>
-                <p className="mt-1 text-[11px] text-s-ink-3">{m.sender === "ADMIN" ? "Vous" : "Restaurateur"} · {when(m.createdAt)}</p>
-              </li>
-            ))}
+            {open.messages.map((m) => {
+              const isOwn = m.sender === "ADMIN";
+              const canEdit = isOwn && Date.now() - new Date(m.createdAt).getTime() <= EDIT_WINDOW_MS;
+              return (
+                <li key={m.id} className={`max-w-[85%] rounded-[14px] px-4 py-3 text-[15px] ${isOwn ? "ms-auto bg-s-accent-soft" : "bg-s-surface"}`}>
+                  {editingId === m.id ? (
+                    <div className="space-y-2">
+                      <textarea value={editingBody} onChange={(e) => setEditingBody(e.target.value)} rows={2} className="w-full rounded-[10px] border border-s-line bg-s-bg px-3 py-2 text-[14px] focus:border-s-accent focus:outline-none" />
+                      <div className="flex justify-end gap-2">
+                        <SButton size="sm" onClick={() => setEditingId(null)}>Annuler</SButton>
+                        <SButton size="sm" variant="primary" disabled={busy || !editingBody.trim()} onClick={saveEdit}>Enregistrer</SButton>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <ChatMessageBody body={m.body} />
+                      <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-[11px] text-s-ink-3">
+                        <span>{isOwn ? "Vous" : "Restaurateur"} · {when(m.createdAt)}</span>
+                        {isOwn && (
+                          <span className="inline-flex items-center gap-1">
+                            {canEdit && (
+                              <button type="button" onClick={() => { setEditingId(m.id); setEditingBody(m.body); }} className="hover:text-s-ink underline">
+                                Modifier
+                              </button>
+                            )}
+                            <button type="button" onClick={() => deleteMsg(m.id)} className="text-s-danger hover:underline">
+                              Supprimer
+                            </button>
+                          </span>
+                        )}
+                      </div>
+                    </>
+                  )}
+                </li>
+              );
+            })}
           </ul>
-          <div className="mt-4 flex gap-2">
+          <div className="mt-4 flex flex-wrap items-end gap-2">
+            <SButton size="sm" variant="ghost" disabled={uploading} onClick={() => fileRef.current?.click()} aria-label="Joindre un fichier">
+              <Icon name="attach_file" size={18} />
+            </SButton>
             <textarea value={reply} onChange={(e) => setReply(e.target.value)} rows={2} placeholder="Votre réponse" className="min-h-12 flex-1 rounded-[10px] border border-s-line bg-s-surface px-3 py-2.5 text-[15px] focus:border-s-accent focus:outline-none" />
             <SButton variant="primary" disabled={busy || !reply.trim()} onClick={send}>Envoyer</SButton>
           </div>

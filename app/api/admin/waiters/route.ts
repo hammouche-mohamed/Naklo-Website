@@ -53,7 +53,7 @@ export async function GET(request: NextRequest) {
       code: s.code,
       active: s.active,
       role: s.role,
-      canPay: s.role === "CASHIER" ? true : s.canPay ?? settings?.waiterCanPay ?? true,
+      canPay: s.role === "CASHIER" ? true : s.canPay ?? settings?.waiterCanPay ?? false,
       canPayOwn: s.canPay, // null = follows the restaurant default
       canDiscount: s.canDiscount,
       till: s.role === "CASHIER" ? (() => { const b = bills.find((x) => x.staffId === s.id); return { bills: b?._count._all ?? 0, total: b?._sum.total ?? 0, discounts: b?._sum.discount ?? 0 }; })() : undefined,

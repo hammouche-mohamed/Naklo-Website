@@ -74,9 +74,9 @@ export default function PrintQrPage() {
 
       <style>{`
         @media print {
-          @page { size: A4; margin: 10mm; }
+          @page { size: A4; margin: 0; }
           html, body, .staff { background: #fff !important; }
-          .qr-sheet { display: grid !important; grid-template-columns: 1fr 1fr !important; }
+          .qr-sheet { display: grid !important; grid-template-columns: 1fr 1fr !important; padding: 10mm; }
           .qr-card { border: 1px dashed #c9c2b8 !important; border-radius: 0 !important; break-inside: avoid; height: 135mm; justify-content: center; }
         }
       `}</style>

@@ -333,7 +333,14 @@ function StatusContent() {
           </section>
         )}
 
-        <div className="mt-12 flex flex-col items-center gap-4">
+        <div className="mt-10 flex flex-col items-center gap-3">
+          <Link
+            href={`/receipt/${order.id}`}
+            className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full border border-g-ink bg-g-surface text-[15px] font-medium text-g-ink hover:bg-g-sunken"
+          >
+            <Icon name="receipt_long" size={20} />
+            {t("receipt")}
+          </Link>
           {(order.status === "completed" || cancelled || order.status === "ready") && (
             <Link href="/menu" className="flex min-h-[52px] w-full items-center justify-center rounded-full bg-g-ink text-[15px] font-medium text-g-on-ink hover:opacity-90">
               {t("browseMenu")}

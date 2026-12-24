@@ -2,10 +2,10 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { Card, PageHeader } from "@/components/admin/AdminShell";
-import { Empty, Icon, SButton, Tabs, useStaffToast } from "@/components/staff/ui";
+import { Empty, Icon, Tabs } from "@/components/staff/ui";
 import { useAdminT } from "@/lib/admin/i18n";
 
-type Filter = "all" | "todo" | "low";
+type Filter = "all" | "low";
 interface Review {
   id: string;
   rating: number;
@@ -31,10 +31,9 @@ const Stars = ({ n, size = 18 }: { n: number; size?: number }) => (
   </span>
 );
 
-/** Review inbox: what guests said after their meal. */
+/** Review inbox: what guests said after their meal (read-only feedback). */
 export default function ReviewsPage() {
   const { t, price, date, num } = useAdminT();
-  const toast = useStaffToast();
   const [filter, setFilter] = useState<Filter>("all");
   const [data, setData] = useState<Data | null>(null);
   const [failed, setFailed] = useState(false);
@@ -55,12 +54,6 @@ export default function ReviewsPage() {
     load();
   }, [load]);
 
-  const mark = async (r: Review) => {
-    const res = await fetch("/api/admin/reviews", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: r.id, handled: !r.handled }) });
-    if (!res.ok) toast.show(t("failed"), "error");
-    load();
-  };
-
   const max = Math.max(1, ...(data?.summary.dist ?? [0]));
 
   return (
@@ -75,7 +68,6 @@ export default function ReviewsPage() {
             onChange={setFilter}
             options={[
               { value: "all", label: t("revAll") },
-              { value: "todo", label: t("revToHandle"), count: data?.summary.todo || undefined },
               { value: "low", label: t("revLow") },
             ]}
           />
@@ -120,31 +112,24 @@ export default function ReviewsPage() {
           ) : (
             <ul className="mt-6 flex flex-col gap-3">
               {data.reviews.map((r) => (
-                <li key={r.id} className={`rounded-[14px] border bg-s-surface p-5 ${r.handled ? "border-s-line opacity-70" : r.rating <= 3 ? "border-s-danger/40" : "border-s-line"}`}>
+                <li key={r.id} className={`rounded-[14px] border bg-s-surface p-5 ${r.rating <= 3 ? "border-s-danger/40" : "border-s-line"}`}>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <Stars n={r.rating} />
                     <span className="tabular text-[12px] text-s-ink-3">{date(r.createdAt, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
                   </div>
                   {r.comment ? <p className="mt-3 text-[15px] leading-relaxed text-pretty">“{r.comment}”</p> : <p className="mt-3 text-[14px] italic text-s-ink-3">{t("revNoComment")}</p>}
-                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-                    <p className="text-[12px] text-s-ink-3">
-                      {r.takeaway ? t("takeaway") : r.table ? `${t("table")} ${r.table}` : ""}
-                      {r.ref && ` · #${r.ref}`}
-                      {r.total !== null && ` · ${price(r.total)}`}
-                      {r.items.length > 0 && <span className="mt-0.5 block">{r.items.join(", ")}</span>}
-                    </p>
-                    <SButton size="sm" variant={r.handled ? "quiet" : "ghost"} onClick={() => mark(r)}>
-                      <Icon name={r.handled ? "undo" : "check"} size={16} />
-                      {r.handled ? t("revReopen") : t("revMarkHandled")}
-                    </SButton>
-                  </div>
+                  <p className="mt-4 text-[12px] text-s-ink-3">
+                    {r.takeaway ? t("takeaway") : r.table ? `${t("table")} ${r.table}` : ""}
+                    {r.ref && ` · #${r.ref}`}
+                    {r.total !== null && ` · ${price(r.total)}`}
+                    {r.items.length > 0 && <span className="mt-0.5 block">{r.items.join(", ")}</span>}
+                  </p>
                 </li>
               ))}
             </ul>
           )}
         </>
       )}
-      {toast.node}
     </div>
   );
 }
