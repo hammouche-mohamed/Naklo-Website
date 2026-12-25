@@ -11,6 +11,9 @@ interface Thread { id: string; subject: string; status: string; lastMessageAt: s
 interface PendingFile { url: string; name: string; isImage: boolean }
 
 const when = (iso: string) => new Intl.DateTimeFormat("fr-DZ", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", numberingSystem: "latn" }).format(new Date(iso));
+const cleanPreview = (s: string) =>
+  s.replace(/\[attachment:[^\]]+\]/g, "📎 Pièce jointe").trim();
+
 const WEEK_MS = 7 * 86_400_000;
 const EDIT_WINDOW_MS = 60_000;
 
@@ -132,22 +135,25 @@ export default function MessagesTab({ onUnread, onOpenRestaurant }: { onUnread: 
   if (!rows.length) return <Empty icon="forum" title="Aucun message" body="Quand un restaurateur vous écrit depuis son espace, la conversation apparaît ici." />;
 
   return (
-    <section className={`mt-5 grid gap-5 ${listCollapsed ? "lg:grid-cols-[auto_1fr]" : "lg:grid-cols-[340px_1fr]"}`}>
+    <section className={`mt-5 grid gap-5 ${listCollapsed && open ? "grid-cols-1" : "lg:grid-cols-[340px_1fr]"}`}>
       <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className="hidden" onChange={uploadFile} />
-      <div className="self-start">
-        <div className="mb-2 flex items-center justify-between gap-2">
-          {!listCollapsed && <span className="s-label text-s-ink-3">Conversations</span>}
-          <button
-            type="button"
-            onClick={() => setListCollapsed((v) => !v)}
-            aria-label={listCollapsed ? "Afficher les conversations" : "Réduire les conversations"}
-            title={listCollapsed ? "Afficher" : "Réduire"}
-            className="grid h-8 w-8 place-items-center rounded-[8px] border border-s-line text-s-ink-3 hover:bg-s-hover hover:text-s-ink"
-          >
-            <Icon name={listCollapsed ? "chevron_right" : "chevron_left"} size={18} />
-          </button>
-        </div>
-        {!listCollapsed && (
+      {(!listCollapsed || !open) && (
+        <div className="self-start">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <span className="s-label text-s-ink-3">Conversations</span>
+            {open && (
+              <button
+                type="button"
+                onClick={() => setListCollapsed(true)}
+                aria-label="Masquer les conversations"
+                title="Masquer les conversations"
+                className="inline-flex h-8 items-center gap-1 rounded-[8px] border border-s-line px-2 text-[12px] text-s-ink-3 hover:bg-s-hover hover:text-s-ink"
+              >
+                <Icon name="chevron_left" size={16} />
+                <span className="hidden sm:inline">Masquer</span>
+              </button>
+            )}
+          </div>
           <ul className="divide-y divide-s-line rounded-[14px] border border-s-line">
             {rows.map((t) => (
               <li key={t.id}>
@@ -158,20 +164,32 @@ export default function MessagesTab({ onUnread, onOpenRestaurant }: { onUnread: 
                     {t.unread > 0 && <span className="tabular rounded-full bg-s-accent px-2 py-0.5 text-[11px] text-s-on-accent">{t.unread}</span>}
                   </span>
                   <span className="block truncate text-[14px]">{t.subject}</span>
-                  <span className="block truncate text-[12px] text-s-ink-3">{t.status === "closed" ? "Clos · " : ""}{when(t.lastMessageAt)} · {t.preview}</span>
+                  <span className="block truncate text-[12px] text-s-ink-3">{t.status === "closed" ? "Clos · " : ""}{when(t.lastMessageAt)} · {cleanPreview(t.preview)}</span>
                 </button>
               </li>
             ))}
           </ul>
-        )}
-      </div>
+        </div>
+      )}
 
       {open ? (
         <div className="rounded-[14px] border border-s-line p-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0">
-              <p className="text-[13px] text-s-ink-3">{open.restaurant.name}</p>
-              <h2 className="font-dish text-[26px] leading-tight">{open.subject}</h2>
+            <div className="flex min-w-0 items-start gap-3">
+              <button
+                type="button"
+                onClick={() => setListCollapsed((v) => !v)}
+                aria-label={listCollapsed ? "Afficher les conversations" : "Masquer les conversations"}
+                title={listCollapsed ? "Afficher les conversations" : "Masquer les conversations"}
+                className="mt-1 inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[10px] border border-s-line px-2.5 text-[13px] text-s-ink-2 hover:bg-s-hover hover:text-s-ink"
+              >
+                <Icon name={listCollapsed ? "chevron_right" : "chevron_left"} size={18} />
+                {listCollapsed && <span>Conversations</span>}
+              </button>
+              <div className="min-w-0">
+                <p className="text-[13px] text-s-ink-3">{open.restaurant.name}</p>
+                <h2 className="font-dish text-[26px] leading-tight">{open.subject}</h2>
+              </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               {onOpenRestaurant && (

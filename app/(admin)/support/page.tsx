@@ -14,6 +14,9 @@ interface Msg { id: string; sender: "OWNER" | "ADMIN"; body: string; createdAt: 
 interface Thread { id: string; subject: string; status: string; lastMessageAt: string; messages: Msg[] }
 interface PendingFile { url: string; name: string; isImage: boolean }
 
+const cleanPreview = (s: string) =>
+  s.replace(/\[attachment:[^\]]+\]/g, "📎").trim();
+
 const input = "w-full rounded-[10px] border border-s-line bg-s-surface px-3 text-[15px] text-s-ink placeholder:text-s-ink-3 focus:border-s-accent focus:outline-none";
 const WEEK_MS = 7 * 86_400_000;
 const EDIT_WINDOW_MS = 60_000;
@@ -203,40 +206,44 @@ export default function SupportPage() {
 
       <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className="hidden" onChange={uploadFile} />
 
-      <div className={`grid gap-5 ${listCollapsed ? "lg:grid-cols-[auto_1fr]" : "lg:grid-cols-[320px_1fr]"}`}>
-        <div>
-          <div className="mb-2 flex items-center justify-between gap-2">
-            {!listCollapsed && <span className="s-label text-s-ink-3">{t("supportTitle")}</span>}
-            <button
-              type="button"
-              onClick={() => setListCollapsed((v) => !v)}
-              aria-label={listCollapsed ? "Expand chats" : "Collapse chats"}
-              title={listCollapsed ? "Expand" : "Collapse"}
-              className="grid h-8 w-8 place-items-center rounded-[8px] border border-s-line text-s-ink-3 hover:bg-s-hover hover:text-s-ink"
-            >
-              <Icon name={listCollapsed ? "chevron_right" : "chevron_left"} size={18} className="rtl:rotate-180" />
-            </button>
+      <div className={`grid gap-5 ${listCollapsed && open ? "grid-cols-1" : "lg:grid-cols-[320px_1fr]"}`}>
+        {(!listCollapsed || !open) && (
+          <div>
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <span className="s-label text-s-ink-3">{t("supportTitle")}</span>
+              {open && (
+                <button
+                  type="button"
+                  onClick={() => setListCollapsed(true)}
+                  aria-label="Hide conversations"
+                  title="Hide conversations"
+                  className="inline-flex h-8 items-center gap-1 rounded-[8px] border border-s-line px-2 text-[12px] text-s-ink-3 hover:bg-s-hover hover:text-s-ink"
+                >
+                  <Icon name="chevron_left" size={16} className="rtl:rotate-180" />
+                </button>
+              )}
+            </div>
+            {rows === null ? (
+              failed ? <LoadFailed onRetry={load} /> : <div className="h-40 animate-pulse rounded-[14px] bg-s-surface" aria-busy="true" />
+            ) : rows.length === 0 && !composing ? (
+              <Empty icon="forum" title={t("supportNone")} />
+            ) : (
+              <ul className="divide-y divide-s-line rounded-[14px] border border-s-line">
+                {(rows ?? []).map((r) => (
+                  <li key={r.id}>
+                    <button type="button" onClick={() => openThread(r.id)} aria-current={open?.id === r.id} className={`block w-full px-4 py-3 text-start hover:bg-s-hover ${open?.id === r.id ? "bg-s-hover" : ""}`}>
+                      <span className="flex items-center justify-between gap-2">
+                        <span className="truncate text-[15px] font-medium">{r.subject}</span>
+                        {r.unread > 0 && <span className="tabular rounded-full bg-s-accent px-2 py-0.5 text-[11px] text-s-on-accent">{r.unread}</span>}
+                      </span>
+                      <span className="block truncate text-[12px] text-s-ink-3">{r.status === "closed" ? `${t("supportClosed")} · ` : ""}{date(r.lastMessageAt)} · {cleanPreview(r.preview)}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
-          {listCollapsed ? null : rows === null ? (
-            failed ? <LoadFailed onRetry={load} /> : <div className="h-40 animate-pulse rounded-[14px] bg-s-surface" aria-busy="true" />
-          ) : rows.length === 0 && !composing ? (
-            <Empty icon="forum" title={t("supportNone")} />
-          ) : (
-            <ul className="divide-y divide-s-line rounded-[14px] border border-s-line">
-              {(rows ?? []).map((r) => (
-                <li key={r.id}>
-                  <button type="button" onClick={() => openThread(r.id)} aria-current={open?.id === r.id} className={`block w-full px-4 py-3 text-start hover:bg-s-hover ${open?.id === r.id ? "bg-s-hover" : ""}`}>
-                    <span className="flex items-center justify-between gap-2">
-                      <span className="truncate text-[15px] font-medium">{r.subject}</span>
-                      {r.unread > 0 && <span className="tabular rounded-full bg-s-accent px-2 py-0.5 text-[11px] text-s-on-accent">{r.unread}</span>}
-                    </span>
-                    <span className="block truncate text-[12px] text-s-ink-3">{r.status === "closed" ? `${t("supportClosed")} · ` : ""}{date(r.lastMessageAt)} · {r.preview}</span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+        )}
 
         {composing ? (
           <div className="space-y-3 rounded-[14px] border border-s-line p-5">
@@ -254,7 +261,18 @@ export default function SupportPage() {
         ) : open ? (
           <div className="rounded-[14px] border border-s-line p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-dish text-[26px] leading-tight">{open.subject}</h2>
+              <div className="flex min-w-0 items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setListCollapsed((v) => !v)}
+                  aria-label={listCollapsed ? "Show conversations" : "Hide conversations"}
+                  title={listCollapsed ? "Show conversations" : "Hide conversations"}
+                  className="inline-flex h-9 shrink-0 items-center gap-1 rounded-[10px] border border-s-line px-2.5 text-[13px] text-s-ink-2 hover:bg-s-hover hover:text-s-ink"
+                >
+                  <Icon name={listCollapsed ? "chevron_right" : "chevron_left"} size={18} className="rtl:rotate-180" />
+                </button>
+                <h2 className="font-dish truncate text-[26px] leading-tight">{open.subject}</h2>
+              </div>
               {canDeleteThread(open) && (
                 <SButton size="sm" variant="danger" onClick={() => deleteThread(open.id)}>
                   <Icon name="delete" size={16} />
