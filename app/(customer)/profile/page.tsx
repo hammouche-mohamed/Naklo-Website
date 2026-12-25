@@ -4,12 +4,11 @@ import ThemeToggle from "@/components/shared/ThemeToggle";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Icon } from "@/components/guest/ui";
-import { useGuestLang, formatPrice, formatTime, formatDate, GUEST_LANGS, type GuestLang, type GuestKey } from "@/lib/guest/i18n";
+import { useGuestLang, formatPrice, formatTime, formatDate, type GuestKey } from "@/lib/guest/i18n";
 import { myOrders } from "@/lib/guest/cart";
 import { reorder, savedOrder, currentSlug } from "@/lib/guest/reorder";
 import { useToast } from "@/components/guest/ui";
 import { useRouter } from "next/navigation";
-import { useTheme, type ThemePref } from "@/lib/theme";
 
 interface OrderLite {
   id: string;
@@ -21,8 +20,6 @@ interface OrderLite {
   items: { name: string; qty: number }[];
 }
 
-const LANG_NAME: Record<GuestLang, string> = { fr: "Français", en: "English", ar: "العربية" };
-
 const STATUS: Record<string, { key: GuestKey; live: boolean }> = {
   new: { key: "stepReceived", live: true },
   preparing: { key: "stepPreparing", live: true },
@@ -32,7 +29,7 @@ const STATUS: Record<string, { key: GuestKey; live: boolean }> = {
 };
 
 export default function MyOrdersPage() {
-  const { lang, setLang, t, dir } = useGuestLang();
+  const { lang, t, dir } = useGuestLang();
   const [orders, setOrders] = useState<OrderLite[] | null>(null);
   const toast = useToast();
   const router = useRouter();
@@ -45,12 +42,6 @@ export default function MyOrdersPage() {
     if (!r || r.added === 0) return toast.show(t("reorderNone"), "error");
     router.push("/cart");
   };
-  const { pref, setTheme } = useTheme();
-  const themes: { value: ThemePref; label: string }[] = [
-    { value: "light", label: t("lightMode") },
-    { value: "dark", label: t("darkMode") },
-    { value: "system", label: lang === "ar" ? "حسب الجهاز" : lang === "en" ? "Match device" : "Comme l’appareil" },
-  ];
 
   useEffect(() => {
     const refs = myOrders();
@@ -79,10 +70,12 @@ export default function MyOrdersPage() {
       </header>
 
       <main className="mx-auto max-w-[36rem] px-6">
-        <h1 className="font-dish pt-2 text-[48px] leading-none">{t("myOrders")}</h1>
-        <p className="mt-3 text-[15px] font-light text-g-ink-2">{t("myOrdersBody")}</p>
+        <div className="g-section-rise" style={{ "--i": 0 } as React.CSSProperties}>
+          <h1 className="font-dish pt-2 text-[48px] leading-none">{t("myOrders")}</h1>
+          <p className="mt-3 text-[15px] font-light text-g-ink-2">{t("myOrdersBody")}</p>
+        </div>
 
-        <section className="mt-10" aria-busy={orders === null}>
+        <section className="g-section-rise mt-10" style={{ "--i": 1 } as React.CSSProperties} aria-busy={orders === null}>
           {orders === null ? (
             <div className="divide-y divide-g-line border-y border-g-line">
               {[0, 1].map((i) => (
@@ -105,11 +98,11 @@ export default function MyOrdersPage() {
             </div>
           ) : (
             <ul className="divide-y divide-g-line border-y border-g-line">
-              {orders.map((o) => {
+              {orders.map((o, idx) => {
                 const s = STATUS[o.status] ?? STATUS.new;
                 const when = new Date(o.createdAt).toDateString() === today ? t("today") : formatDate(o.createdAt, lang);
                 return (
-                  <li key={o.id}>
+                  <li key={o.id} className="g-card-enter" style={{ "--i": Math.min(idx, 8) } as React.CSSProperties}>
                     <Link href={`/order-status?orderId=${o.id}`} className="group flex items-start gap-4 py-5">
                       <div className="min-w-0 flex-1">
                         <p className="g-label flex items-center gap-2 text-g-ink-3">
@@ -135,7 +128,7 @@ export default function MyOrdersPage() {
                       </div>
                     </Link>
                     {o.status !== "cancelled" && savedOrder(o.id) && savedOrder(o.id)?.slug === slug && (
-                      <button type="button" onClick={() => again(o.id)} disabled={busyId === o.id} className="mb-5 inline-flex min-h-11 items-center gap-2 rounded-full border border-g-ink px-5 text-[14px] font-medium hover:bg-g-ink hover:text-g-on-ink disabled:opacity-50">
+                      <button type="button" onClick={() => again(o.id)} disabled={busyId === o.id} className="g-pill-press mb-5 inline-flex min-h-11 items-center gap-2 rounded-full border border-g-ink px-5 text-[14px] font-medium hover:bg-g-ink hover:text-g-on-ink disabled:opacity-50">
                         <Icon name="replay" size={18} />
                         {t("reorderBtn")}
                       </button>
@@ -145,48 +138,6 @@ export default function MyOrdersPage() {
               })}
             </ul>
           )}
-        </section>
-
-        <section className="mt-14" aria-labelledby="lang-h">
-          <h2 id="lang-h" className="g-label text-g-ink-3">
-            {t("language")}
-          </h2>
-          <div role="radiogroup" aria-labelledby="lang-h" className="mt-3 divide-y divide-g-line border-y border-g-line">
-            {GUEST_LANGS.map((l) => (
-              <button
-                key={l}
-                type="button"
-                role="radio"
-                aria-checked={lang === l}
-                lang={l}
-                onClick={() => setLang(l)}
-                className="flex min-h-14 w-full items-center justify-between text-start"
-              >
-                <span className="font-dish text-[22px]">{LANG_NAME[l]}</span>
-                {lang === l && <Icon name="check" size={20} className="text-g-brand" />}
-              </button>
-            ))}
-          </div>
-        </section>
-        <section className="mt-14" aria-labelledby="theme-h">
-          <h2 id="theme-h" className="g-label text-g-ink-3">
-            {t("appearance")}
-          </h2>
-          <div role="radiogroup" aria-labelledby="theme-h" className="mt-3 divide-y divide-g-line border-y border-g-line">
-            {themes.map((o) => (
-              <button
-                key={o.value}
-                type="button"
-                role="radio"
-                aria-checked={pref === o.value}
-                onClick={() => setTheme(o.value)}
-                className="flex min-h-14 w-full items-center justify-between text-start"
-              >
-                <span className="font-dish text-[22px]">{o.label}</span>
-                {pref === o.value && <Icon name="check" size={20} className="text-g-brand" />}
-              </button>
-            ))}
-          </div>
         </section>
       </main>
       {toast.node}

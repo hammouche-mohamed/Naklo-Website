@@ -226,7 +226,7 @@ function StatusContent() {
                     <span
                       className={`absolute -top-[3px] start-0 h-[7px] w-[7px] rounded-full border transition-colors ${
                         done ? "border-g-ink bg-g-ink" : "border-g-ink-3 bg-g-bg"
-                      }`}
+                      } ${i === idx && live ? "g-status-pulse !border-g-brand !bg-g-brand" : ""}`}
                     />
                   </span>
                   <span className={`g-label !text-[10px] ${done ? "text-g-ink" : "text-g-ink-3"}`}>{t(s.key)}</span>

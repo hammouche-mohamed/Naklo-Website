@@ -203,4 +203,82 @@ html.dark .guest {
   }
 }
 
+/* ─── Extra guest motion kit (60fps transform/opacity only) ── */
+@keyframes g-card-enter {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.975);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes g-section-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes g-lightbox-in {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+@keyframes g-status-pulse {
+  0%, 100% {
+    box-shadow: 0 0 0 0 color-mix(in oklab, var(--color-g-brand) 45%, transparent);
+  }
+  50% {
+    box-shadow: 0 0 0 7px transparent;
+  }
+}
+@keyframes g-badge-pop {
+  0% { transform: scale(0.5); opacity: 0; }
+  65% { transform: scale(1.18); opacity: 1; }
+  100% { transform: scale(1); }
+}
+
+.g-card-enter {
+  animation: g-card-enter 540ms var(--ease-out-soft) backwards;
+  animation-delay: calc(min(var(--i, 0), 10) * 45ms);
+}
+.g-section-rise {
+  animation: g-section-rise 560ms var(--ease-out-soft) backwards;
+  animation-delay: calc(min(var(--i, 0), 8) * 65ms);
+}
+.g-lightbox-in {
+  animation: g-lightbox-in 260ms var(--ease-out-soft) both;
+}
+.g-status-pulse {
+  animation: g-status-pulse 2.1s ease-in-out infinite;
+}
+.g-badge-pop {
+  animation: g-badge-pop 380ms cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+.g-pill-press {
+  transition: transform 180ms var(--ease-out-soft), background-color 180ms var(--ease-out-soft), border-color 180ms var(--ease-out-soft), color 180ms var(--ease-out-soft), box-shadow 220ms var(--ease-out-soft);
+}
+.g-pill-press:active {
+  transform: scale(0.95);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .g-card-enter, .g-section-rise, .g-lightbox-in, .g-status-pulse, .g-badge-pop {
+    animation: none !important;
+  }
+  .g-pill-press {
+    transition: none !important;
+  }
+}
+
 .pb-safe { padding-bottom: env(safe-area-inset-bottom); }

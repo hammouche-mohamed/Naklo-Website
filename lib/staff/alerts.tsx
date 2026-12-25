@@ -71,6 +71,7 @@ export function AlertsProvider({ role, children }: { role: "WAITER" | "KITCHEN" 
   const [soundOn, setSoundOnState] = useState(true);
   const [volume, setVolumeState] = useState(0.5);
   const [popup, setPopup] = useState<StaffNotification | null>(null);
+  const [popupBusy, setPopupBusy] = useState(false);
   const popupTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const seen = useRef<Set<string>>(new Set());
   const first = useRef(true);
@@ -102,11 +103,18 @@ export function AlertsProvider({ role, children }: { role: "WAITER" | "KITCHEN" 
       list.forEach((n) => seen.current.add(n.id));
       if (!first.current && fresh.length) {
         const newest = fresh[0];
+        const urgent = fresh.some((n) => n.type === "waiter_call" || n.type === "order_ready" || n.type === "order_cancelled");
         setPopup(newest);
         if (popupTimer.current) clearTimeout(popupTimer.current);
-        popupTimer.current = setTimeout(() => setPopup(null), 3000);
+        // Keep waiter / urgent alerts on screen longer so they cannot be missed on a busy floor
+        const ms = role === "WAITER" || urgent ? 7000 : 4000;
+        popupTimer.current = setTimeout(() => setPopup(null), ms);
+        if (typeof navigator !== "undefined" && (role === "WAITER" || urgent)) {
+          try {
+            navigator.vibrate?.([200, 100, 200]);
+          } catch {}
+        }
         if (prefs.current.soundOn) {
-          const urgent = fresh.some((n) => n.type === "waiter_call" || n.type === "order_ready");
           unlockAudio()
             .then(() => playAlert(urgent ? "ready" : "new_order", prefs.current.volume))
             .catch(() => {});
@@ -123,11 +131,19 @@ export function AlertsProvider({ role, children }: { role: "WAITER" | "KITCHEN" 
 
   useEffect(() => {
     refresh();
+    const intervalMs = role === "WAITER" || role === "KITCHEN" ? 2000 : 4000;
     const id = setInterval(() => {
       if (document.visibilityState === "visible") refresh();
-    }, 5000);
-    return () => clearInterval(id);
-  }, [refresh]);
+    }, intervalMs);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [refresh, role]);
 
   const markRead = useCallback(
     async (id?: string) => {
@@ -232,28 +248,106 @@ export function AlertsProvider({ role, children }: { role: "WAITER" | "KITCHEN" 
       }}
     >
       {children}
-      {popup && (
-        <div
-          role="status"
-          className="fixed end-4 top-20 z-[85] w-[min(23rem,calc(100vw-2rem))] rounded-[14px] border border-s-accent/40 bg-s-surface p-4 shadow-xl print:hidden"
-        >
-          <button
-            type="button"
-            className="block w-full text-start"
-            onClick={async () => {
-              const target = popup;
-              if (popupTimer.current) clearTimeout(popupTimer.current);
-              setPopup(null);
-              await markRead(target.id);
-              const href = notificationHref(target, role);
-              if (href) router.push(href);
-            }}
+      {popup && (() => {
+        const isUrgent = popup.type === "waiter_call" || popup.type === "order_ready" || popup.type === "order_cancelled";
+        const isCancel = popup.type === "order_cancelled";
+        const isWaiter = role === "WAITER";
+        const closePopup = () => {
+          if (popupTimer.current) clearTimeout(popupTimer.current);
+          setPopup(null);
+        };
+        const openPopup = async () => {
+          const target = popup;
+          closePopup();
+          await markRead(target.id);
+          const href = notificationHref(target, role);
+          if (href) router.push(href);
+        };
+        const claimPopup = async () => {
+          const target = popup;
+          setPopupBusy(true);
+          await claim(target.id);
+          await markRead(target.id);
+          setPopupBusy(false);
+          closePopup();
+        };
+        return (
+          <div
+            role="alert"
+            aria-live="assertive"
+            className={`fixed z-[95] print:hidden ${
+              isWaiter
+                ? "inset-x-3 top-3 mx-auto max-w-[30rem] sm:inset-x-auto sm:end-5 sm:top-5 sm:w-[26rem]"
+                : "end-4 top-20 w-[min(24rem,calc(100vw-2rem))]"
+            }`}
           >
-            <p className="text-[14px] font-semibold text-s-ink">{popup.title}</p>
-            <p className="mt-1 line-clamp-2 text-[13px] text-s-ink-2">{popup.description}</p>
-          </button>
-        </div>
-      )}
+            <div
+              className={`rounded-[16px] border-2 p-4 shadow-2xl transition-all ${
+                isCancel
+                  ? "border-s-danger bg-s-danger text-white ring-4 ring-s-danger/25"
+                  : isWaiter || isUrgent
+                    ? "border-s-accent bg-s-accent text-white ring-4 ring-s-accent/30"
+                    : "border-s-accent/50 bg-s-surface text-s-ink ring-2 ring-s-accent/15"
+              }`}
+            >
+              <div className="flex items-start gap-3">
+                <div
+                  className={`relative mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-full ${
+                    isCancel || isWaiter || isUrgent ? "bg-white/20 text-white" : "bg-s-accent/15 text-s-accent"
+                  }`}
+                >
+                  {(isWaiter || isUrgent) && (
+                    <span className="absolute inset-0 animate-ping rounded-full bg-white/30" aria-hidden="true" />
+                  )}
+                  <svg className="relative h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9" />
+                    <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                  </svg>
+                </div>
+                <button type="button" onClick={openPopup} className="min-w-0 flex-1 text-start">
+                  <p className={`text-[15px] font-bold leading-snug ${isCancel || isWaiter || isUrgent ? "text-white" : "text-s-ink"}`}>
+                    {popup.title}
+                  </p>
+                  <p className={`mt-1 line-clamp-2 text-[13.5px] leading-snug ${isCancel || isWaiter || isUrgent ? "text-white/95" : "text-s-ink-2"}`}>
+                    {popup.description}
+                  </p>
+                </button>
+                <button
+                  type="button"
+                  aria-label="Close"
+                  onClick={closePopup}
+                  className={`grid h-8 w-8 shrink-0 place-items-center rounded-full transition-colors ${
+                    isCancel || isWaiter || isUrgent ? "text-white/80 hover:bg-white/20 hover:text-white" : "text-s-ink-3 hover:bg-s-sunken hover:text-s-ink"
+                  }`}
+                >
+                  <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+                    <path d="M18 6 6 18M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+              {isWaiter && (popup.type === "waiter_call" || popup.type === "order_ready") && (
+                <div className="mt-3 flex gap-2">
+                  <button
+                    type="button"
+                    disabled={popupBusy}
+                    onClick={claimPopup}
+                    className="flex-1 rounded-full bg-white px-4 py-2 text-[13px] font-bold text-s-accent shadow-sm transition-transform active:scale-95 disabled:opacity-60"
+                  >
+                    {popupBusy ? "..." : "OK · I'm going"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={openPopup}
+                    className="rounded-full bg-white/20 px-4 py-2 text-[13px] font-semibold text-white transition-colors hover:bg-white/30"
+                  >
+                    Open
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        );
+      })()}
     </Ctx.Provider>
   );
 }

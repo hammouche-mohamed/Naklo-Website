@@ -220,24 +220,26 @@ export default function CartPage() {
 
       <main className="mx-auto max-w-[36rem] px-6">
         {hydrated && lines.length === 0 ? (
-          <div className="flex min-h-[70dvh] flex-col items-center justify-center text-center">
+          <div className="g-section-rise flex min-h-[70dvh] flex-col items-center justify-center text-center">
             <h1 className="font-dish text-[40px] leading-tight">{t("cartEmptyTitle")}</h1>
             <p className="mt-2 text-[15px] font-light text-g-ink-2">{t("cartEmptyBody")}</p>
             <Link
               href="/menu"
-              className="mt-8 flex min-h-[52px] items-center rounded-full bg-g-ink px-8 text-[15px] font-medium text-g-on-ink hover:opacity-90"
+              className="g-pill-press mt-8 flex min-h-[52px] items-center rounded-full bg-g-ink px-8 text-[15px] font-medium text-g-on-ink hover:opacity-90"
             >
               {t("browseMenu")}
             </Link>
           </div>
         ) : (
           <>
-            <h1 className="font-dish pt-4 text-[44px] leading-none">{t("yourOrder")}</h1>
-            <p className="tabular mt-2 text-[14px] font-light text-g-ink-3">{t("items", { n: count })}</p>
+            <div className="g-section-rise" style={{ "--i": 0 } as React.CSSProperties}>
+              <h1 className="font-dish pt-4 text-[44px] leading-none">{t("yourOrder")}</h1>
+              <p className="tabular mt-2 text-[14px] font-light text-g-ink-3">{t("items", { n: count })}</p>
+            </div>
 
             {/* Items */}
             <ul className="mt-8 divide-y divide-g-line border-y border-g-line">
-              {lines.map((l) => {
+              {lines.map((l, idx) => {
                 const detail = [
                   l.size,
                   l.extras.length ? `+ ${l.extras.map((e) => lineLabel(l, e.name, lang)).join(", ")}` : null,
@@ -246,9 +248,9 @@ export default function CartPage() {
                   .filter(Boolean)
                   .join(" · ");
                 return (
-                  <li key={l.key} className="flex gap-4 py-5">
+                  <li key={l.key} className="g-card-enter flex gap-4 py-5" style={{ "--i": Math.min(idx, 8) } as React.CSSProperties}>
                     {l.image && (
-                      <img src={l.image} alt="" width={64} height={64} className="h-16 w-16 shrink-0 rounded-[5px] object-cover" />
+                      <img src={l.image} alt="" width={64} height={64} className="h-16 w-16 shrink-0 rounded-[5px] object-cover transition-transform duration-300 hover:scale-105" />
                     )}
                     <div className="min-w-0 flex-1">
                       <div className="flex items-baseline justify-between gap-3">
@@ -279,7 +281,7 @@ export default function CartPage() {
             </Link>
 
             {/* Order type */}
-            <section className="mt-12" aria-labelledby="type-h">
+            <section className="g-section-rise mt-12" style={{ "--i": 1 } as React.CSSProperties} aria-labelledby="type-h">
               <h2 id="type-h" className={label}>
                 {t("orderType")}
               </h2>
@@ -377,7 +379,7 @@ export default function CartPage() {
             )}
 
             {/* Notes */}
-            <section className="mt-10">
+            <section className="g-section-rise mt-10" style={{ "--i": 2 } as React.CSSProperties}>
               <label htmlFor="notes" className={label}>
                 {t("notes")}
               </label>
@@ -394,7 +396,7 @@ export default function CartPage() {
             </section>
 
             {/* Promo code */}
-            <section aria-labelledby="promo-h" className="mt-10">
+            <section aria-labelledby="promo-h" className="g-section-rise mt-10" style={{ "--i": 3 } as React.CSSProperties}>
               <h2 id="promo-h" className="g-label text-g-ink-3">
                 {t("promoCodeLabel")}
               </h2>
@@ -459,9 +461,9 @@ export default function CartPage() {
       </main>
 
       {lines.length > 0 && (
-        <div className="pb-safe fixed inset-x-0 bottom-0 z-30 px-4 pt-3 [background:linear-gradient(to_top,var(--color-g-bg)_65%,transparent)]">
+        <div className="g-section-rise pb-safe fixed inset-x-0 bottom-0 z-30 px-4 pt-3 [background:linear-gradient(to_top,var(--color-g-bg)_65%,transparent)]">
           <div className="mx-auto mb-4 max-w-[30rem]">
-            <PrimaryButton onClick={review} disabled={!isOpen} className="h-14 w-full">
+            <PrimaryButton onClick={review} disabled={!isOpen} className="g-pill-press h-14 w-full">
               {isOpen ? (
                 <>
                   <span>{t("checkout")}</span>

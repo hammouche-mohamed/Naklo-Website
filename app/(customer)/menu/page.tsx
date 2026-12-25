@@ -40,6 +40,7 @@ export default function MenuPage() {
   const [hours, setHours] = useState<OpeningHours>({} as OpeningHours);
   const [tableId, setTableId] = useState<string | null>(null);
   const [tableNumber, setTableNumber] = useState<string | null>(null);
+  const [tableReserved, setTableReserved] = useState(false);
   const [status, setStatus] = useState<"loading" | "ready" | "error" | "unavailable">("loading");
   const [reloadKey, setReloadKey] = useState(0);
   const [hasOrders, setHasOrders] = useState(false);
@@ -104,6 +105,7 @@ export default function MenuPage() {
         setFilters(parseJsonArray<GuestFilter>(data.settings?.customFilters));
         setBrand(/^#[0-9a-f]{6}$/i.test(data.settings?.brandColor ?? "") ? data.settings.brandColor : null);
         if (data.table?.number) setTableNumber(String(data.table.number));
+        setTableReserved(data.table?.status === "reserved");
         try {
           localStorage.setItem("naklo_restaurant_id", data.restaurant.id);
           localStorage.setItem("naklo_restaurant_slug", slug!);
@@ -315,6 +317,141 @@ export default function MenuPage() {
     );
   }
 
+  if (tableReserved) {
+    const reservedCopy =
+      lang === "ar"
+        ? {
+            kicker: tableNumber ? `الطاولة ${tableNumber}` : "طاولة محجوزة",
+            title: "هذه الطاولة محجوزة",
+            body: "يرجى التوجه إلى الاستقبال أو استدعاء النادل إذا كان لديكم حجز أو كنتم بحاجة إلى مساعدة.",
+            call: "استدعاء النادل",
+            refresh: "تحديث",
+          }
+        : lang === "en"
+          ? {
+              kicker: tableNumber ? `Table ${tableNumber}` : "Reserved table",
+              title: "This table is reserved",
+              body: "Please check with the staff or call a waiter if this table is reserved for you or if you need help.",
+              call: "Call waiter",
+              refresh: "Refresh",
+            }
+          : {
+              kicker: tableNumber ? `Table ${tableNumber}` : "Table réservée",
+              title: "Cette table est réservée",
+              body: "Veuillez vous adresser à l’équipe ou appeler un serveur si cette table est réservée à votre nom ou si vous avez besoin d’aide.",
+              call: "Appeler le serveur",
+              refresh: "Actualiser",
+            };
+
+    return (
+      <div
+        dir={dir}
+        className="guest grid min-h-dvh place-items-center px-5 py-10"
+        style={brand ? ({ "--color-g-brand": brand, "--color-g-brand-press": `color-mix(in oklab, ${brand}, black 15%)` } as React.CSSProperties) : undefined}
+      >
+        <main className="g-section-rise w-full max-w-[26rem] rounded-[24px] border border-g-line bg-g-surface p-7 text-center shadow-g-float sm:p-9">
+          <div className="mx-auto mb-5 grid h-16 w-16 place-items-center rounded-full bg-g-brand-soft text-g-brand">
+            <svg className="h-8 w-8" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="18" rx="3" />
+              <path d="M16 2v4M8 2v4M3 10h18" />
+              <path d="M12 14v3l2 1" />
+            </svg>
+          </div>
+
+          {restaurant.logo && (
+            <img
+              src={restaurant.logo}
+              alt=""
+              width={48}
+              height={48}
+              className="mx-auto mb-3 h-12 w-12 rounded-full border border-g-line object-cover"
+            />
+          )}
+          <p translate="no" className="font-dish text-[22px] text-g-ink-2">
+            {restaurant.name}
+          </p>
+
+          <p className="g-label mt-5 inline-flex items-center rounded-full bg-g-brand-soft px-3.5 py-1.5 text-g-brand">
+            {reservedCopy.kicker}
+          </p>
+          <h1 className="font-dish mt-3 text-[34px] leading-[1.1] text-balance text-g-ink sm:text-[38px]">
+            {reservedCopy.title}
+          </h1>
+          <p className="mx-auto mt-3 max-w-[30ch] text-[14.5px] font-light leading-relaxed text-g-ink-2">
+            {reservedCopy.body}
+          </p>
+
+          <div className="mt-7 flex flex-col gap-2.5">
+            <PrimaryButton onClick={() => setWaiterOpen(true)} className="g-pill-press w-full">
+              {reservedCopy.call}
+            </PrimaryButton>
+            <GhostButton onClick={() => setReloadKey((k) => k + 1)} className="g-pill-press w-full">
+              {reservedCopy.refresh}
+            </GhostButton>
+          </div>
+
+          <div className="mt-6 flex items-center justify-center gap-2 border-t border-g-line pt-5">
+            <button
+              type="button"
+              onClick={() => setLangOpen(true)}
+              className="g-pill-press inline-flex h-9 items-center gap-1.5 rounded-full border border-g-line px-3.5 text-[12.5px] font-medium text-g-ink-2 hover:text-g-ink"
+            >
+              <Icon name="translate" size={16} />
+              <span>{LANG_NAME[lang]}</span>
+            </button>
+            <ThemeToggle
+              labels={{ toLight: t("lightMode"), toDark: t("darkMode") }}
+              className="grid h-9 w-9 place-items-center rounded-full border border-g-line text-g-ink-2 hover:text-g-ink"
+            />
+          </div>
+        </main>
+
+        <Sheet open={waiterOpen} onClose={() => !waiterSending && setWaiterOpen(false)} label={t("callWaiter")}>
+          <div className="px-6 pb-2 pt-7">
+            <h2 className="font-dish text-[30px] leading-tight">{t("callWaiter")}</h2>
+            {tableNumber && (
+              <p className="mt-1 text-[14px] font-light text-g-ink-2">
+                {t("table")} <span className="tabular text-g-ink">{tableNumber}</span>
+              </p>
+            )}
+          </div>
+          <div className="pb-safe grid grid-cols-2 gap-3 px-6 py-5">
+            <GhostButton onClick={() => setWaiterOpen(false)} disabled={waiterSending}>
+              {t("back")}
+            </GhostButton>
+            <PrimaryButton onClick={callWaiter} disabled={waiterSending}>
+              {waiterSending ? t("placing") : reservedCopy.call}
+            </PrimaryButton>
+          </div>
+        </Sheet>
+
+        <Sheet open={langOpen} onClose={() => setLangOpen(false)} label={t("language")}>
+          <div className="pb-safe px-6 py-7">
+            <h2 className="font-dish text-[28px]">{t("language")}</h2>
+            <div className="mt-4 divide-y divide-g-line border-y border-g-line">
+              {GUEST_LANGS.map((l) => (
+                <button
+                  key={l}
+                  type="button"
+                  onClick={() => {
+                    setLang(l);
+                    setLangOpen(false);
+                  }}
+                  className="flex min-h-13 w-full items-center justify-between text-start"
+                >
+                  <span className="font-dish text-[21px]">{LANG_NAME[l]}</span>
+                  {lang === l && <Icon name="check" size={20} className="text-g-brand" />}
+                </button>
+              ))}
+            </div>
+          </div>
+        </Sheet>
+
+        {toast.node}
+      </div>
+    );
+  }
+
   const headerIcon = `grid h-10 w-10 place-items-center rounded-full transition-colors ${
     overHero ? "text-white hover:bg-white/15" : "text-g-ink hover:bg-g-sunken"
   }`;
@@ -396,7 +533,7 @@ export default function MenuPage() {
 
       <main>
         {/* ── Compact controls bar under the cover: Search (expandable) + Language + Theme ── */}
-        <div className="px-5 pt-4 sm:px-8 lg:px-14">
+        <div style={{ "--i": 1 } as React.CSSProperties} className="g-section-rise px-5 pt-4 sm:px-8 lg:px-14">
           <div className="flex items-center gap-2 border-b border-g-line/70 pb-3">
             {searchOpen ? (
               <label className="g-fade-in flex h-10 min-w-0 flex-1 items-center gap-2.5 rounded-full border border-g-line bg-g-surface px-3.5 focus-within:border-g-ink">
@@ -455,13 +592,13 @@ export default function MenuPage() {
           </div>
 
           {/* ── Aligned quick actions underneath: Call waiter + Cart (equal width), then Track order + Past orders ── */}
-          <div className="mt-3 flex flex-col gap-2">
+          <div style={{ "--i": 2 } as React.CSSProperties} className="g-section-rise mt-3 flex flex-col gap-2">
             <div className={`grid gap-2 ${tableId ? "grid-cols-2" : "grid-cols-1"}`}>
               {tableId && (
                 <button
                   type="button"
                   onClick={() => setWaiterOpen(true)}
-                  className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-g-line bg-g-surface px-4 text-[13px] font-medium text-g-ink transition-colors hover:border-g-ink hover:bg-g-sunken"
+                  className="g-pill-press inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-g-line bg-g-surface px-4 text-[13px] font-medium text-g-ink hover:border-g-ink hover:bg-g-sunken"
                 >
                   <Icon name="room_service" size={18} />
                   {t("callWaiterTitle")}
@@ -469,7 +606,7 @@ export default function MenuPage() {
               )}
               <Link
                 href="/cart"
-                className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-g-line bg-g-surface px-4 text-[13px] font-medium text-g-ink transition-colors hover:border-g-ink hover:bg-g-sunken"
+                className="g-pill-press inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-g-line bg-g-surface px-4 text-[13px] font-medium text-g-ink hover:border-g-ink hover:bg-g-sunken"
               >
                 <svg viewBox="0 0 24 24" width={17} height={17} fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
@@ -478,7 +615,7 @@ export default function MenuPage() {
                 </svg>
                 <span>{t("cart")}</span>
                 {count > 0 && (
-                  <span className="tabular grid h-5 min-w-5 place-items-center rounded-full bg-g-brand px-1.5 text-[11px] font-semibold text-white">
+                  <span key={count} className="g-badge-pop tabular grid h-5 min-w-5 place-items-center rounded-full bg-g-brand px-1.5 text-[11px] font-semibold text-white">
                     {count > 99 ? "99+" : count}
                   </span>
                 )}
@@ -489,7 +626,7 @@ export default function MenuPage() {
                 {liveOrderId && (
                   <Link
                     href={`/order-status?orderId=${encodeURIComponent(liveOrderId)}`}
-                    className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-g-brand/50 bg-g-brand/10 px-4 text-[13px] font-medium text-g-brand transition-colors hover:bg-g-brand/15"
+                    className="g-pill-press inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-g-brand/50 bg-g-brand/10 px-4 text-[13px] font-medium text-g-brand hover:bg-g-brand/15"
                   >
                     <Icon name="schedule" size={18} />
                     {lang === "ar" ? "تتبّع طلبك" : lang === "en" ? "Track your order" : "Suivre ma commande"}
@@ -498,7 +635,7 @@ export default function MenuPage() {
                 {hasOrders && (
                   <Link
                     href="/profile"
-                    className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-g-line bg-g-surface px-4 text-[13px] font-medium text-g-ink transition-colors hover:border-g-ink hover:bg-g-sunken"
+                    className="g-pill-press inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-g-line bg-g-surface px-4 text-[13px] font-medium text-g-ink hover:border-g-ink hover:bg-g-sunken"
                   >
                     <Icon name="receipt_long" size={18} />
                     {lang === "ar" ? "الطلبات السابقة" : lang === "en" ? "Past orders" : "Commandes passées"}
@@ -531,11 +668,15 @@ export default function MenuPage() {
 
         {/* ── Favorites ── */}
         {!query && favItems.length > 0 && (
-          <section aria-labelledby="fav-h" className="px-5 pt-12 sm:px-8 lg:px-14">
-            <SectionTitle id="fav-h" kicker={t("favKicker")} title={t("favTitle")} aside={<span className="g-label tabular shrink-0 pb-1.5 text-g-ink-3">{favItems.length}</span>} />
-            <div className="mt-6 grid gap-5 [grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr))]">
+          <section aria-labelledby="fav-h" className="pt-12">
+            <div className="px-5 sm:px-8 lg:px-14">
+              <SectionTitle id="fav-h" kicker={t("favKicker")} title={t("favTitle")} aside={<span className="g-label tabular shrink-0 pb-1.5 text-g-ink-3">{favItems.length}</span>} />
+            </div>
+            <div className="no-scrollbar mt-6 flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-px-5 px-5 pb-2 sm:px-8 lg:px-14">
               {favItems.map((item, idx) => (
-                <MenuItemCard index={idx} key={item.id} item={item} lang={lang} t={t} qty={qtyOf(item.id)} canOrder={canOrder} filters={filters} onOpen={() => setOpenItem(item)} onQuickAdd={() => quickAdd(item)} fav onToggleFav={() => toggleFavorite(item.id)} />
+                <div key={item.id} className="grid w-[62%] max-w-[230px] shrink-0 snap-start sm:w-[235px]">
+                  <MenuItemCard index={idx} item={item} lang={lang} t={t} qty={qtyOf(item.id)} canOrder={canOrder} filters={filters} onOpen={() => setOpenItem(item)} onQuickAdd={() => quickAdd(item)} fav onToggleFav={() => toggleFavorite(item.id)} />
+                </div>
               ))}
             </div>
           </section>
@@ -551,9 +692,9 @@ export default function MenuPage() {
                 title={lang === "ar" ? "أطباقنا المميزة" : "Signatures"}
               />
             </div>
-            <div className="no-scrollbar mt-6 flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-px-5 px-5 pb-2 sm:px-8 lg:px-14">
+            <div className="no-scrollbar mt-6 flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-px-5 px-5 pb-2 sm:gap-4 sm:px-8 lg:px-14">
               {featured.map((item, idx) => (
-                <div key={item.id} className="grid w-[76%] max-w-[300px] shrink-0 snap-start sm:w-[280px]">
+                <div key={item.id} className="grid w-[62%] max-w-[230px] shrink-0 snap-start sm:w-[235px]">
                   <MenuItemCard index={idx}
                     item={item}
                     lang={lang}
@@ -591,8 +732,8 @@ export default function MenuPage() {
                       setCatFilter(c.id);
                       setActiveCat(c.id);
                     }}
-                    className={`inline-flex h-10 shrink-0 items-center rounded-full px-4 text-[13px] font-medium transition-colors ${
-                      active ? "bg-g-brand text-g-on-brand" : "bg-g-sunken text-g-ink-2 hover:text-g-ink"
+                    className={`g-pill-press inline-flex h-10 shrink-0 items-center rounded-full px-4 text-[13px] font-medium ${
+                      active ? "bg-g-brand text-g-on-brand shadow-sm" : "bg-g-sunken text-g-ink-2 hover:text-g-ink"
                     }`}
                   >
                     {c.name}
@@ -620,7 +761,7 @@ export default function MenuPage() {
 
           {!visible.some((c) => c.id === catFilter) && (
             <section className="pt-8" aria-label={t("allDishes")}>
-              <div className="grid gap-5 [grid-template-columns:repeat(auto-fill,minmax(min(100%,270px),1fr))]">
+              <div className="grid grid-cols-2 gap-3 sm:gap-4 sm:[grid-template-columns:repeat(auto-fill,minmax(220px,1fr))]">
                 {visible.flatMap((c) => c.items.map((item) => ({ item, cat: c }))).map(({ item, cat }, idx) => (
                   <MenuItemCard index={idx}
                     key={item.id}
@@ -657,7 +798,7 @@ export default function MenuPage() {
                 title={localName(c, lang)}
                 aside={<span className="g-label tabular shrink-0 pb-1.5 text-g-ink-3">{c.items.length}</span>}
               />
-              <div className="mt-6 grid gap-5 [grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))]">
+              <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 sm:[grid-template-columns:repeat(auto-fill,minmax(220px,1fr))]">
                 {c.items.map((item, idx) => (
                   <MenuItemCard index={idx}
                     key={item.id}

@@ -19,10 +19,10 @@ export async function POST(request: NextRequest) {
     const restaurantId = session?.restaurantId ?? (typeof bodyRestaurantId === "string" ? bodyRestaurantId : null);
     if (!restaurantId) return NextResponse.json({ error: "Restaurant ID required", code: "KIT-002" }, { status: 400 });
 
-    // Diners: at most one call per table every 45 s, and a cap per device
+    // Diners: allow repeated calls (up to 3 per minute per table) while still preventing spam
     if (!session) {
       const ip = clientIp(request.headers);
-      if (!(await rateLimit(`waiter:${restaurantId}:${tableNumber}`, 1, 45_000)) || !(await rateLimit(`waiter-ip:${ip}`, 10, 10 * 60_000))) {
+      if (!(await rateLimit(`waiter:${restaurantId}:${tableNumber}`, 3, 60_000)) || !(await rateLimit(`waiter-ip:${ip}`, 30, 10 * 60_000))) {
         return NextResponse.json({ success: true, throttled: true });
       }
     }

@@ -48,6 +48,7 @@ export default function ItemSheet({ item, lang, t, canOrder, filters, onClose, o
   const [extras, setExtras] = useState<ItemExtra[]>([]);
   const [without, setWithout] = useState<string[]>([]);
   const [qty, setQty] = useState(1);
+  const [zoomOpen, setZoomOpen] = useState(false);
 
   const sizes = parseJsonArray<ItemSize>(item?.sizes);
   const all = parseIngredients(item?.ingredients);
@@ -61,7 +62,7 @@ export default function ItemSheet({ item, lang, t, canOrder, filters, onClose, o
     return i ? ingredientLabel(i, lang) : n;
   };
   const tags = parseJsonArray<string>(item?.tags);
-  const badge = parseJsonArray<string>(item?.badges)[0];
+  const badges = parseJsonArray<string>(item?.badges);
 
   useEffect(() => {
     if (!item) return;
@@ -69,7 +70,17 @@ export default function ItemSheet({ item, lang, t, canOrder, filters, onClose, o
     setExtras([]);
     setWithout([]);
     setQty(1);
+    setZoomOpen(false);
   }, [item]);
+
+  useEffect(() => {
+    if (!zoomOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setZoomOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [zoomOpen]);
 
   if (!item) return null;
 
@@ -111,8 +122,20 @@ export default function ItemSheet({ item, lang, t, canOrder, filters, onClose, o
           <div className="-mt-px overflow-hidden bg-g-sunken md:-ms-px">
             {/* on a computer the whole dish is shown, uncropped, with a few pairing ideas underneath; it stays in view while the details scroll */}
             <div className="md:sticky md:top-0">
-              {/* block + a 1px bleed on the top and left edges: no hairline gap at the rounded corner of the sheet */}
-              <img src={item.image} alt="" width={560} height={420} className="block aspect-[4/3] w-full scale-[1.01] object-cover md:aspect-auto md:max-h-[60dvh] md:h-auto md:origin-top-left md:object-cover" />
+              <button
+                type="button"
+                onClick={() => setZoomOpen(true)}
+                aria-label={name}
+                className="group block w-full overflow-hidden bg-g-sunken focus:outline-none"
+              >
+                <img
+                  src={item.image}
+                  alt={name}
+                  width={560}
+                  height={420}
+                  className="mx-auto block max-h-[34svh] w-full object-contain transition-transform duration-500 ease-out group-hover:scale-[1.03] group-active:scale-[0.99] md:max-h-[58dvh]"
+                />
+              </button>
               <div className="hidden space-y-5 px-5 pb-5 pt-4 md:block">
                 {sizes.length > 0 && (
                   <fieldset>
@@ -165,7 +188,15 @@ export default function ItemSheet({ item, lang, t, canOrder, filters, onClose, o
         </button>
 
         <div className="bg-g-surface px-6 pb-12 pt-7">
-          {badge && <p className="g-label text-g-brand">{badge}</p>}
+          {badges.length > 0 && (
+            <div className="mb-1.5 flex flex-wrap gap-1.5">
+              {badges.map((b) => (
+                <span key={b} className="g-label rounded-full bg-g-brand-soft px-2.5 py-1 !text-[10px] text-g-brand">
+                  {b}
+                </span>
+              ))}
+            </div>
+          )}
           <h2 className="font-dish mt-1.5 text-[38px] leading-[1.02] text-balance">{name}</h2>
           {item.description && (
             <p className="mt-4 text-[15px] font-light leading-[1.7] text-g-ink-2 text-pretty">{item.description}</p>
@@ -311,6 +342,31 @@ export default function ItemSheet({ item, lang, t, canOrder, filters, onClose, o
         <p className="g-label shrink-0 border-t border-g-line bg-g-surface px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-5 text-center text-g-ink-2">
           {soldOut ? t("soldOut") : t("closedNow")}
         </p>
+      )}
+
+      {zoomOpen && item.image && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={name}
+          onClick={() => setZoomOpen(false)}
+          className="g-fade-in fixed inset-0 z-[120] grid place-items-center bg-black/90 p-4 backdrop-blur-sm"
+        >
+          <button
+            type="button"
+            onClick={() => setZoomOpen(false)}
+            aria-label={t("close")}
+            className="g-pill-press absolute end-4 top-4 grid h-11 w-11 place-items-center rounded-full bg-white/15 text-white backdrop-blur hover:bg-white/25"
+          >
+            <Icon name="close" size={24} />
+          </button>
+          <img
+            src={item.image}
+            alt={name}
+            onClick={(e) => e.stopPropagation()}
+            className="g-lightbox-in max-h-[88dvh] max-w-[94vw] rounded-[12px] object-contain shadow-2xl"
+          />
+        </div>
       )}
     </Sheet>
   );
