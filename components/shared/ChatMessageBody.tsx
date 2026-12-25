@@ -36,7 +36,7 @@ export default function ChatMessageBody({ body }: { body: string }) {
                 rel="noreferrer"
                 className="inline-flex w-fit max-w-full items-center gap-2 rounded-[10px] border border-s-line bg-s-bg px-3 py-2 text-[13px] text-s-ink hover:border-s-accent hover:text-s-accent"
               >
-                <Icon name="attach_file" size={16} className="shrink-0" />
+                <Icon name="upload_file" size={16} className="shrink-0" />
                 <span className="truncate">{a.name}</span>
               </a>
             )

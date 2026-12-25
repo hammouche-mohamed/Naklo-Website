@@ -447,7 +447,11 @@ export default function MenuPage() {
                 title={t("cart")}
                 className="relative grid h-10 w-10 place-items-center rounded-full border border-g-line bg-g-surface text-g-ink transition-colors hover:bg-g-sunken"
               >
-                <Icon name="shopping_bag" size={19} />
+                <svg viewBox="0 0 24 24" width={19} height={19} fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+                  <path d="M3 6h18" />
+                  <path d="M16 10a4 4 0 0 1-8 0" />
+                </svg>
                 {count > 0 && (
                   <span className="tabular absolute -end-1 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-g-brand px-1 text-[10px] font-semibold text-white">
                     {count > 99 ? "99+" : count}

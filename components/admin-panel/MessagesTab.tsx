@@ -223,7 +223,7 @@ export default function MessagesTab({ onUnread, onOpenRestaurant }: { onUnread: 
           </ul>
           <div className="mt-4 flex flex-wrap items-end gap-2">
             <SButton size="sm" variant="ghost" disabled={uploading} onClick={() => fileRef.current?.click()} aria-label="Joindre un fichier">
-              <Icon name="attach_file" size={18} />
+              <Icon name="upload_file" size={18} />
             </SButton>
             <textarea value={reply} onChange={(e) => setReply(e.target.value)} rows={2} placeholder="Votre réponse" className="min-h-12 flex-1 rounded-[10px] border border-s-line bg-s-surface px-3 py-2.5 text-[15px] focus:border-s-accent focus:outline-none" />
             <SButton variant="primary" disabled={busy || !reply.trim()} onClick={send}>Envoyer</SButton>

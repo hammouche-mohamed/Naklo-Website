@@ -203,7 +203,7 @@ export default function StaffProfilePage() {
       </Link>
 
       {missing ? (
-        <Empty icon="person_off" title={t("failed")} />
+        <Empty icon="person" title={t("failed")} />
       ) : (
         <>
           <PageHeader

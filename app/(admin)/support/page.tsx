@@ -206,7 +206,7 @@ export default function SupportPage() {
             <label className="block text-[13px] text-s-ink-2">{t("supportBody")}<textarea value={body} onChange={(e) => setBody(e.target.value)} rows={5} className={`${input} mt-1.5 py-2.5`} /></label>
             <div className="flex flex-wrap items-center gap-2">
               <SButton size="sm" variant="ghost" disabled={uploading} onClick={() => fileRef.current?.click()}>
-                <Icon name="attach_file" size={16} />
+                <Icon name="upload_file" size={16} />
                 {uploading ? "..." : "File / Photo"}
               </SButton>
               <SButton variant="primary" disabled={busy || !subject.trim() || !body.trim()} onClick={() => send({ subject, body })}>{t("supportSend")}</SButton>
@@ -266,7 +266,7 @@ export default function SupportPage() {
             ) : (
               <div className="mt-4 flex flex-wrap items-end gap-2">
                 <SButton size="sm" variant="ghost" disabled={uploading} onClick={() => fileRef.current?.click()} aria-label="Attach file">
-                  <Icon name="attach_file" size={18} />
+                  <Icon name="upload_file" size={18} />
                 </SButton>
                 <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={2} placeholder={t("supportReplyPh")} className={`${input} min-h-12 flex-1 py-2.5`} />
                 <SButton variant="primary" disabled={busy || !body.trim()} onClick={() => send({ threadId: open.id, body })}>{t("supportSend")}</SButton>
