@@ -262,15 +262,17 @@ export default function SupportPage() {
           <div className="rounded-[14px] border border-s-line p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => setListCollapsed((v) => !v)}
-                  aria-label={listCollapsed ? "Show conversations" : "Hide conversations"}
-                  title={listCollapsed ? "Show conversations" : "Hide conversations"}
-                  className="inline-flex h-9 shrink-0 items-center gap-1 rounded-[10px] border border-s-line px-2.5 text-[13px] text-s-ink-2 hover:bg-s-hover hover:text-s-ink"
-                >
-                  <Icon name={listCollapsed ? "chevron_right" : "chevron_left"} size={18} className="rtl:rotate-180" />
-                </button>
+                {listCollapsed && (
+                  <button
+                    type="button"
+                    onClick={() => setListCollapsed(false)}
+                    aria-label="Show conversations"
+                    title="Show conversations"
+                    className="inline-flex h-9 shrink-0 items-center gap-1 rounded-[10px] border border-s-line px-2.5 text-[13px] text-s-ink-2 hover:bg-s-hover hover:text-s-ink"
+                  >
+                    <Icon name="chevron_right" size={18} className="rtl:rotate-180" />
+                  </button>
+                )}
                 <h2 className="font-dish truncate text-[26px] leading-tight">{open.subject}</h2>
               </div>
               <div className="flex items-center gap-2">

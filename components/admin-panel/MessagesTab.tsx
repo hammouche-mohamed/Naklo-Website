@@ -176,16 +176,18 @@ export default function MessagesTab({ onUnread, onOpenRestaurant }: { onUnread: 
         <div className="rounded-[14px] border border-s-line p-5">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="flex min-w-0 items-start gap-3">
-              <button
-                type="button"
-                onClick={() => setListCollapsed((v) => !v)}
-                aria-label={listCollapsed ? "Afficher les conversations" : "Masquer les conversations"}
-                title={listCollapsed ? "Afficher les conversations" : "Masquer les conversations"}
-                className="mt-1 inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[10px] border border-s-line px-2.5 text-[13px] text-s-ink-2 hover:bg-s-hover hover:text-s-ink"
-              >
-                <Icon name={listCollapsed ? "chevron_right" : "chevron_left"} size={18} />
-                {listCollapsed && <span>Conversations</span>}
-              </button>
+              {listCollapsed && (
+                <button
+                  type="button"
+                  onClick={() => setListCollapsed(false)}
+                  aria-label="Afficher les conversations"
+                  title="Afficher les conversations"
+                  className="mt-1 inline-flex h-9 shrink-0 items-center gap-1.5 rounded-[10px] border border-s-line px-2.5 text-[13px] text-s-ink-2 hover:bg-s-hover hover:text-s-ink"
+                >
+                  <Icon name="chevron_right" size={18} />
+                  <span>Conversations</span>
+                </button>
+              )}
               <div className="min-w-0">
                 <p className="text-[13px] text-s-ink-3">{open.restaurant.name}</p>
                 <h2 className="font-dish text-[26px] leading-tight">{open.subject}</h2>
