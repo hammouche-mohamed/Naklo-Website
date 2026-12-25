@@ -273,12 +273,23 @@ export default function SupportPage() {
                 </button>
                 <h2 className="font-dish truncate text-[26px] leading-tight">{open.subject}</h2>
               </div>
-              {canDeleteThread(open) && (
-                <SButton size="sm" variant="danger" onClick={() => deleteThread(open.id)}>
-                  <Icon name="delete" size={16} />
-                  {t("delete")}
-                </SButton>
-              )}
+              <div className="flex items-center gap-2">
+                {canDeleteThread(open) && (
+                  <SButton size="sm" variant="danger" onClick={() => deleteThread(open.id)}>
+                    <Icon name="delete" size={16} />
+                    {t("delete")}
+                  </SButton>
+                )}
+                <button
+                  type="button"
+                  onClick={() => { setOpen(null); setListCollapsed(false); }}
+                  aria-label={t("close")}
+                  title={t("close")}
+                  className="grid h-9 w-9 place-items-center rounded-[10px] border border-s-line text-s-ink-3 hover:bg-s-hover hover:text-s-ink"
+                >
+                  <Icon name="close" size={18} />
+                </button>
+              </div>
             </div>
             <ul className="mt-4 space-y-3">
               {open.messages.map((m) => (

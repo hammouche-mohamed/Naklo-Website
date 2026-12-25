@@ -208,6 +208,15 @@ export default function MessagesTab({ onUnread, onOpenRestaurant }: { onUnread: 
                   Supprimer
                 </SButton>
               )}
+              <button
+                type="button"
+                onClick={() => { setOpen(null); setListCollapsed(false); }}
+                aria-label="Fermer la conversation"
+                title="Fermer la conversation"
+                className="grid h-9 w-9 place-items-center rounded-[10px] border border-s-line text-s-ink-3 hover:bg-s-hover hover:text-s-ink"
+              >
+                <Icon name="close" size={18} />
+              </button>
             </div>
           </div>
           <ul className="mt-4 space-y-3">
@@ -260,41 +269,47 @@ export default function MessagesTab({ onUnread, onOpenRestaurant }: { onUnread: 
               );
             })}
           </ul>
-          <div className="mt-4">
-            {pendingFiles.length > 0 && (
-              <div className="mb-2 flex flex-wrap gap-2">
-                {pendingFiles.map((f) => (
-                  <div key={f.url} className="relative flex items-center gap-2 rounded-[10px] border border-s-line bg-s-bg p-1.5 pe-8 text-[12.5px] text-s-ink">
-                    {f.isImage ? (
-                      <img src={f.url} alt={f.name} className="h-10 w-10 rounded-[6px] object-cover" />
-                    ) : (
-                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[6px] bg-s-surface text-s-accent">
-                        <Icon name="upload_file" size={18} />
-                      </span>
-                    )}
-                    <a href={f.url} target="_blank" rel="noreferrer" className="max-w-[160px] truncate hover:text-s-accent hover:underline">
-                      {f.name}
-                    </a>
-                    <button
-                      type="button"
-                      onClick={() => removePendingFile(f.url)}
-                      aria-label="Supprimer la pièce jointe"
-                      className="absolute end-1.5 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded-full text-s-ink-3 hover:bg-s-danger-soft hover:text-s-danger"
-                    >
-                      <Icon name="close" size={14} />
-                    </button>
-                  </div>
-                ))}
+          {open.status === "closed" ? (
+            <p className="mt-4 rounded-[10px] border border-s-line bg-s-raised px-4 py-3 text-[13px] text-s-ink-2">
+              Conversation close — cliquez sur <strong>Rouvrir</strong> pour pouvoir répondre.
+            </p>
+          ) : (
+            <div className="mt-4">
+              {pendingFiles.length > 0 && (
+                <div className="mb-2 flex flex-wrap gap-2">
+                  {pendingFiles.map((f) => (
+                    <div key={f.url} className="relative flex items-center gap-2 rounded-[10px] border border-s-line bg-s-bg p-1.5 pe-8 text-[12.5px] text-s-ink">
+                      {f.isImage ? (
+                        <img src={f.url} alt={f.name} className="h-10 w-10 rounded-[6px] object-cover" />
+                      ) : (
+                        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[6px] bg-s-surface text-s-accent">
+                          <Icon name="upload_file" size={18} />
+                        </span>
+                      )}
+                      <a href={f.url} target="_blank" rel="noreferrer" className="max-w-[160px] truncate hover:text-s-accent hover:underline">
+                        {f.name}
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => removePendingFile(f.url)}
+                        aria-label="Supprimer la pièce jointe"
+                        className="absolute end-1.5 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded-full text-s-ink-3 hover:bg-s-danger-soft hover:text-s-danger"
+                      >
+                        <Icon name="close" size={14} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <div className="flex flex-wrap items-end gap-2">
+                <SButton size="sm" variant="ghost" disabled={uploading} onClick={() => fileRef.current?.click()} aria-label="Joindre un fichier">
+                  <Icon name="upload_file" size={18} />
+                </SButton>
+                <textarea value={reply} onChange={(e) => setReply(e.target.value)} rows={2} placeholder="Votre réponse" className="min-h-12 flex-1 rounded-[10px] border border-s-line bg-s-surface px-3 py-2.5 text-[15px] focus:border-s-accent focus:outline-none" />
+                <SButton variant="primary" disabled={busy || (!reply.trim() && pendingFiles.length === 0)} onClick={send}>Envoyer</SButton>
               </div>
-            )}
-            <div className="flex flex-wrap items-end gap-2">
-              <SButton size="sm" variant="ghost" disabled={uploading} onClick={() => fileRef.current?.click()} aria-label="Joindre un fichier">
-                <Icon name="upload_file" size={18} />
-              </SButton>
-              <textarea value={reply} onChange={(e) => setReply(e.target.value)} rows={2} placeholder="Votre réponse" className="min-h-12 flex-1 rounded-[10px] border border-s-line bg-s-surface px-3 py-2.5 text-[15px] focus:border-s-accent focus:outline-none" />
-              <SButton variant="primary" disabled={busy || (!reply.trim() && pendingFiles.length === 0)} onClick={send}>Envoyer</SButton>
             </div>
-          </div>
+          )}
         </div>
       ) : (
         <p className="grid place-items-center text-[14px] text-s-ink-3">Choisissez une conversation.</p>

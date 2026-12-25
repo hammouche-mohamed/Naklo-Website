@@ -38,6 +38,9 @@ export async function POST(request: NextRequest) {
   const body = typeof b.body === "string" ? b.body.trim().slice(0, 4000) : "";
   const thread = await prisma.supportThread.findUnique({ where: { id: String(b.threadId ?? "") }, include: { restaurant: { select: { id: true, name: true } } } });
   if (!thread || !body) return NextResponse.json({ error: "Write your reply first.", code: "SUP-004" }, { status: 400 });
+  if (thread.status === "closed") {
+    return NextResponse.json({ error: "Cette conversation est close. Rouvrez-la pour répondre.", code: "SUP-017" }, { status: 403 });
+  }
   await prisma.$transaction([
     prisma.supportMessage.create({ data: { threadId: thread.id, sender: "ADMIN", body, readByAdmin: true } }),
     prisma.supportThread.update({ where: { id: thread.id }, data: { lastMessageAt: new Date() } }),
