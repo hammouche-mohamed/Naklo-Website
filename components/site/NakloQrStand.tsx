@@ -126,9 +126,21 @@ export default function NakloQrStand({ className = "" }: { className?: string })
     let yaw = -22;
     let pitch = -4;
     let scale = 1;
+    let baseScale = 1;
     let raf = 0;
     let inView = true;
     let t0: number | null = null;
+
+    const updateBaseScale = () => {
+      const w = window.innerWidth;
+      const h = box.clientHeight || 400;
+      const wanted = w >= 1280 ? 1.32 : w >= 1024 ? 1.24 : w >= 768 ? 1.12 : 1;
+      const maxFit = Math.max(1, (h * 0.86) / 316);
+      baseScale = Math.min(wanted, maxFit);
+    };
+    updateBaseScale();
+    const ro = new ResizeObserver(updateBaseScale);
+    ro.observe(box);
 
     const draw = (t: number) => {
       if (t0 === null) t0 = t;
@@ -149,7 +161,7 @@ export default function NakloQrStand({ className = "" }: { className?: string })
       const bob = calm ? 0 : Math.sin(t / 900) * 6;
       const introDrop = (1 - intro) * -28;
 
-      rig.style.transform = `translate3d(0, ${(bob + introDrop).toFixed(2)}px, 0) scale(${(scale * (0.76 + 0.24 * intro)).toFixed(4)}) rotateX(${pitch.toFixed(2)}deg) rotateY(${(yaw + extraSpin + introSpin).toFixed(2)}deg)`;
+      rig.style.transform = `translate3d(0, ${(bob + introDrop).toFixed(2)}px, 0) scale(${(baseScale * scale * (0.76 + 0.24 * intro)).toFixed(4)}) rotateX(${pitch.toFixed(2)}deg) rotateY(${(yaw + extraSpin + introSpin).toFixed(2)}deg)`;
 
       if (inView && document.visibilityState === "visible") {
         raf = requestAnimationFrame(draw);
@@ -180,6 +192,7 @@ export default function NakloQrStand({ className = "" }: { className?: string })
 
     return () => {
       if (raf) cancelAnimationFrame(raf);
+      ro.disconnect();
       io.disconnect();
       document.removeEventListener("visibilitychange", sync);
       if (hasCursor) {
