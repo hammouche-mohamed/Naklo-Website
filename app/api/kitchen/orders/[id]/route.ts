@@ -82,6 +82,9 @@ export async function PATCH(
       }
 
       if (targetStatus && targetStatus !== currentStatus) {
+        if (role === "KITCHEN" && targetStatus === "completed" && current.orderType !== "takeaway") {
+          return { kind: "kitchen_serve" as const };
+        }
         if (!isOwner && (current.paidAt || (targetStatus === "cancelled" && ["ready", "completed"].includes(currentStatus)))) {
           return { kind: "forbidden" as const };
         }
@@ -142,6 +145,9 @@ export async function PATCH(
     if (result.kind === "missing") return NextResponse.json({ error: "Order not found", code: "KIT-007" }, { status: 404 });
     if (result.kind === "conflict") return NextResponse.json({ error: "The order changed while you were updating it. Refresh and try again.", code: "KIT-010" }, { status: 409 });
     if (result.kind === "invalid") return NextResponse.json({ error: result.error, code: result.code }, { status: 400 });
+    if (result.kind === "kitchen_serve") {
+      return NextResponse.json({ error: "Only waiters or management can mark a dine-in order as served.", code: "KIT-012" }, { status: 403 });
+    }
     if (result.kind === "forbidden") {
       await audit(restaurantId, actorOf(session), "order.change.refused", `#${orderRef} ${order.status} -> ${status}${order.paidAt ? " (paid)" : ""}`, order.id);
       return NextResponse.json({ error: "Only management can change a paid or prepared order.", code: "KIT-009" }, { status: 403 });

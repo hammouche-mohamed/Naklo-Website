@@ -62,9 +62,21 @@ export default function CartPage() {
       const slug = localStorage.getItem("naklo_restaurant_slug");
       setSlug(slug);
       if (slug) {
-        fetch(`/api/restaurants/${encodeURIComponent(slug)}/menu`, { cache: "no-store" })
+        const q = tId ? `?tableId=${encodeURIComponent(tId)}` : "";
+        fetch(`/api/restaurants/${encodeURIComponent(slug)}/menu${q}`, { cache: "no-store" })
           .then((r) => (r.ok ? r.json() : null))
-          .then((d) => d && setIsOpen(isOpenNow(parseOpeningHours(d.settings?.openingHours))))
+          .then((d) => {
+            if (!d) return;
+            setIsOpen(isOpenNow(parseOpeningHours(d.settings?.openingHours)));
+            const tableReset = !!d.table && (d.table.status === "available" || d.table.status === "cleaning");
+            if (tableReset && localStorage.getItem("naklo_table_was_occupied") === "1") {
+              localStorage.removeItem("naklo_my_orders");
+              localStorage.removeItem("naklo_table_was_occupied");
+              cart.clear();
+            } else if (d.table?.status === "occupied") {
+              localStorage.setItem("naklo_table_was_occupied", "1");
+            }
+          })
           .catch(() => {});
       }
     } catch {}

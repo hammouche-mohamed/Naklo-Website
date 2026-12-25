@@ -100,13 +100,22 @@ export default function MenuPage() {
           if (tId) localStorage.setItem("naklo_cart_table_id", tId);
           if (data.table?.number) localStorage.setItem("naklo_table_number", String(data.table.number));
         } catch {}
-        // the last order from this phone, when it was sent from this restaurant and we kept its dishes
         // when a table is available/cleaning (reset for next guests), hide past client's "Order again"
         const tableReset = !!data.table && (data.table.status === "available" || data.table.status === "cleaning");
         try {
           if (tableReset) {
             setLastOrder(null);
-          } else {
+            // If this browser still had past orders recorded for this restaurant and the table is now freed/cleaned, clear them so the next guest starts fresh
+            if (myOrders().length > 0 && localStorage.getItem("naklo_table_was_occupied") === "1") {
+              localStorage.removeItem("naklo_my_orders");
+              localStorage.removeItem("naklo_table_was_occupied");
+              cart.clear();
+              setHasOrders(false);
+            }
+          } else if (data.table && data.table.status === "occupied") {
+            localStorage.setItem("naklo_table_was_occupied", "1");
+          }
+          if (!tableReset) {
             const ref = myOrders().find((o) => savedOrder(o.id)?.slug === slug);
             const saved = ref && savedOrder(ref.id);
             if (ref && saved) {
@@ -421,6 +430,30 @@ export default function MenuPage() {
             )}
 
             <div className="ms-auto flex shrink-0 items-center gap-2">
+              {tableId && (
+                <button
+                  type="button"
+                  onClick={() => setWaiterOpen(true)}
+                  aria-label={t("callWaiterTitle")}
+                  title={t("callWaiterTitle")}
+                  className="grid h-10 w-10 place-items-center rounded-full border border-g-line bg-g-surface text-g-ink transition-colors hover:bg-g-sunken"
+                >
+                  <Icon name="room_service" size={19} />
+                </button>
+              )}
+              <Link
+                href="/cart"
+                aria-label={t("cart")}
+                title={t("cart")}
+                className="relative grid h-10 w-10 place-items-center rounded-full border border-g-line bg-g-surface text-g-ink transition-colors hover:bg-g-sunken"
+              >
+                <Icon name="shopping_bag" size={19} />
+                {count > 0 && (
+                  <span className="tabular absolute -end-1 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-g-brand px-1 text-[10px] font-semibold text-white">
+                    {count > 99 ? "99+" : count}
+                  </span>
+                )}
+              </Link>
               <button
                 type="button"
                 onClick={() => setLangOpen(true)}
