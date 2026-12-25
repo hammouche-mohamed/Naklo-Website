@@ -48,7 +48,7 @@ const PAGE = 15;
 
 /** Who signs in to this restaurant (owner, kitchen, each waiter), and every failed attempt. Read-only. */
 export default function LoginsPage() {
-  const { t, date, time } = useAdminT();
+  const { t, date, time, lang } = useAdminT();
   const [result, setResult] = useState<Result>("all");
   const [role, setRole] = useState("");
   const [q, setQ] = useState("");
@@ -290,7 +290,7 @@ export default function LoginsPage() {
                   {page + 1} / {totalPages}
                 </span>
                 <SButton size="sm" disabled={page + 1 >= totalPages} onClick={() => setPage((p) => p + 1)}>
-                  {t("continue")}
+                  {lang === "ar" ? "التالي" : lang === "en" ? "Next" : "Suivant"}
                   <Icon name="chevron_right" size={16} className="rtl:rotate-180" />
                 </SButton>
               </div>

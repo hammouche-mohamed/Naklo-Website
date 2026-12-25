@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { PageHeader } from "@/components/admin/AdminShell";
 import { Empty, Icon, SButton, Tabs } from "@/components/staff/ui";
 import { useAdminT } from "@/lib/admin/i18n";
+import { auditLabel, roleLabel } from "@/lib/admin/audit-labels";
 
 interface Entry {
   id: string;
