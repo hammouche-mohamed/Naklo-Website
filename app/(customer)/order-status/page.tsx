@@ -2,11 +2,12 @@
 
 import ThemeToggle from "@/components/shared/ThemeToggle";
 import { useCallback, useEffect, useRef, useState, Suspense } from "react";
-import { useSearchParams } from "next/navigation";
+import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { Icon, Sheet, PrimaryButton, GhostButton, useToast } from "@/components/guest/ui";
 import { useGuestLang, formatPrice, formatTime, type GuestKey } from "@/lib/guest/i18n";
 import { rememberOrder } from "@/lib/guest/cart";
+import { reorder, savedOrder, currentSlug } from "@/lib/guest/reorder";
 import { playAlert, unlockAudio } from "@/lib/sounds";
 
 type Status = "new" | "preparing" | "ready" | "completed" | "cancelled";
@@ -54,6 +55,7 @@ function useElapsedMinutes(iso?: string) {
 }
 
 function StatusContent() {
+  const router = useRouter();
   const orderId = useSearchParams().get("orderId");
   const { lang, t, dir } = useGuestLang();
   const toast = useToast();
@@ -62,6 +64,7 @@ function StatusContent() {
   const [state, setState] = useState<"loading" | "ready" | "missing">("loading");
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const [reordering, setReordering] = useState(false);
   const [stars, setStars] = useState(0);
   const [comment, setComment] = useState("");
   const [rated, setRated] = useState<number | null>(null);
@@ -113,6 +116,15 @@ function StatusContent() {
     } finally {
       setRating(false);
     }
+  };
+
+  const doReorder = async () => {
+    if (!order || reordering) return;
+    setReordering(true);
+    const r = await reorder(order.id).catch(() => null);
+    setReordering(false);
+    if (!r || r.added === 0) return toast.show(t("reorderNone"), "error");
+    router.push("/cart");
   };
 
   const cancel = async () => {
@@ -186,9 +198,11 @@ function StatusContent() {
           </Link>
           <p className="g-label tabular flex-1 text-center text-g-ink-2">{t("orderNo", { id: ref })}</p>
           <ThemeToggle labels={{ toLight: t("lightMode"), toDark: t("darkMode") }} className="grid h-10 w-10 place-items-center rounded-full hover:bg-g-sunken" />
-          <Link href={`/receipt/${order.id}`} aria-label={t("receipt")} className="grid h-10 w-10 place-items-center rounded-full hover:bg-g-sunken">
-            <Icon name="receipt_long" size={22} />
-          </Link>
+          {!cancelled && (
+            <Link href={`/receipt/${order.id}`} aria-label={t("receipt")} className="grid h-10 w-10 place-items-center rounded-full hover:bg-g-sunken">
+              <Icon name="receipt_long" size={22} />
+            </Link>
+          )}
         </div>
       </header>
 
@@ -334,13 +348,26 @@ function StatusContent() {
         )}
 
         <div className="mt-10 flex flex-col items-center gap-3">
-          <Link
-            href={`/receipt/${order.id}`}
-            className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full border border-g-ink bg-g-surface text-[15px] font-medium text-g-ink hover:bg-g-sunken"
-          >
-            <Icon name="receipt_long" size={20} />
-            {t("receipt")}
-          </Link>
+          {!cancelled && (
+            <Link
+              href={`/receipt/${order.id}`}
+              className="g-pill-press flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full border border-g-ink bg-g-surface text-[15px] font-medium text-g-ink hover:bg-g-sunken"
+            >
+              <Icon name="receipt_long" size={20} />
+              {t("receipt")}
+            </Link>
+          )}
+          {cancelled && savedOrder(order.id) && savedOrder(order.id)?.slug === currentSlug() && (
+            <button
+              type="button"
+              onClick={doReorder}
+              disabled={reordering}
+              className="g-pill-press flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full border border-g-ink bg-g-surface text-[15px] font-medium text-g-ink hover:bg-g-sunken disabled:opacity-50"
+            >
+              <Icon name="replay" size={20} />
+              {t("reorderBtn")}
+            </button>
+          )}
           {(order.status === "completed" || cancelled || order.status === "ready") && (
             <Link href="/menu" className="flex min-h-[52px] w-full items-center justify-center rounded-full bg-g-ink text-[15px] font-medium text-g-on-ink hover:opacity-90">
               {t("browseMenu")}

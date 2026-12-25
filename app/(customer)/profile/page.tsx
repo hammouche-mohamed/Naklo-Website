@@ -127,7 +127,7 @@ export default function MyOrdersPage() {
                         />
                       </div>
                     </Link>
-                    {o.status !== "cancelled" && savedOrder(o.id) && savedOrder(o.id)?.slug === slug && (
+                    {savedOrder(o.id) && savedOrder(o.id)?.slug === slug && (
                       <button type="button" onClick={() => again(o.id)} disabled={busyId === o.id} className="g-pill-press mb-5 inline-flex min-h-11 items-center gap-2 rounded-full border border-g-ink px-5 text-[14px] font-medium hover:bg-g-ink hover:text-g-on-ink disabled:opacity-50">
                         <Icon name="replay" size={18} />
                         {t("reorderBtn")}

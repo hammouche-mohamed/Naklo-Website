@@ -8,6 +8,7 @@ import { useGuestLang, formatPrice } from "@/lib/guest/i18n";
 
 interface OrderDetails {
   id: string;
+  status?: string;
   total: number;
   createdAt: string;
   orderType?: string;
@@ -61,6 +62,30 @@ export default function ReceiptPage() {
             type="button"
             onClick={() => router.back()}
             className="mt-6 inline-flex min-h-12 items-center rounded-2xl bg-g-brand px-6 font-semibold text-g-on-brand hover:bg-g-brand-press"
+          >
+            {t("back")}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (order.status === "cancelled") {
+    return (
+      <div dir={dir} className="guest grid min-h-dvh place-items-center px-6 text-center">
+        <div className="max-w-[22rem]">
+          <h1 className="font-dish text-[28px] leading-tight">{t("statusCancelled")}</h1>
+          <p className="mt-2 text-[15px] font-light text-g-ink-2">
+            {lang === "ar"
+              ? "لا يوجد إيصال للطلبات الملغاة."
+              : lang === "en"
+                ? "Cancelled orders do not have a receipt."
+                : "Les commandes annulées n’ont pas de reçu."}
+          </p>
+          <button
+            type="button"
+            onClick={() => router.back()}
+            className="mt-6 inline-flex min-h-12 items-center rounded-full bg-g-ink px-7 text-[15px] font-medium text-g-on-ink hover:opacity-90"
           >
             {t("back")}
           </button>
