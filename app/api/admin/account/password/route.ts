@@ -33,9 +33,15 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "The current password is wrong.", code: "ACC-006", field: "current" }, { status: 403 });
     }
     if (user.restaurantId !== session.restaurantId) {
-      // Allow owners viewing one of their branches to still update their own owner account password
-      const rest = await prisma.restaurant.findUnique({ where: { id: session.restaurantId }, select: { parentId: true } });
-      if (!rest || rest.parentId !== user.restaurantId) {
+      // Allow owners viewing one of their branches (same organization) to still update their own owner account password
+      if (!user.restaurantId) {
+        return NextResponse.json({ error: "Forbidden", code: "ACC-008" }, { status: 403 });
+      }
+      const [home, currentRest] = await Promise.all([
+        prisma.restaurant.findUnique({ where: { id: user.restaurantId }, select: { organizationId: true } }),
+        prisma.restaurant.findUnique({ where: { id: session.restaurantId }, select: { organizationId: true } }),
+      ]);
+      if (!home?.organizationId || home.organizationId !== currentRest?.organizationId) {
         return NextResponse.json({ error: "Forbidden", code: "ACC-008" }, { status: 403 });
       }
     }
