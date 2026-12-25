@@ -10,7 +10,7 @@ import { useLandingT } from "@/lib/site/landing-i18n";
 import { NAKLO, telHref } from "@/lib/brand";
 import { QrSvg } from "@/components/admin/Qr";
 import Kw from "@/components/shared/Kw";
-import StandSpin from "@/components/site/StandSpin";
+import NakloQrStand from "@/components/site/NakloQrStand";
 import type { StaffLang } from "@/lib/staff/i18n";
 
 export interface Plan {
@@ -31,11 +31,10 @@ const MONTHS: Record<Cycle, number> = { quarter: 3, semi: 6, yearly: 12 };
 const CYCLE_LABEL = { quarter: "cycle3", semi: "cycle6", yearly: "cycle12" } as const;
 const DEMO_MENU = "/Rpublicsharelink/dar-zitoun";
 
-/** The 3D table stand (design-taste-frontend product-render), turning slowly on the page ground. */
+/** The 3D table stand (product-render), used for the static side view in the closing section. */
 function StandRender({ view = "three-quarter", live = true, className = "" }: { view?: string; live?: boolean; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    // auto.js mounts every [data-product] frame and watches for frames added later
     if (document.querySelector("script[data-naklo-product]")) return;
     const s = document.createElement("script");
     s.type = "module";
@@ -60,12 +59,9 @@ function StandRender({ view = "three-quarter", live = true, className = "" }: { 
   );
 }
 
-/** Computers get the live 3D stand; phones get the same motion from ready-made pictures, which is smooth on any of them. */
+/** Interactive 3D Naklo QR stand (cursor-interactive on PCs, continuous sway & animation on phones). */
 function HeroStand({ className }: { className: string }) {
-  const [phone, setPhone] = useState<boolean | null>(null);
-  useEffect(() => setPhone(window.matchMedia("(max-width: 700px), (pointer: coarse)").matches), []);
-  if (phone === null) return <div className={className} />;
-  return phone ? <StandSpin className={className} /> : <StandRender className={className} />;
+  return <NakloQrStand className={className} />;
 }
 
 /* ── Live UI fragments (the product's own screens, as HTML) ── */
@@ -324,6 +320,7 @@ export default function LandingPage({ initialPlans = [], initialTrial = null }: 
 
           <div
             ref={stage}
+            data-stand-stage
             className="relative mt-6 min-h-[420px] flex-1 [background:radial-gradient(420px_circle_at_var(--mx,50%)_var(--my,62%),color-mix(in_oklab,var(--color-s-accent)_12%,transparent),transparent_72%)]"
           >
             <div className={`${wrap} relative grid h-full min-h-[420px] grid-cols-1 items-end md:grid-cols-12`}>
@@ -424,7 +421,7 @@ export default function LandingPage({ initialPlans = [], initialTrial = null }: 
               <div className="col-span-2 grid grid-cols-3 gap-3 rounded-[18px] border border-s-line bg-s-surface p-5 sm:col-span-1">
                 {[1, 2, 3, 4, 5, 6].map((n) => (
                   <div key={n} className="flex flex-col items-center gap-1.5">
-                    <QrSvg value={`https://naklo.app/scan/demo-table-${n}`} size={84} className="max-w-full" />
+                    <QrSvg value={`https://nakloapp.com/?table=${n}`} size={84} className="max-w-full" />
                     <span className="font-dish tabular text-[16px] leading-none">{n}</span>
                   </div>
                 ))}
