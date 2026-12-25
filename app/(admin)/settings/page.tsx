@@ -161,13 +161,13 @@ export default function SettingsPage() {
   if (!restaurant) return <div className="mx-auto h-96 max-w-[56rem] animate-pulse rounded-[16px] bg-s-surface" aria-busy="true" />;
 
   return (
-    <form
-      className="mx-auto max-w-[56rem] pb-24"
-      onSubmit={(e) => {
-        e.preventDefault();
-        save();
-      }}
-    >
+    <div className="mx-auto max-w-[56rem] pb-24">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          save();
+        }}
+      >
       <PageHeader title={t("settings")} />
 
       <div className="grid gap-6">
@@ -369,10 +369,6 @@ export default function SettingsPage() {
             </div>
           </div>
         </Card>
-
-        <AddressCard />
-
-        <AccountPasswordCard />
       </div>
 
       {/* Sticky save bar */}
@@ -389,7 +385,14 @@ export default function SettingsPage() {
           </SButton>
         </div>
       </div>
+      </form>
+
+      <div className="mt-6 grid gap-6">
+        <AddressCard />
+
+        <AccountPasswordCard />
+      </div>
       {toast.node}
-    </form>
+    </div>
   );
 }
