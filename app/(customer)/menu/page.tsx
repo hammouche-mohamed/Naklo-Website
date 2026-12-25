@@ -43,6 +43,7 @@ export default function MenuPage() {
   const [status, setStatus] = useState<"loading" | "ready" | "error" | "unavailable">("loading");
   const [reloadKey, setReloadKey] = useState(0);
   const [hasOrders, setHasOrders] = useState(false);
+  const [liveOrderId, setLiveOrderId] = useState<string | null>(null);
   const favIds = useFavorites();
   const [lastOrder, setLastOrder] = useState<{ id: string; label: string } | null>(null);
   const [reordering, setReordering] = useState(false);
@@ -69,7 +70,19 @@ export default function MenuPage() {
   useEffect(() => {
     const tId = readCookie("naklo_table_id");
     setTableId(tId);
-    setHasOrders(myOrders().length > 0);
+    const localOrders = myOrders();
+    setHasOrders(localOrders.length > 0);
+    // Check if the newest order is still active (new/preparing/ready) so "Track your order" only shows for live orders
+    if (localOrders[0]?.id) {
+      fetch(`/api/orders/${encodeURIComponent(localOrders[0].id)}`, { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          const st = d?.order?.status;
+          if (st === "new" || st === "preparing" || st === "ready") setLiveOrderId(d.order.id);
+          else setLiveOrderId(null);
+        })
+        .catch(() => {});
+    }
     let slug = readCookie("naklo_restaurant_slug");
     try {
       slug = slug || localStorage.getItem("naklo_restaurant_slug");
@@ -111,6 +124,7 @@ export default function MenuPage() {
               localStorage.removeItem("naklo_table_was_occupied");
               cart.clear();
               setHasOrders(false);
+              setLiveOrderId(null);
             }
           } else if (data.table && data.table.status === "occupied") {
             localStorage.setItem("naklo_table_was_occupied", "1");
@@ -166,6 +180,20 @@ export default function MenuPage() {
     obs.observe(el);
     return () => obs.disconnect();
   }, [status]);
+
+  // Phone back button closes open sheets (dish / call waiter / language) instead of exiting the app
+  const anySheetOpen = !!openItem || waiterOpen || langOpen;
+  useEffect(() => {
+    if (!anySheetOpen) return;
+    window.history.pushState({ nakloSheet: true }, "");
+    const onPop = () => {
+      setOpenItem(null);
+      setWaiterOpen(false);
+      setLangOpen(false);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [anySheetOpen]);
 
   useEffect(() => {
     const obs = new IntersectionObserver(
@@ -426,42 +454,57 @@ export default function MenuPage() {
             </div>
           </div>
 
-          {/* ── Labeled quick actions underneath: Call waiter, Cart, Track order ── */}
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            {tableId && (
-              <button
-                type="button"
-                onClick={() => setWaiterOpen(true)}
-                className="inline-flex min-h-10 items-center gap-2 rounded-full border border-g-line bg-g-surface px-4 text-[13px] font-medium text-g-ink transition-colors hover:border-g-ink hover:bg-g-sunken"
-              >
-                <Icon name="room_service" size={18} />
-                {t("callWaiterTitle")}
-              </button>
-            )}
-            <Link
-              href="/cart"
-              className="inline-flex min-h-10 items-center gap-2 rounded-full border border-g-line bg-g-surface px-4 text-[13px] font-medium text-g-ink transition-colors hover:border-g-ink hover:bg-g-sunken"
-            >
-              <svg viewBox="0 0 24 24" width={17} height={17} fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
-                <path d="M3 6h18" />
-                <path d="M16 10a4 4 0 0 1-8 0" />
-              </svg>
-              <span>{t("cart")}</span>
-              {count > 0 && (
-                <span className="tabular grid h-5 min-w-5 place-items-center rounded-full bg-g-brand px-1.5 text-[11px] font-semibold text-white">
-                  {count > 99 ? "99+" : count}
-                </span>
+          {/* ── Aligned quick actions underneath: Call waiter + Cart (equal width), then Track order + Past orders ── */}
+          <div className="mt-3 flex flex-col gap-2">
+            <div className={`grid gap-2 ${tableId ? "grid-cols-2" : "grid-cols-1"}`}>
+              {tableId && (
+                <button
+                  type="button"
+                  onClick={() => setWaiterOpen(true)}
+                  className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-g-line bg-g-surface px-4 text-[13px] font-medium text-g-ink transition-colors hover:border-g-ink hover:bg-g-sunken"
+                >
+                  <Icon name="room_service" size={18} />
+                  {t("callWaiterTitle")}
+                </button>
               )}
-            </Link>
-            {hasOrders && (
               <Link
-                href="/profile"
-                className="inline-flex min-h-10 items-center gap-2 rounded-full border border-g-brand/40 bg-g-brand/10 px-4 text-[13px] font-medium text-g-brand transition-colors hover:bg-g-brand/15"
+                href="/cart"
+                className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-g-line bg-g-surface px-4 text-[13px] font-medium text-g-ink transition-colors hover:border-g-ink hover:bg-g-sunken"
               >
-                <Icon name="receipt_long" size={18} />
-                {lang === "ar" ? "تتبّع طلبك" : lang === "en" ? "Track your order" : "Suivre ma commande"}
+                <svg viewBox="0 0 24 24" width={17} height={17} fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4Z" />
+                  <path d="M3 6h18" />
+                  <path d="M16 10a4 4 0 0 1-8 0" />
+                </svg>
+                <span>{t("cart")}</span>
+                {count > 0 && (
+                  <span className="tabular grid h-5 min-w-5 place-items-center rounded-full bg-g-brand px-1.5 text-[11px] font-semibold text-white">
+                    {count > 99 ? "99+" : count}
+                  </span>
+                )}
               </Link>
+            </div>
+            {(liveOrderId || hasOrders) && (
+              <div className={`grid gap-2 ${liveOrderId && hasOrders ? "grid-cols-2" : "grid-cols-1"}`}>
+                {liveOrderId && (
+                  <Link
+                    href={`/order-status?orderId=${encodeURIComponent(liveOrderId)}`}
+                    className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-g-brand/50 bg-g-brand/10 px-4 text-[13px] font-medium text-g-brand transition-colors hover:bg-g-brand/15"
+                  >
+                    <Icon name="schedule" size={18} />
+                    {lang === "ar" ? "تتبّع طلبك" : lang === "en" ? "Track your order" : "Suivre ma commande"}
+                  </Link>
+                )}
+                {hasOrders && (
+                  <Link
+                    href="/profile"
+                    className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-g-line bg-g-surface px-4 text-[13px] font-medium text-g-ink transition-colors hover:border-g-ink hover:bg-g-sunken"
+                  >
+                    <Icon name="receipt_long" size={18} />
+                    {lang === "ar" ? "الطلبات السابقة" : lang === "en" ? "Past orders" : "Commandes passées"}
+                  </Link>
+                )}
+              </div>
             )}
           </div>
         </div>
@@ -529,11 +572,11 @@ export default function MenuPage() {
           </section>
         )}
 
-        {/* ── Category nav ── */}
+        {/* ── Category nav (scrolls naturally with the page) ── */}
         {visible.length > 0 && (
           <nav
             aria-label={t("menu")}
-            className={`sticky z-30 mt-10 border-b border-g-line bg-g-bg/95 backdrop-blur-xl ${searchOpen ? "top-[124px]" : "top-16"}`}
+            className="mt-8 border-b border-g-line bg-g-bg"
           >
             <div ref={tabsRef} className="no-scrollbar flex gap-2 overflow-x-auto px-5 py-3 sm:px-8 lg:px-14">
               {[{ id: "all", name: t("allDishes") }, ...visible.map((c) => ({ id: c.id, name: localName(c, lang) }))].map((c) => {
