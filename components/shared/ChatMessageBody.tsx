@@ -2,7 +2,7 @@
 
 import { Icon } from "@/components/staff/ui";
 
-const ATT_RE = /\[attachment:(\/media\/[A-Za-z0-9_-]+)\|([^\]|]+)(?:\|(image|file))?\]/g;
+const ATT_RE = /\[attachment:((?:\/api\/support)?\/media\/([A-Za-z0-9_-]+))\|([^\]|]+)(?:\|(image|file))?\]/g;
 
 export function formatAttachmentTag(url: string, name: string, isImage: boolean) {
   const safeName = name.replace(/[|\[\]\r\n]/g, "_").slice(0, 80) || (isImage ? "image" : "file");
@@ -12,8 +12,9 @@ export function formatAttachmentTag(url: string, name: string, isImage: boolean)
 export default function ChatMessageBody({ body }: { body: string }) {
   const attachments: { url: string; name: string; isImage: boolean }[] = [];
   const text = body
-    .replace(ATT_RE, (_, url: string, name: string, kind?: string) => {
-      attachments.push({ url, name, isImage: kind === "image" || /\.(png|jpe?g|webp|gif)$/i.test(name) });
+    .replace(ATT_RE, (_, _url: string, id: string, name: string, kind?: string) => {
+      // Always serve both legacy and new support attachments through the authenticated route
+      attachments.push({ url: `/api/support/media/${id}`, name, isImage: kind === "image" || /\.(png|jpe?g|webp|gif)$/i.test(name) });
       return "";
     })
     .trim();

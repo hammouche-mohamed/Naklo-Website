@@ -9,9 +9,11 @@ export const MEDIA_ID = /^[a-z0-9]{20,32}$/;
 export const mediaQuotaBytes = () => Math.max(5, Number(process.env.MEDIA_QUOTA_MB) || 100) * 1024 * 1024;
 
 export const mediaUrl = (id: string) => `/media/${id}`;
-/** "/media/abc123" -> "abc123" (anything else, e.g. an old file name or an outside address, -> null) */
+export const supportMediaUrl = (id: string) => `/api/support/media/${id}`;
+export const SUPPORT_HASH_PREFIX = "support:";
+/** "/media/abc123" or "/api/support/media/abc123" -> "abc123" (anything else -> null) */
 export const mediaIdOf = (url: string | null | undefined) => {
-  const m = /^\/media\/([a-z0-9]+)$/.exec(url ?? "");
+  const m = /^(?:\/api\/support)?\/media\/([a-z0-9]+)$/.exec(url ?? "");
   return m && MEDIA_ID.test(m[1]) ? m[1] : null;
 };
 
@@ -20,9 +22,15 @@ export async function mediaUsage(restaurantId: string) {
   return { usedBytes: a._sum.bytes ?? 0, count: a._count._all, quotaBytes: mediaQuotaBytes() };
 }
 
-/** Store a photo for a restaurant. The same bytes twice give back the first copy. Returns null when the limit would be passed. */
-export async function saveMedia(restaurantId: string, data: Buffer, mime: string): Promise<{ id: string; reused: boolean } | { full: true }> {
-  const hash = createHash("sha256").update(data).digest("hex");
+/** Store a photo or support attachment for a restaurant. The same bytes twice give back the first copy. Returns { full: true } when the limit would be passed. */
+export async function saveMedia(
+  restaurantId: string,
+  data: Buffer,
+  mime: string,
+  scope: "public" | "support" = "public"
+): Promise<{ id: string; reused: boolean } | { full: true }> {
+  const digest = createHash("sha256").update(data).digest("hex");
+  const hash = scope === "support" ? `${SUPPORT_HASH_PREFIX}${digest}` : digest;
   const same = await prisma.media.findUnique({ where: { restaurantId_hash: { restaurantId, hash } }, select: { id: true } });
   if (same) return { id: same.id, reused: true };
   const { usedBytes, quotaBytes } = await mediaUsage(restaurantId);
@@ -68,6 +76,13 @@ export async function sweepMedia(): Promise<{ checked: number; removed: number; 
     add(r.coverPhoto);
   }
   for (const i of await prisma.menuItem.findMany({ where: { image: { startsWith: "/media/" } }, select: { image: true } })) add(i.image);
+  // Keep any media referenced in support chat messages (old /media/<id> or new /api/support/media/<id>)
+  const supportAttRe = /(?:\/api\/support)?\/media\/([a-z0-9]{20,32})/g;
+  for (const m of await prisma.supportMessage.findMany({ where: { body: { contains: "/media/" } }, select: { body: true } })) {
+    let hit: RegExpExecArray | null;
+    while ((hit = supportAttRe.exec(m.body)) !== null) used.add(hit[1]);
+    supportAttRe.lastIndex = 0;
+  }
   const dead = old.filter((m) => !used.has(m.id));
   for (let i = 0; i < dead.length; i += 200) await prisma.media.deleteMany({ where: { id: { in: dead.slice(i, i + 200).map((m) => m.id) } } });
   return { checked: old.length, removed: dead.length, freedBytes: dead.reduce((n, m) => n + m.bytes, 0) };

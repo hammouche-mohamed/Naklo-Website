@@ -31,34 +31,6 @@ const MONTHS: Record<Cycle, number> = { quarter: 3, semi: 6, yearly: 12 };
 const CYCLE_LABEL = { quarter: "cycle3", semi: "cycle6", yearly: "cycle12" } as const;
 const DEMO_MENU = "/Rpublicsharelink/dar-zitoun";
 
-/** The 3D table stand (product-render), used for the static side view in the closing section. */
-function StandRender({ view = "three-quarter", live = true, className = "" }: { view?: string; live?: boolean; className?: string }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (document.querySelector("script[data-naklo-product]")) return;
-    const s = document.createElement("script");
-    s.type = "module";
-    s.src = "/assets/objects/product-render/auto.js";
-    s.dataset.nakloProduct = "1";
-    document.body.appendChild(s);
-  }, []);
-  return (
-    <div
-      ref={ref}
-      className={className}
-      role="img"
-      aria-label="Naklo QR table stand"
-      data-product="/assets/objects/product-render/specs/naklo-stand.json"
-      data-product-place="hero"
-      data-product-view={view}
-      data-product-color="bronze"
-      data-product-mode={live ? "live" : "auto"}
-      data-product-params={live ? '{"turn":1}' : undefined}
-      style={{ ["--bg" as string]: "var(--color-s-bg)", ["--ink" as string]: "var(--color-s-ink)", ["--accent" as string]: "var(--color-s-accent)" }}
-    />
-  );
-}
-
 /** Interactive 3D Naklo QR stand (cursor-interactive on PCs, continuous sway & animation on phones). */
 function HeroStand({ className }: { className: string }) {
   return <NakloQrStand className={className} />;
@@ -603,7 +575,7 @@ export default function LandingPage({ initialPlans = [], initialTrial = null }: 
                 </a>
               </div>
             </div>
-            <StandRender view="side" live={false} className="relative h-[420px] md:col-span-5 md:col-start-8" />
+            <NakloQrStand className="relative h-[420px] md:col-span-5 md:col-start-8" />
           </div>
         </section>
       </main>

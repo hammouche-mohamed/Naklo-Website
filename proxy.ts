@@ -71,6 +71,7 @@ const OWNER_PAGES = [
   "/cash",
   "/support",
   "/api/support/upload",
+  "/api/support/media",
   "/branches",
   "/kitchen",
   "/pos",
@@ -79,9 +80,9 @@ const OWNER_PAGES = [
 ];
 
 const ROLE_ROUTES: Record<string, string[]> = {
-  SUPER_ADMIN: ["/admin-panel", "/api/admin-panel", "/api/plans", "/api/support/upload"],
+  SUPER_ADMIN: ["/admin-panel", "/api/admin-panel", "/api/plans", "/api/support/upload", "/api/support/media"],
   // the super admin's hired assistant: only the console; what it may DO inside is decided per route (lib/platformAccess.ts)
-  PLATFORM_ASSISTANT: ["/admin-panel", "/api/admin-panel", "/api/support/upload"],
+  PLATFORM_ASSISTANT: ["/admin-panel", "/api/admin-panel", "/api/support/upload", "/api/support/media"],
   RESTAURANT_OWNER: OWNER_PAGES,
   ADMIN: OWNER_PAGES,
   KITCHEN: ["/kitchen", "/api/kitchen", "/api/admin/menu", "/api/admin/settings", "/api/admin/notifications", "/api/admin/inventory"],

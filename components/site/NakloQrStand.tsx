@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import * as T from "three";
+import { useEffect, useMemo, useRef } from "react";
 
 const QR_MATRIX = [
   "1111111000110000101111111",
@@ -31,215 +30,64 @@ const QR_MATRIX = [
   "1111111011001010001111111",
 ];
 
+const SPARKS = [
+  { left: "16%", top: "74%", delay: "0s", dur: "4.6s", size: 5 },
+  { left: "24%", top: "60%", delay: "0.7s", dur: "5.2s", size: 4 },
+  { left: "12%", top: "48%", delay: "1.4s", dur: "4.9s", size: 6 },
+  { left: "29%", top: "80%", delay: "2.1s", dur: "5.5s", size: 4 },
+  { left: "72%", top: "72%", delay: "0.4s", dur: "4.8s", size: 5 },
+  { left: "80%", top: "56%", delay: "1.1s", dur: "5.4s", size: 4 },
+  { left: "86%", top: "76%", delay: "1.8s", dur: "4.4s", size: 6 },
+  { left: "66%", top: "82%", delay: "2.6s", dur: "5.1s", size: 4 },
+  { left: "38%", top: "24%", delay: "0.9s", dur: "4.7s", size: 4 },
+  { left: "62%", top: "20%", delay: "1.9s", dur: "5.3s", size: 5 },
+  { left: "20%", top: "30%", delay: "2.8s", dur: "5.0s", size: 4 },
+  { left: "78%", top: "34%", delay: "3.2s", dur: "4.5s", size: 4 },
+];
+
 const easeOutCubic = (x: number) => 1 - Math.pow(1 - Math.min(1, Math.max(0, x)), 3);
 
-function makeCanvasTexture(w: number, h: number, draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void) {
-  const c = document.createElement("canvas");
-  c.width = w;
-  c.height = h;
-  const ctx = c.getContext("2d");
-  if (ctx) draw(ctx, w, h);
-  const tex = new T.CanvasTexture(c);
-  tex.anisotropy = 8;
-  tex.colorSpace = T.SRGBColorSpace;
-  return tex;
+function QrSvgPattern() {
+  const path = useMemo(() => {
+    const parts: string[] = [];
+    QR_MATRIX.forEach((row, y) => {
+      for (let x = 0; x < row.length; x++) {
+        if (row[x] === "1") parts.push(`M${x} ${y}h1v1h-1z`);
+      }
+    });
+    return parts.join("");
+  }, []);
+
+  return (
+    <svg viewBox="0 0 25 25" className="h-full w-full" shapeRendering="crispEdges" aria-hidden="true">
+      <path d={path} fill="#000000" />
+    </svg>
+  );
 }
 
 /**
- * Interactive 3D Naklo QR table stand (Three.js).
- * - On PCs (fine pointer): follows the cursor and spins 360° on click.
- * - On phones / touch devices (no cursor): continuously sways and animates.
+ * Lightweight pure-CSS 3D Naklo QR table stand (zero WebGL / zero heavy GPU shaders).
+ * - On PCs (fine pointer): smoothly follows the cursor inside `[data-stand-stage]` and spins 360° on click.
+ * - On phones / low-GPU devices: continuously sways & animates with minimal CPU/battery usage.
  */
 export default function NakloQrStand({ className = "" }: { className?: string }) {
   const boxRef = useRef<HTMLDivElement>(null);
+  const rigRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const box = boxRef.current;
-    if (!box) return;
-
-    let renderer: T.WebGLRenderer;
-    try {
-      renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
-    } catch {
-      return;
-    }
-
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    renderer.outputColorSpace = T.SRGBColorSpace;
-    renderer.toneMapping = T.NoToneMapping;
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = T.PCFSoftShadowMap;
-    renderer.domElement.style.display = "block";
-    renderer.domElement.style.width = "100%";
-    renderer.domElement.style.height = "100%";
-    renderer.domElement.style.touchAction = "pan-y";
-    box.appendChild(renderer.domElement);
-
-    const scene = new T.Scene();
-    const camera = new T.PerspectiveCamera(28, 1, 0.1, 100);
-    scene.add(new T.HemisphereLight(0xffffff, 0xeadec9, 2.2));
-
-    const light = new T.DirectionalLight(0xffffff, 1.6);
-    light.position.set(-3, 7, 5);
-    light.castShadow = true;
-    light.shadow.mapSize.set(1024, 1024);
-    light.shadow.radius = 6;
-    scene.add(light);
-
-    const group = new T.Group();
-    scene.add(group);
-
-    const geometries: T.BufferGeometry[] = [];
-    const materials: T.Material[] = [];
-    const textures: T.Texture[] = [];
-
-    const slab = (w: number, h: number, d: number, r: number, b: number, mat: T.Material) => {
-      const s = new T.Shape();
-      const x = w / 2 - b;
-      const y = h / 2 - b;
-      s.moveTo(-x + r, -y);
-      s.lineTo(x - r, -y);
-      s.quadraticCurveTo(x, -y, x, -y + r);
-      s.lineTo(x, y - r);
-      s.quadraticCurveTo(x, y, x - r, y);
-      s.lineTo(-x + r, y);
-      s.quadraticCurveTo(-x, y, -x, y - r);
-      s.lineTo(-x, -y + r);
-      s.quadraticCurveTo(-x, -y, -x + r, -y);
-      const g = new T.ExtrudeGeometry(s, {
-        depth: d - 2 * b,
-        bevelThickness: b,
-        bevelSize: b,
-        bevelSegments: 5,
-        curveSegments: 10,
-      });
-      g.translate(0, 0, -(d - 2 * b) / 2);
-      geometries.push(g);
-      materials.push(mat);
-      const mesh = new T.Mesh(g, mat);
-      mesh.castShadow = true;
-      group.add(mesh);
-      return mesh;
-    };
-
-    const wood = makeCanvasTexture(1024, 1024, (c, w, h) => {
-      c.fillStyle = "#dcb777";
-      c.fillRect(0, 0, w, h);
-      for (let i = -10; i < 90; i++) {
-        c.strokeStyle = i % 3 ? "rgba(163,112,56,.28)" : "rgba(255,232,180,.5)";
-        c.lineWidth = 3 + (((i * 7) % 11) + 11) % 11;
-        c.beginPath();
-        for (let x = 0; x <= w; x += 16) {
-          const y = i * 14 + 28 * Math.sin(x / 90 + i / 7) + 14 * Math.sin(x / 37 + i / 3);
-          if (x) c.lineTo(x, y);
-          else c.moveTo(x, y);
-        }
-        c.stroke();
-      }
-    });
-    wood.wrapS = wood.wrapT = T.RepeatWrapping;
-    wood.repeat.set(0.42, 0.9);
-    wood.offset.set(0.5, 0.5);
-    textures.push(wood);
-
-    const base = slab(
-      3.3,
-      1.6,
-      0.5,
-      0.12,
-      0.08,
-      new T.MeshStandardMaterial({ map: wood, roughness: 0.6 })
-    );
-    base.rotation.x = -Math.PI / 2;
-    base.position.y = 0.25;
-    base.receiveShadow = true;
-
-    const slotGeo = new T.BoxGeometry(2.68, 0.02, 0.24);
-    const slotMat = new T.MeshBasicMaterial({ color: 0x211a14 });
-    geometries.push(slotGeo);
-    materials.push(slotMat);
-    const slot = new T.Mesh(slotGeo, slotMat);
-    slot.position.y = 0.501;
-    group.add(slot);
-
-    slab(
-      2.55,
-      3.9,
-      0.13,
-      0.04,
-      0.025,
-      new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.45, emissive: 0x181818 })
-    ).position.y = 2.43;
-
-    const qr = makeCanvasTexture(1000, 1000, (c) => {
-      const n = QR_MATRIX.length;
-      const u = 1000 / n;
-      c.fillStyle = "#000000";
-      QR_MATRIX.forEach((r, y) =>
-        [...r].forEach((v, x) => {
-          if (v === "1") c.fillRect(Math.floor(x * u), Math.floor(y * u), Math.ceil(u), Math.ceil(u));
-        })
-      );
-    });
-    textures.push(qr);
-
-    for (const s of [1, -1]) {
-      const qrGeo = new T.PlaneGeometry(1.9, 1.9);
-      const qrMat = new T.MeshBasicMaterial({ map: qr, transparent: true, toneMapped: false });
-      geometries.push(qrGeo);
-      materials.push(qrMat);
-      const p = new T.Mesh(qrGeo, qrMat);
-      p.position.set(0, 3.02, s * 0.068);
-      if (s < 0) p.rotation.y = Math.PI;
-      group.add(p);
-
-      const barGeo = new T.BoxGeometry(1.5, 0.22, 0.04);
-      const barMat = new T.MeshStandardMaterial({
-        color: 0xd4a44d,
-        roughness: 0.35,
-        metalness: 0.35,
-        emissive: 0x3b2807,
-      });
-      geometries.push(barGeo);
-      materials.push(barMat);
-      const bar = new T.Mesh(barGeo, barMat);
-      bar.position.set(0, 1.21, s * 0.08);
-      group.add(bar);
-    }
-
-    const floorGeo = new T.PlaneGeometry(30, 30);
-    const floorMat = new T.ShadowMaterial({ opacity: 0.13 });
-    geometries.push(floorGeo);
-    materials.push(floorMat);
-    const floor = new T.Mesh(floorGeo, floorMat);
-    floor.rotation.x = -Math.PI / 2;
-    floor.receiveShadow = true;
-    scene.add(floor);
-
-    const resize = () => {
-      const w = box.clientWidth;
-      const h = box.clientHeight;
-      if (!w || !h) return;
-      renderer.setSize(w, h);
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
-      const d = Math.max(11.5, 9 / camera.aspect);
-      camera.position.set(0, 2.2 + d * 0.24, d);
-      camera.lookAt(0, 2.15, 0);
-    };
-    const ro = new ResizeObserver(resize);
-    ro.observe(box);
-    resize();
+    const rig = rigRef.current;
+    if (!box || !rig) return;
 
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const hasCursor = window.matchMedia("(pointer: fine) and (hover: hover)").matches;
-    const N = calm ? 0 : 1;
-
     const target = (box.closest("[data-stand-stage]") as HTMLElement | null) ?? box;
+
     let px = 0;
     let py = 0;
     let inside = false;
     let last = -1e9;
+
     const onMove = (e: PointerEvent) => {
       if (!hasCursor) return;
       const rect = target.getBoundingClientRect();
@@ -252,135 +100,291 @@ export default function NakloQrStand({ className = "" }: { className?: string })
     const onLeave = () => {
       inside = false;
     };
+
     if (hasCursor) {
       target.addEventListener("pointermove", onMove, { passive: true });
       target.addEventListener("pointerdown", onMove, { passive: true });
       target.addEventListener("pointerleave", onLeave, { passive: true });
     }
 
-    const sg = makeCanvasTexture(8, 64, (c) => {
-      const g = c.createLinearGradient(0, 0, 0, 64);
-      g.addColorStop(0, "rgba(214,165,70,0)");
-      g.addColorStop(0.5, "rgba(214,165,70,.75)");
-      g.addColorStop(1, "rgba(214,165,70,0)");
-      c.fillStyle = g;
-      c.fillRect(0, 0, 8, 64);
-    });
-    textures.push(sg);
-    const scanGeo = new T.PlaneGeometry(2.15, 0.22);
-    const scanMat = new T.MeshBasicMaterial({ map: sg, transparent: true, depthWrite: false });
-    geometries.push(scanGeo);
-    materials.push(scanMat);
-    const scan = new T.Mesh(scanGeo, scanMat);
-    scan.position.z = 0.075;
-    group.add(scan);
-
-    const dot = makeCanvasTexture(64, 64, (c) => {
-      const g = c.createRadialGradient(32, 32, 0, 32, 32, 32);
-      g.addColorStop(0, "#fff");
-      g.addColorStop(0.25, "rgba(255,220,140,1)");
-      g.addColorStop(1, "rgba(214,165,70,0)");
-      c.fillStyle = g;
-      c.fillRect(0, 0, 64, 64);
-    });
-    textures.push(dot);
-
-    const sparks = [...Array(36)].map((_, i) => {
-      const mat = new T.SpriteMaterial({ map: dot, transparent: true, depthWrite: false });
-      materials.push(mat);
-      const p = new T.Sprite(mat);
-      p.userData = { a: i * 2.4, r: 2 + (i % 5) * 0.22, y: ((i * 0.618) % 1) * 4.6, v: 0.6 + (i % 4) * 0.2 };
-      p.visible = !!N;
-      scene.add(p);
-      return p;
-    });
-
-    const rings = [0, 1, 2].map(() => {
-      const geo = new T.RingGeometry(1.95, 1.98, 80);
-      const mat = new T.MeshBasicMaterial({ color: 0xc59b4b, transparent: true, depthWrite: false });
-      geometries.push(geo);
-      materials.push(mat);
-      const r = new T.Mesh(geo, mat);
-      r.rotation.x = -Math.PI / 2;
-      r.position.y = 0.01;
-      r.visible = !!N;
-      scene.add(r);
-      return r;
-    });
-
-    let spin = -1e9;
-    let grow = 1;
-    let down = [0, 0];
-    const onPointerDown = (e: PointerEvent) => {
-      down = [e.clientX, e.clientY];
+    let spinStart = -1e9;
+    let downX = 0;
+    let downY = 0;
+    const onDown = (e: PointerEvent) => {
+      downX = e.clientX;
+      downY = e.clientY;
     };
-    const onPointerUp = (e: PointerEvent) => {
-      const n = performance.now();
-      if (N && n - spin > 1400 && Math.hypot(e.clientX - down[0], e.clientY - down[1]) < 8) {
-        spin = n;
+    const onUp = (e: PointerEvent) => {
+      const now = performance.now();
+      if (!calm && now - spinStart > 1300 && Math.hypot(e.clientX - downX, e.clientY - downY) < 8) {
+        spinStart = now;
       }
     };
-    renderer.domElement.addEventListener("pointerdown", onPointerDown);
-    renderer.domElement.addEventListener("pointerup", onPointerUp);
+    box.addEventListener("pointerdown", onDown);
+    box.addEventListener("pointerup", onUp);
 
-    let yaw = -0.4;
-    let pitch = 0;
+    let yaw = -22;
+    let pitch = -4;
+    let scale = 1;
+    let raf = 0;
+    let inView = true;
     let t0: number | null = null;
 
-    renderer.setAnimationLoop((t) => {
+    const draw = (t: number) => {
       if (t0 === null) t0 = t;
       const s = (t - t0) / 1000;
-      const i = N ? easeOutCubic(s / 1.8) : 1;
+      const intro = calm ? 1 : easeOutCubic(s / 1.4);
       const idle = !hasCursor || !inside || t - last > 2500;
-      const ty = idle ? (calm ? -0.4 : Math.sin(t / 1300) * 0.65) : px * 0.85;
-      const tp = idle ? 0 : py * 0.16;
-      yaw += (ty - yaw) * 0.07;
-      pitch += (tp - pitch) * 0.07;
-      const k = easeOutCubic((t - spin) / 1400);
-      group.rotation.set(pitch, yaw + (k < 1 ? k * Math.PI * 2 : 0) - (1 - i) * Math.PI * 2, 0);
-      grow += ((idle ? 1 : 1.04) - grow) * 0.06;
-      group.scale.setScalar(grow * (0.6 + 0.4 * i));
 
-      const c = (s % 3.5) / 1.6;
-      scan.visible = !!N && s > 1.8 && c < 1;
-      scan.position.y = 4.05 - c * 2.05;
+      const targetYaw = idle ? (calm ? -22 : Math.sin(t / 1300) * 32) : px * 42;
+      const targetPitch = idle ? -4 : -4 - py * 10;
 
-      sparks.forEach((p) => {
-        const u = p.userData as { a: number; r: number; y: number; v: number };
-        const a = u.a + s * 0.18 * u.v;
-        const y = (u.y + s * 0.22 * u.v) % 4.6;
-        p.position.set(Math.cos(a) * u.r, y, Math.sin(a) * u.r * 0.6);
-        p.scale.setScalar(0.09 + 0.05 * Math.sin(s * 3 + u.a));
-        p.material.opacity = Math.sin((y / 4.6) * Math.PI) * i;
-      });
+      yaw += (targetYaw - yaw) * 0.08;
+      pitch += (targetPitch - pitch) * 0.08;
+      scale += ((idle ? 1 : 1.04) - scale) * 0.07;
 
-      rings.forEach((r, j) => {
-        const q = (s / 3 + j / 3) % 1;
-        r.scale.setScalar(0.7 + q * 0.8);
-        (r.material as T.MeshBasicMaterial).opacity = (1 - q) * 0.45 * Math.min(1, q * 5);
-      });
+      const spinK = easeOutCubic((t - spinStart) / 1300);
+      const extraSpin = spinK < 1 ? spinK * 360 : 0;
+      const introSpin = (1 - intro) * -220;
+      const bob = calm ? 0 : Math.sin(t / 900) * 6;
+      const introDrop = (1 - intro) * -28;
 
-      group.position.y = 0.12 + (calm ? 0 : Math.sin(t / 900) * 0.07) + (1 - i) * 2;
-      renderer.render(scene, camera);
-    });
+      rig.style.transform = `translate3d(0, ${(bob + introDrop).toFixed(2)}px, 0) scale(${(scale * (0.76 + 0.24 * intro)).toFixed(4)}) rotateX(${pitch.toFixed(2)}deg) rotateY(${(yaw + extraSpin + introSpin).toFixed(2)}deg)`;
+
+      if (inView && document.visibilityState === "visible") {
+        raf = requestAnimationFrame(draw);
+      } else {
+        raf = 0;
+      }
+    };
+
+    const sync = () => {
+      const shouldRun = inView && document.visibilityState === "visible";
+      if (shouldRun && !raf) raf = requestAnimationFrame(draw);
+      if (!shouldRun && raf) {
+        cancelAnimationFrame(raf);
+        raf = 0;
+      }
+    };
+
+    const io = new IntersectionObserver(
+      (entries) => {
+        inView = entries[entries.length - 1]?.isIntersecting ?? true;
+        sync();
+      },
+      { threshold: 0.01 }
+    );
+    io.observe(box);
+    document.addEventListener("visibilitychange", sync);
+    sync();
 
     return () => {
-      renderer.setAnimationLoop(null);
-      ro.disconnect();
+      if (raf) cancelAnimationFrame(raf);
+      io.disconnect();
+      document.removeEventListener("visibilitychange", sync);
       if (hasCursor) {
         target.removeEventListener("pointermove", onMove);
         target.removeEventListener("pointerdown", onMove);
         target.removeEventListener("pointerleave", onLeave);
       }
-      renderer.domElement.removeEventListener("pointerdown", onPointerDown);
-      renderer.domElement.removeEventListener("pointerup", onPointerUp);
-      geometries.forEach((g) => g.dispose());
-      materials.forEach((m) => m.dispose());
-      textures.forEach((tex) => tex.dispose());
-      renderer.dispose();
-      renderer.domElement.remove();
+      box.removeEventListener("pointerdown", onDown);
+      box.removeEventListener("pointerup", onUp);
     };
   }, []);
 
-  return <div ref={boxRef} className={className} role="img" aria-label="Naklo QR table stand" />;
+  const woodFront = {
+    background:
+      "repeating-linear-gradient(2deg, #d7ae6a 0px, #d7ae6a 5px, #c69650 6px, #e3c284 9px, #d7ae6a 13px)",
+  };
+  const woodSide = {
+    background:
+      "repeating-linear-gradient(-3deg, #be8f4a 0px, #be8f4a 5px, #aa7a38 6px, #d0a45e 9px, #be8f4a 13px)",
+  };
+  const woodTop = {
+    background:
+      "repeating-radial-gradient(ellipse at 25% 50%, rgba(163,112,56,0.28) 0px, transparent 5px, rgba(255,232,180,0.4) 8px, transparent 13px), linear-gradient(135deg, #e7c88d, #d3a65e)",
+  };
+
+  return (
+    <div
+      ref={boxRef}
+      className={`relative grid cursor-pointer select-none place-items-center overflow-hidden ${className}`}
+      role="img"
+      aria-label="Naklo QR table stand"
+      style={{ perspective: "1050px" }}
+    >
+      <style>{`
+        @keyframes naklo-scan {
+          0% { transform: translateY(0); opacity: 0; }
+          10% { opacity: 1; }
+          48% { transform: translateY(120px); opacity: 1; }
+          56% { transform: translateY(120px); opacity: 0; }
+          100% { transform: translateY(0); opacity: 0; }
+        }
+        @keyframes naklo-ring {
+          0% { transform: rotateX(90deg) scale(0.68); opacity: 0; }
+          18% { opacity: 0.42; }
+          100% { transform: rotateX(90deg) scale(1.48); opacity: 0; }
+        }
+        @keyframes naklo-spark {
+          0% { transform: translate3d(0, 14px, 0) scale(0.6); opacity: 0; }
+          25% { opacity: 0.85; }
+          75% { opacity: 0.55; }
+          100% { transform: translate3d(0, -48px, 0) scale(1.1); opacity: 0; }
+        }
+        @media (prefers-reduced-motion: reduce) {
+          .naklo-anim { animation: none !important; opacity: 0 !important; }
+        }
+      `}</style>
+
+      {/* Ambient golden sparks */}
+      <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+        {SPARKS.map((sp, i) => (
+          <span
+            key={i}
+            className="naklo-anim absolute rounded-full"
+            style={{
+              left: sp.left,
+              top: sp.top,
+              width: sp.size,
+              height: sp.size,
+              background: "radial-gradient(circle, #fff 0%, #f5d287 40%, rgba(214,165,70,0) 100%)",
+              animation: `naklo-spark ${sp.dur} ease-in-out ${sp.delay} infinite`,
+            }}
+          />
+        ))}
+      </div>
+
+      {/* 3D rig */}
+      <div
+        ref={rigRef}
+        className="relative"
+        style={{
+          width: 240,
+          height: 316,
+          transformStyle: "preserve-3d",
+          willChange: "transform",
+          transform: "rotateX(-4deg) rotateY(-22deg)",
+        }}
+      >
+        {/* Floor rings */}
+        {[0, 1, 2].map((i) => (
+          <span
+            key={i}
+            aria-hidden="true"
+            className="naklo-anim pointer-events-none absolute left-1/2 top-[292px] h-[196px] w-[196px] -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#c59b4b]"
+            style={{
+              animation: `naklo-ring 3.2s linear ${i * 1.06}s infinite`,
+            }}
+          />
+        ))}
+
+        {/* Soft floor shadow */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute left-1/2 top-[298px] h-[96px] w-[236px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-black/15 blur-md"
+          style={{ transform: "rotateX(90deg)" }}
+        />
+
+        {/* ── White QR plate (3D slab: 184 × 268 × 10) ── */}
+        <div
+          className="absolute left-[28px] top-[14px] h-[268px] w-[184px]"
+          style={{ transformStyle: "preserve-3d" }}
+        >
+          {/* Front face */}
+          <div
+            className="absolute inset-0 flex flex-col items-center rounded-[10px] border border-[#e5dfd5] bg-white px-5 pt-7 pb-6 shadow-[inset_0_1px_0_#fff]"
+            style={{ transform: "translateZ(5px)", backfaceVisibility: "hidden" }}
+          >
+            <div className="relative h-[136px] w-[136px]">
+              <QrSvgPattern />
+              <span
+                aria-hidden="true"
+                className="naklo-anim pointer-events-none absolute -inset-x-2 top-0 h-4 rounded-full"
+                style={{
+                  background:
+                    "linear-gradient(to bottom, rgba(214,165,70,0), rgba(214,165,70,0.78), rgba(214,165,70,0))",
+                  animation: "naklo-scan 3.4s ease-in-out 1.2s infinite",
+                }}
+              />
+            </div>
+            <div
+              className="mt-auto h-[15px] w-[108px] rounded-[3px] shadow-[0_2px_4px_rgba(0,0,0,0.18)]"
+              style={{
+                background: "linear-gradient(135deg, #b88a38 0%, #f0d082 48%, #a67a2c 100%)",
+              }}
+            />
+          </div>
+
+          {/* Back face */}
+          <div
+            className="absolute inset-0 flex flex-col items-center rounded-[10px] border border-[#e5dfd5] bg-white px-5 pt-7 pb-6"
+            style={{ transform: "rotateY(180deg) translateZ(5px)", backfaceVisibility: "hidden" }}
+          >
+            <div className="h-[136px] w-[136px]">
+              <QrSvgPattern />
+            </div>
+            <div
+              className="mt-auto h-[15px] w-[108px] rounded-[3px] shadow-[0_2px_4px_rgba(0,0,0,0.18)]"
+              style={{
+                background: "linear-gradient(135deg, #b88a38 0%, #f0d082 48%, #a67a2c 100%)",
+              }}
+            />
+          </div>
+
+          {/* Plate thickness edges */}
+          <div
+            aria-hidden="true"
+            className="absolute right-[-5px] top-[2px] h-[264px] w-[10px] rounded-[2px] bg-[#dedad2]"
+            style={{ transform: "rotateY(90deg)" }}
+          />
+          <div
+            aria-hidden="true"
+            className="absolute left-[-5px] top-[2px] h-[264px] w-[10px] rounded-[2px] bg-[#d4cfc6]"
+            style={{ transform: "rotateY(-90deg)" }}
+          />
+          <div
+            aria-hidden="true"
+            className="absolute left-[2px] top-[-5px] h-[10px] w-[180px] rounded-[2px] bg-[#ebe8e2]"
+            style={{ transform: "rotateX(90deg)" }}
+          />
+        </div>
+
+        {/* ── Wooden base (3D block: 236 × 34 × 94) ── */}
+        <div
+          className="absolute left-[2px] top-[266px] h-[34px] w-[236px]"
+          style={{ transformStyle: "preserve-3d" }}
+        >
+          {/* Top face */}
+          <div
+            className="absolute left-0 top-[-47px] h-[94px] w-[236px] rounded-[8px] border border-[#b98b47]/40"
+            style={{ ...woodTop, transform: "rotateX(90deg)" }}
+          >
+            {/* Dark plate slot */}
+            <div className="mx-auto mt-[39px] h-[16px] w-[192px] rounded-[3px] bg-[#211a14] shadow-inner" />
+          </div>
+          {/* Front face */}
+          <div
+            className="absolute inset-0 rounded-[7px] border-t border-[#f3d9a3]/60"
+            style={{ ...woodFront, transform: "translateZ(47px)" }}
+          />
+          {/* Back face */}
+          <div
+            className="absolute inset-0 rounded-[7px]"
+            style={{ ...woodFront, transform: "rotateY(180deg) translateZ(47px)" }}
+          />
+          {/* Right face */}
+          <div
+            className="absolute right-[-47px] top-0 h-[34px] w-[94px] rounded-[7px]"
+            style={{ ...woodSide, transform: "rotateY(90deg)" }}
+          />
+          {/* Left face */}
+          <div
+            className="absolute left-[-47px] top-0 h-[34px] w-[94px] rounded-[7px]"
+            style={{ ...woodSide, transform: "rotateY(-90deg)" }}
+          />
+        </div>
+      </div>
+    </div>
+  );
 }

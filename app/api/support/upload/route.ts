@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getValidatedSession } from "@/lib/auth";
 import { platformAccess } from "@/lib/platformAccess";
-import { mediaUrl, saveMedia } from "@/lib/media";
+import { supportMediaUrl, saveMedia } from "@/lib/media";
 
 export const runtime = "nodejs";
 
@@ -33,10 +33,10 @@ export async function POST(request: NextRequest) {
     const targetRestaurantId = admin ? String(form.get("restaurantId") ?? "") : session!.restaurantId!;
     if (!targetRestaurantId) return NextResponse.json({ error: "Missing restaurant id.", code: "SUP-UPL-005" }, { status: 400 });
 
-    const saved = await saveMedia(targetRestaurantId, buf, mime);
+    const saved = await saveMedia(targetRestaurantId, buf, mime, "support");
     if ("full" in saved) return NextResponse.json({ error: "Storage limit reached.", code: "SUP-UPL-006" }, { status: 413 });
     const safeName = file.name.replace(/[|\[\]\r\n]/g, "_").slice(0, 80) || (isPdf ? "document.pdf" : "image");
-    return NextResponse.json({ success: true, url: mediaUrl(saved.id), name: safeName, isImage: !isPdf });
+    return NextResponse.json({ success: true, url: supportMediaUrl(saved.id), name: safeName, isImage: !isPdf });
   } catch (error) {
     console.error("[SUPPORT_UPLOAD]", error);
     return NextResponse.json({ error: "Upload failed.", code: "SUP-UPL-007" }, { status: 500 });
