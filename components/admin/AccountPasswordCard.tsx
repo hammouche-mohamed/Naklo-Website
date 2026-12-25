@@ -110,6 +110,8 @@ export default function AccountPasswordCard() {
   const [showPw, setShowPw] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [saved, setSaved] = useState(false);
+  const [tempCleared, setTempCleared] = useState(false);
 
   const [newEmail, setNewEmail] = useState("");
   const [emailPw, setEmailPw] = useState("");
@@ -120,6 +122,7 @@ export default function AccountPasswordCard() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
+    setSaved(false);
     if (!cur) return setError(x.missingCur);
     if (next.length < 8) return setError(x.tooShort);
     if (next === cur) return setError(x.sameAsCurrent);
@@ -127,14 +130,23 @@ export default function AccountPasswordCard() {
     if (!(await confirm({ title: x.cfTitle, body: x.cfBody, confirmLabel: x.cfBtn }))) return;
     setBusy(true);
     try {
-      const r = await fetch("/api/admin/account/password", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ current: cur, next }) });
+      const r = await fetch("/api/admin/account/password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        cache: "no-store",
+        body: JSON.stringify({ current: cur, next }),
+      });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) return setError(d.error ?? "Error");
       toast.show(x.done);
+      setSaved(true);
+      setTempCleared(true);
       setCur("");
       setNext("");
       setAgain("");
-      reload();
+      await reload();
+    } catch {
+      setError("Network error. Please try again.");
     } finally {
       setBusy(false);
     }
@@ -167,7 +179,7 @@ export default function AccountPasswordCard() {
       <Card title={x.title}>
         <form className="grid gap-4 p-5" onSubmit={submit} noValidate>
           <p className="text-[13px] leading-relaxed text-s-ink-2">{x.hint}</p>
-          {restaurant?.passwordTemp && <p className="rounded-[10px] border border-s-danger/40 bg-s-danger-soft px-3 py-2 text-[13px] text-s-danger">{x.temp}</p>}
+          {restaurant?.passwordTemp && !tempCleared && <p className="rounded-[10px] border border-s-danger/40 bg-s-danger-soft px-3 py-2 text-[13px] text-s-danger">{x.temp}</p>}
           <input type="text" name="username" autoComplete="username" value={restaurant?.slug ?? ""} readOnly hidden />
           <label className="flex max-w-[24rem] flex-col gap-1.5 text-[13px] text-s-ink-2">
             {x.current}
@@ -184,6 +196,11 @@ export default function AccountPasswordCard() {
           {(error || hintReason) && (
             <p role="alert" className="text-[13px] text-s-danger">
               {error || hintReason}
+            </p>
+          )}
+          {saved && !error && !hintReason && (
+            <p role="status" className="rounded-[10px] border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-[13px] text-emerald-700 dark:text-emerald-300">
+              {x.done}
             </p>
           )}
           <div>

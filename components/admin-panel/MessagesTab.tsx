@@ -8,6 +8,7 @@ import { useConfirm } from "@/lib/confirm";
 interface Row { id: string; restaurantId: string; restaurant: string; subject: string; status: string; lastMessageAt: string; unread: number; late?: boolean; preview: string }
 interface Msg { id: string; sender: "OWNER" | "ADMIN"; body: string; createdAt: string }
 interface Thread { id: string; subject: string; status: string; lastMessageAt: string; restaurant: { id: string; name: string }; messages: Msg[] }
+interface PendingFile { url: string; name: string; isImage: boolean }
 
 const when = (iso: string) => new Intl.DateTimeFormat("fr-DZ", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", numberingSystem: "latn" }).format(new Date(iso));
 const WEEK_MS = 7 * 86_400_000;
@@ -22,6 +23,7 @@ export default function MessagesTab({ onUnread, onOpenRestaurant }: { onUnread: 
   const [open, setOpen] = useState<Thread | null>(null);
   const [listCollapsed, setListCollapsed] = useState(false);
   const [reply, setReply] = useState("");
+  const [pendingFiles, setPendingFiles] = useState<PendingFile[]>([]);
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -43,20 +45,26 @@ export default function MessagesTab({ onUnread, onOpenRestaurant }: { onUnread: 
     if (r.ok) {
       setOpen((await r.json()).thread);
       setReply("");
+      setPendingFiles([]);
       setEditingId(null);
       loadList();
     }
   };
 
+  const buildBody = (text: string, files: PendingFile[]) =>
+    [text.trim(), ...files.map((f) => formatAttachmentTag(f.url, f.name, f.isImage))].filter(Boolean).join("\n");
+
   const send = async () => {
-    if (!open || !reply.trim()) return;
+    const finalBody = buildBody(reply, pendingFiles);
+    if (!open || !finalBody) return;
     if (!(await confirm({ title: "Envoyer cette réponse ?", body: "Le restaurateur la verra dans son espace, et par e-mail si l’envoi est configuré.", confirmLabel: "Envoyer" }))) return;
     setBusy(true);
-    const res = await fetch("/api/admin-panel/support", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ threadId: open.id, body: reply }) });
+    const res = await fetch("/api/admin-panel/support", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ threadId: open.id, body: finalBody }) });
     const d = await res.json().catch(() => ({}));
     setBusy(false);
     if (!res.ok) return toast.show(d.error || "Échec", "error");
     toast.show(d.emailed ? "Réponse envoyée (e-mail inclus)" : "Réponse envoyée");
+    setPendingFiles([]);
     openThread(open.id);
   };
 
@@ -72,12 +80,13 @@ export default function MessagesTab({ onUnread, onOpenRestaurant }: { onUnread: 
       const res = await fetch("/api/support/upload", { method: "POST", body: fd });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) return toast.show(d.error || "Échec de l’envoi", "error");
-      const tag = formatAttachmentTag(d.url, d.name, !!d.isImage);
-      setReply((prev) => (prev.trim() ? `${prev.trim()}\n${tag}` : tag));
+      setPendingFiles((prev) => [...prev, { url: d.url, name: d.name, isImage: !!d.isImage }]);
     } finally {
       setUploading(false);
     }
   };
+
+  const removePendingFile = (url: string) => setPendingFiles((prev) => prev.filter((f) => f.url !== url));
 
   const toggle = async () => {
     if (!open) return;
@@ -205,12 +214,24 @@ export default function MessagesTab({ onUnread, onOpenRestaurant }: { onUnread: 
                         {isOwn && (
                           <span className="inline-flex items-center gap-1">
                             {canEdit && (
-                              <button type="button" onClick={() => { setEditingId(m.id); setEditingBody(m.body); }} className="hover:text-s-ink underline">
-                                Modifier
+                              <button
+                                type="button"
+                                onClick={() => { setEditingId(m.id); setEditingBody(m.body); }}
+                                aria-label="Modifier"
+                                title="Modifier"
+                                className="grid h-7 w-7 place-items-center rounded-[8px] text-s-ink-3 hover:bg-s-hover hover:text-s-ink"
+                              >
+                                <Icon name="edit" size={15} />
                               </button>
                             )}
-                            <button type="button" onClick={() => deleteMsg(m.id)} className="text-s-danger hover:underline">
-                              Supprimer
+                            <button
+                              type="button"
+                              onClick={() => deleteMsg(m.id)}
+                              aria-label="Supprimer"
+                              title="Supprimer"
+                              className="grid h-7 w-7 place-items-center rounded-[8px] text-s-danger/80 hover:bg-s-danger-soft hover:text-s-danger"
+                            >
+                              <Icon name="delete" size={15} />
                             </button>
                           </span>
                         )}
@@ -221,12 +242,40 @@ export default function MessagesTab({ onUnread, onOpenRestaurant }: { onUnread: 
               );
             })}
           </ul>
-          <div className="mt-4 flex flex-wrap items-end gap-2">
-            <SButton size="sm" variant="ghost" disabled={uploading} onClick={() => fileRef.current?.click()} aria-label="Joindre un fichier">
-              <Icon name="upload_file" size={18} />
-            </SButton>
-            <textarea value={reply} onChange={(e) => setReply(e.target.value)} rows={2} placeholder="Votre réponse" className="min-h-12 flex-1 rounded-[10px] border border-s-line bg-s-surface px-3 py-2.5 text-[15px] focus:border-s-accent focus:outline-none" />
-            <SButton variant="primary" disabled={busy || !reply.trim()} onClick={send}>Envoyer</SButton>
+          <div className="mt-4">
+            {pendingFiles.length > 0 && (
+              <div className="mb-2 flex flex-wrap gap-2">
+                {pendingFiles.map((f) => (
+                  <div key={f.url} className="relative flex items-center gap-2 rounded-[10px] border border-s-line bg-s-bg p-1.5 pe-8 text-[12.5px] text-s-ink">
+                    {f.isImage ? (
+                      <img src={f.url} alt={f.name} className="h-10 w-10 rounded-[6px] object-cover" />
+                    ) : (
+                      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[6px] bg-s-surface text-s-accent">
+                        <Icon name="upload_file" size={18} />
+                      </span>
+                    )}
+                    <a href={f.url} target="_blank" rel="noreferrer" className="max-w-[160px] truncate hover:text-s-accent hover:underline">
+                      {f.name}
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => removePendingFile(f.url)}
+                      aria-label="Supprimer la pièce jointe"
+                      className="absolute end-1.5 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded-full text-s-ink-3 hover:bg-s-danger-soft hover:text-s-danger"
+                    >
+                      <Icon name="close" size={14} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="flex flex-wrap items-end gap-2">
+              <SButton size="sm" variant="ghost" disabled={uploading} onClick={() => fileRef.current?.click()} aria-label="Joindre un fichier">
+                <Icon name="upload_file" size={18} />
+              </SButton>
+              <textarea value={reply} onChange={(e) => setReply(e.target.value)} rows={2} placeholder="Votre réponse" className="min-h-12 flex-1 rounded-[10px] border border-s-line bg-s-surface px-3 py-2.5 text-[15px] focus:border-s-accent focus:outline-none" />
+              <SButton variant="primary" disabled={busy || (!reply.trim() && pendingFiles.length === 0)} onClick={send}>Envoyer</SButton>
+            </div>
           </div>
         </div>
       ) : (

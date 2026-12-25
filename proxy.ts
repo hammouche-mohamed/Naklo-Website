@@ -70,6 +70,7 @@ const OWNER_PAGES = [
   "/packs",
   "/cash",
   "/support",
+  "/api/support/upload",
   "/branches",
   "/kitchen",
   "/pos",
@@ -78,9 +79,9 @@ const OWNER_PAGES = [
 ];
 
 const ROLE_ROUTES: Record<string, string[]> = {
-  SUPER_ADMIN: ["/admin-panel", "/api/admin-panel", "/api/plans"],
+  SUPER_ADMIN: ["/admin-panel", "/api/admin-panel", "/api/plans", "/api/support/upload"],
   // the super admin's hired assistant: only the console; what it may DO inside is decided per route (lib/platformAccess.ts)
-  PLATFORM_ASSISTANT: ["/admin-panel", "/api/admin-panel"],
+  PLATFORM_ASSISTANT: ["/admin-panel", "/api/admin-panel", "/api/support/upload"],
   RESTAURANT_OWNER: OWNER_PAGES,
   ADMIN: OWNER_PAGES,
   KITCHEN: ["/kitchen", "/api/kitchen", "/api/admin/menu", "/api/admin/settings", "/api/admin/notifications", "/api/admin/inventory"],
@@ -135,8 +136,8 @@ async function handle(request: NextRequest) {
       } catch {}
       if (!sameSite) return NextResponse.json({ error: "Forbidden", code: "GWY-002" }, { status: 403 });
     }
-    // JSON bodies are small; uploads (photos) get a bigger allowance
-    const max = pathname.startsWith("/api/admin/upload") ? 6_000_000 : 1_000_000;
+    // JSON bodies are small; uploads (photos & support attachments) get a bigger allowance
+    const max = pathname.startsWith("/api/admin/upload") ? 6_000_000 : pathname.startsWith("/api/support/upload") ? 3_000_000 : 1_000_000;
     if (Number(request.headers.get("content-length") ?? 0) > max) return NextResponse.json({ error: "Payload too large", code: "GWY-003" }, { status: 413 });
   }
 

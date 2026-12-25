@@ -12,6 +12,7 @@ interface Contact { name: string | null; email: string | null; phone: string | n
 interface Row { id: string; subject: string; status: string; lastMessageAt: string; unread: number; preview: string }
 interface Msg { id: string; sender: "OWNER" | "ADMIN"; body: string; createdAt: string }
 interface Thread { id: string; subject: string; status: string; lastMessageAt: string; messages: Msg[] }
+interface PendingFile { url: string; name: string; isImage: boolean }
 
 const input = "w-full rounded-[10px] border border-s-line bg-s-surface px-3 text-[15px] text-s-ink placeholder:text-s-ink-3 focus:border-s-accent focus:outline-none";
 const WEEK_MS = 7 * 86_400_000;
@@ -30,6 +31,7 @@ export default function SupportPage() {
   const [composing, setComposing] = useState(false);
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
+  const [pendingFiles, setPendingFiles] = useState<PendingFile[]>([]);
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -58,21 +60,28 @@ export default function SupportPage() {
       setOpen((await r.json()).thread);
       setComposing(false);
       setBody("");
+      setPendingFiles([]);
       setEditingId(null);
       load();
     }
   };
 
+  const buildBody = (text: string, files: PendingFile[]) =>
+    [text.trim(), ...files.map((f) => formatAttachmentTag(f.url, f.name, f.isImage))].filter(Boolean).join("\n");
+
   const send = async (payload: { threadId?: string; subject?: string; body: string }) => {
+    const finalBody = buildBody(payload.body, pendingFiles);
+    if (!finalBody) return;
     if (!(await confirm({ title: t("supportConfirmTitle"), body: t("supportConfirmBody"), confirmLabel: t("supportSend") }))) return;
     setBusy(true);
-    const res = await fetch("/api/admin/support", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+    const res = await fetch("/api/admin/support", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...payload, body: finalBody }) });
     const d = await res.json().catch(() => ({}));
     setBusy(false);
     if (!res.ok) return toast.show(d.error || "Error", "error");
     toast.show(t("supportSent"));
     setSubject("");
     setBody("");
+    setPendingFiles([]);
     await load();
     openThread(d.threadId);
   };
@@ -88,12 +97,41 @@ export default function SupportPage() {
       const res = await fetch("/api/support/upload", { method: "POST", body: fd });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) return toast.show(d.error || "Upload failed", "error");
-      const tag = formatAttachmentTag(d.url, d.name, !!d.isImage);
-      setBody((prev) => (prev.trim() ? `${prev.trim()}\n${tag}` : tag));
+      setPendingFiles((prev) => [...prev, { url: d.url, name: d.name, isImage: !!d.isImage }]);
     } finally {
       setUploading(false);
     }
   };
+
+  const removePendingFile = (url: string) => setPendingFiles((prev) => prev.filter((f) => f.url !== url));
+
+  const renderPendingFiles = () =>
+    pendingFiles.length > 0 ? (
+      <div className="mb-2 flex flex-wrap gap-2">
+        {pendingFiles.map((f) => (
+          <div key={f.url} className="relative flex items-center gap-2 rounded-[10px] border border-s-line bg-s-bg p-1.5 pe-8 text-[12.5px] text-s-ink">
+            {f.isImage ? (
+              <img src={f.url} alt={f.name} className="h-10 w-10 rounded-[6px] object-cover" />
+            ) : (
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-[6px] bg-s-surface text-s-accent">
+                <Icon name="upload_file" size={18} />
+              </span>
+            )}
+            <a href={f.url} target="_blank" rel="noreferrer" className="max-w-[160px] truncate hover:text-s-accent hover:underline">
+              {f.name}
+            </a>
+            <button
+              type="button"
+              onClick={() => removePendingFile(f.url)}
+              aria-label={t("delete")}
+              className="absolute end-1.5 top-1/2 grid h-6 w-6 -translate-y-1/2 place-items-center rounded-full text-s-ink-3 hover:bg-s-danger-soft hover:text-s-danger"
+            >
+              <Icon name="close" size={14} />
+            </button>
+          </div>
+        ))}
+      </div>
+    ) : null;
 
   const adminRepliedAfter = (msg: Msg) =>
     !!open?.messages.some((m) => m.sender === "ADMIN" && new Date(m.createdAt).getTime() > new Date(msg.createdAt).getTime());
@@ -204,12 +242,13 @@ export default function SupportPage() {
           <div className="space-y-3 rounded-[14px] border border-s-line p-5">
             <label className="block text-[13px] text-s-ink-2">{t("supportSubject")}<input value={subject} onChange={(e) => setSubject(e.target.value)} maxLength={120} className={`${input} mt-1.5 h-11`} /></label>
             <label className="block text-[13px] text-s-ink-2">{t("supportBody")}<textarea value={body} onChange={(e) => setBody(e.target.value)} rows={5} className={`${input} mt-1.5 py-2.5`} /></label>
+            {renderPendingFiles()}
             <div className="flex flex-wrap items-center gap-2">
               <SButton size="sm" variant="ghost" disabled={uploading} onClick={() => fileRef.current?.click()}>
                 <Icon name="upload_file" size={16} />
                 {uploading ? "..." : "File / Photo"}
               </SButton>
-              <SButton variant="primary" disabled={busy || !subject.trim() || !body.trim()} onClick={() => send({ subject, body })}>{t("supportSend")}</SButton>
+              <SButton variant="primary" disabled={busy || !subject.trim() || (!body.trim() && pendingFiles.length === 0)} onClick={() => send({ subject, body })}>{t("supportSend")}</SButton>
             </div>
           </div>
         ) : open ? (
@@ -242,13 +281,25 @@ export default function SupportPage() {
                         {(canModifyMsg(m) || canDeleteMsg(m)) && (
                           <span className="inline-flex items-center gap-1">
                             {canModifyMsg(m) && (
-                              <button type="button" onClick={() => { setEditingId(m.id); setEditingBody(m.body); }} className="hover:text-s-ink underline">
-                                {t("edit")}
+                              <button
+                                type="button"
+                                onClick={() => { setEditingId(m.id); setEditingBody(m.body); }}
+                                aria-label={t("edit")}
+                                title={t("edit")}
+                                className="grid h-7 w-7 place-items-center rounded-[8px] text-s-ink-3 hover:bg-s-hover hover:text-s-ink"
+                              >
+                                <Icon name="edit" size={15} />
                               </button>
                             )}
                             {canDeleteMsg(m) && (
-                              <button type="button" onClick={() => deleteMsg(m.id)} className="text-s-danger hover:underline">
-                                {t("delete")}
+                              <button
+                                type="button"
+                                onClick={() => deleteMsg(m.id)}
+                                aria-label={t("delete")}
+                                title={t("delete")}
+                                className="grid h-7 w-7 place-items-center rounded-[8px] text-s-danger/80 hover:bg-s-danger-soft hover:text-s-danger"
+                              >
+                                <Icon name="delete" size={15} />
                               </button>
                             )}
                           </span>
@@ -264,12 +315,15 @@ export default function SupportPage() {
                 {t("supportClosed")} — {t("supportNew")}.
               </p>
             ) : (
-              <div className="mt-4 flex flex-wrap items-end gap-2">
-                <SButton size="sm" variant="ghost" disabled={uploading} onClick={() => fileRef.current?.click()} aria-label="Attach file">
-                  <Icon name="upload_file" size={18} />
-                </SButton>
-                <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={2} placeholder={t("supportReplyPh")} className={`${input} min-h-12 flex-1 py-2.5`} />
-                <SButton variant="primary" disabled={busy || !body.trim()} onClick={() => send({ threadId: open.id, body })}>{t("supportSend")}</SButton>
+              <div className="mt-4">
+                {renderPendingFiles()}
+                <div className="flex flex-wrap items-end gap-2">
+                  <SButton size="sm" variant="ghost" disabled={uploading} onClick={() => fileRef.current?.click()} aria-label="Attach file">
+                    <Icon name="upload_file" size={18} />
+                  </SButton>
+                  <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={2} placeholder={t("supportReplyPh")} className={`${input} min-h-12 flex-1 py-2.5`} />
+                  <SButton variant="primary" disabled={busy || (!body.trim() && pendingFiles.length === 0)} onClick={() => send({ threadId: open.id, body })}>{t("supportSend")}</SButton>
+                </div>
               </div>
             )}
           </div>
