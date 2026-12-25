@@ -234,11 +234,6 @@ export default function NakloQrStand({ className = "" }: { className?: string })
           56% { transform: translateY(120px); opacity: 0; }
           100% { transform: translateY(0); opacity: 0; }
         }
-        @keyframes naklo-ring {
-          0% { transform: rotateX(90deg) scale(0.68); opacity: 0; }
-          18% { opacity: 0.42; }
-          100% { transform: rotateX(90deg) scale(1.48); opacity: 0; }
-        }
         @keyframes naklo-spark {
           0% { transform: translate3d(0, 14px, 0) scale(0.6); opacity: 0; }
           25% { opacity: 0.85; }
@@ -280,18 +275,6 @@ export default function NakloQrStand({ className = "" }: { className?: string })
           transform: "rotateX(-4deg) rotateY(-22deg)",
         }}
       >
-        {/* Floor rings */}
-        {[0, 1, 2].map((i) => (
-          <span
-            key={i}
-            aria-hidden="true"
-            className="naklo-anim pointer-events-none absolute left-1/2 top-[292px] h-[196px] w-[196px] -translate-x-1/2 -translate-y-1/2 rounded-full border border-[#c59b4b]"
-            style={{
-              animation: `naklo-ring 3.2s linear ${i * 1.06}s infinite`,
-            }}
-          />
-        ))}
-
         {/* Soft floor shadow */}
         <div
           aria-hidden="true"
