@@ -546,6 +546,7 @@ model Ingredient {
   name         String // base name (the language the owner types in): dishes and orders use it
   nameAr       String?
   nameEn       String?
+  available    Boolean    @default(true) // when false: dishes with it as required cannot be ordered; optional/extra are greyed out
   createdAt    DateTime   @default(now())
 
   @@unique([restaurantId, name])

@@ -6,8 +6,8 @@ import { audit, actorOf } from "@/lib/audit";
 
 const VALID_TRANSITIONS: Record<string, string[]> = {
   new: ["preparing", "cancelled"],
-  preparing: ["ready", "cancelled"],
-  ready: ["completed", "cancelled"],
+  preparing: ["new", "ready", "cancelled"],
+  ready: ["preparing", "completed", "cancelled"],
   delayed: ["preparing", "cancelled"],
   completed: ["ready"],
 };
@@ -187,14 +187,16 @@ export async function PATCH(
 
     if (status === "cancelled" && previousStatus !== "cancelled") {
       const tableDesc = updated?.table
-        ? `Table ${updated.table.number}  -  order cancelled`
-        : "Takeaway order cancelled";
+        ? `Table ${updated.table.number}  -  order cancelled (please inform the guests)`
+        : "Takeaway order cancelled (please inform the customer)";
 
       await createNotification({
         restaurantId,
         type: "order_cancelled",
         title: `Order Cancelled #${orderRef}`,
         description: `${tableDesc}  -  by ${actorOf(session).name}`,
+        tableId: updated?.tableId,
+        orderId: id,
       });
     }
 

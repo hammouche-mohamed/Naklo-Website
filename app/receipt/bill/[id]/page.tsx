@@ -129,11 +129,6 @@ export default function BillReceiptPage() {
             <span className="text-[16px] font-semibold">{t.total}</span>
             <span className="tabular font-dish text-[24px] font-semibold">{formatPrice(bill.total, lang)}</span>
           </div>
-          {vat > 0 && (
-            <p className="tabular mt-1 text-end text-[12px] text-[#6b5d50]">
-              {t.vat} ({restaurant.vatRate}%) {formatPrice(vat, lang)}
-            </p>
-          )}
           {bill.payments.length > 0 && (
             <ul className="tabular mt-3 text-[13px] text-[#6b5d50]">
               {bill.payments.map((p, i) => (

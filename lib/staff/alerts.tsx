@@ -9,7 +9,7 @@ export function notificationHref(n: { type: string; tableId?: string | null }, r
     if (n.type === "support_reply") return "/support";
     if (n.type === "low_stock") return "/stock";
     if (n.type === "staff_login") return "/logins";
-    if (n.type === "new_order" || n.type === "order_completed" || n.type === "order_ready" || n.type === "waiter_call") return "/orders";
+    if (n.type === "new_order" || n.type === "order_completed" || n.type === "order_ready" || n.type === "order_cancelled" || n.type === "waiter_call") return "/orders";
     if (n.type === "staff_announcement") return "/settings";
     return null;
   }

@@ -14,7 +14,16 @@ interface InventoryItem {
   lowThreshold?: number | null;
 }
 
-type View = "dishes" | "inventory";
+interface LibIngredient {
+  id: string;
+  name: string;
+  nameAr: string | null;
+  nameEn: string | null;
+  available: boolean;
+  usedIn: number;
+}
+
+type View = "dishes" | "ingredients" | "inventory";
 
 function Switch({ on, onChange, label }: { on: boolean; onChange: () => void; label: string }) {
   return (
@@ -37,17 +46,20 @@ export default function KitchenMenuPage() {
   const { stockEnabled, loaded: flagsLoaded } = useStaffFlags();
   const [view, setView] = useState<View>("dishes");
   const [menu, setMenu] = useState<StaffCategory[]>([]);
+  const [ingredients, setIngredients] = useState<LibIngredient[]>([]);
   const [inventory, setInventory] = useState<InventoryItem[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [query, setQuery] = useState("");
 
   const load = useCallback(async () => {
     try {
-      const [m, i] = await Promise.all([
+      const [m, ing, i] = await Promise.all([
         fetch("/api/admin/menu", { cache: "no-store" }),
+        fetch("/api/admin/ingredients", { cache: "no-store" }),
         stockEnabled ? fetch("/api/admin/inventory", { cache: "no-store" }) : Promise.resolve(null),
       ]);
       if (m.ok) setMenu((await m.json()).categories ?? []);
+      if (ing.ok) setIngredients((await ing.json()).ingredients ?? []);
       if (i?.ok) setInventory((await i.json()).items ?? []);
     } catch {
     } finally {
@@ -71,8 +83,26 @@ export default function KitchenMenuPage() {
     [menu, q]
   );
   const inv = inventory.filter((i) => !q || i.name.toLowerCase().includes(q));
+  const ingShown = ingredients.filter((i) => !q || [i.name, i.nameAr, i.nameEn].join(" ").toLowerCase().includes(q));
   const unavailable = menu.flatMap((c) => c.items).filter((i) => !i.available).length;
+  const unavailableIng = ingredients.filter((i) => !i.available).length;
   const low = inventory.filter((i) => i.stock !== null && i.stock <= (i.lowThreshold ?? 3)).length;
+
+  const toggleIngredient = async (id: string, available: boolean) => {
+    setIngredients((l) => l.map((i) => (i.id === id ? { ...i, available } : i)));
+    try {
+      const res = await fetch("/api/admin/ingredients", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, available }),
+      });
+      if (!res.ok) throw new Error();
+      toast.show(t("availabilityUpdated"));
+    } catch {
+      toast.show(t("failed"), "error");
+      load();
+    }
+  };
 
   const toggle = async (id: string, available: boolean) => {
     setMenu((m) => m.map((c) => ({ ...c, items: c.items.map((i) => (i.id === id ? { ...i, available } : i)) })));
@@ -130,7 +160,6 @@ export default function KitchenMenuPage() {
         </label>
       </div>
 
-      {stockEnabled && (
       <div className="mt-5">
         <Tabs<View>
           label={t("menuStock")}
@@ -138,11 +167,11 @@ export default function KitchenMenuPage() {
           onChange={setView}
           options={[
             { value: "dishes", label: t("dishes"), count: unavailable || undefined },
-            { value: "inventory", label: t("inventory"), count: low || undefined },
+            { value: "ingredients", label: lang === "ar" ? "المكونات" : lang === "en" ? "Ingredients" : "Ingrédients", count: unavailableIng || undefined },
+            ...(stockEnabled ? [{ value: "inventory" as const, label: t("inventory"), count: low || undefined }] : []),
           ]}
         />
       </div>
-      )}
 
       {!loaded ? (
         <div className="mt-6 flex flex-col gap-2" aria-busy="true">
@@ -179,6 +208,29 @@ export default function KitchenMenuPage() {
               </section>
             ))}
           </div>
+        )
+      ) : view === "ingredients" ? (
+        ingShown.length === 0 ? (
+          <div className="mt-8">
+            <Empty icon="nutrition" title={t("empty")} />
+          </div>
+        ) : (
+          <ul className="mt-6 divide-y divide-s-line border-y border-s-line">
+            {ingShown.map((i) => (
+              <li key={i.id} className="flex items-center gap-4 py-3">
+                <div className="min-w-0 flex-1">
+                  <p className={`truncate text-[15px] ${i.available ? "text-s-ink" : "text-s-ink-3 line-through"}`}>{nameOf(i)}</p>
+                  <p className="tabular text-[12px] text-s-ink-3">
+                    {i.usedIn} {t("dishes").toLowerCase()}
+                  </p>
+                </div>
+                <span className={`text-[12px] ${i.available ? "text-s-free" : "text-s-ink-3"}`}>
+                  {i.available ? t("availableNow") : t("unavailableNow")}
+                </span>
+                <Switch on={i.available} onChange={() => toggleIngredient(i.id, !i.available)} label={nameOf(i)} />
+              </li>
+            ))}
+          </ul>
         )
       ) : inv.length === 0 ? (
         <div className="mt-8">

@@ -253,13 +253,13 @@ export default function KitchenBoardPage() {
     return (
       <article
         key={o.id}
-        className={`flex flex-col rounded-[14px] border bg-s-surface ${
+        className={`flex flex-col rounded-[12px] border bg-s-surface ${
           late ? "border-s-danger/60" : col.id === "ready" ? "border-s-free/40" : "border-s-line-strong"
         }`}
       >
-        <header className="flex items-start justify-between gap-3 border-b border-s-line px-4 py-3">
+        <header className="flex items-start justify-between gap-2 border-b border-s-line px-3 py-2">
           <div className="min-w-0">
-            <p className="font-dish text-[30px] leading-none">
+            <p className="font-dish text-[22px] leading-tight">
               {o.table ? (
                 <>
                   {t("table")} <span className="tabular">{o.table.number}</span>
@@ -268,45 +268,45 @@ export default function KitchenBoardPage() {
                 t("takeaway")
               )}
             </p>
-            <p className="tabular mt-1 text-[12px] text-s-ink-3">
+            <p className="tabular mt-0.5 text-[11px] text-s-ink-3">
               #{o.id.slice(-4).toUpperCase()} · {time(o.createdAt)}
             </p>
           </div>
           <span
-            className={`tabular flex items-center gap-1 rounded-full px-2.5 py-1 text-[13px] font-medium ${
+            className={`tabular flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${
               late ? "bg-s-danger-soft text-s-danger" : warm ? "bg-s-accent-soft text-s-busy" : "text-s-ink-2"
             }`}
           >
-            <Icon name={late ? "priority_high" : "timer"} size={16} />
+            <Icon name={late ? "priority_high" : "timer"} size={13} />
             {t("minutes", { n: mins })}
           </span>
         </header>
 
-        <ul className="flex flex-col gap-2 px-4 py-3">
+        <ul className="flex flex-col gap-1 px-3 py-2">
           {o.items.map((it) => (
-            <li key={it.id} className={`text-[16px] leading-snug ${it.readyAt ? "opacity-45" : ""}`}>
-              <span className="tabular me-2 inline-block min-w-7 font-semibold text-s-accent">{it.qty}×</span>
+            <li key={it.id} className={`text-[14px] leading-snug ${it.readyAt ? "opacity-45" : ""}`}>
+              <span className="tabular me-1.5 inline-block min-w-6 font-semibold text-s-accent">{it.qty}×</span>
               <span className={`font-medium ${it.readyAt ? "line-through" : ""}`}>{it.name}</span>
-              {it.notes && <span className="mt-0.5 block ps-9 text-[13px] text-s-busy">{it.notes}</span>}
+              {it.notes && <span className="mt-0.5 block ps-7 text-[11px] text-s-busy">{it.notes}</span>}
             </li>
           ))}
         </ul>
         {filtering && col.id === "preparing" && (() => {
           const full = orders.find((x) => x.id === o.id);
           const waiting = [...new Set((full?.items ?? []).filter((it) => !it.readyAt && stationKey(it) !== station).map((it) => stationName(stationKey(it))))];
-          return waiting.length ? <p className="mx-4 mb-3 text-[12px] text-s-ink-3">{t("stationWaiting", { names: waiting.join(", ") })}</p> : null;
+          return waiting.length ? <p className="mx-3 mb-2 text-[11px] text-s-ink-3">{t("stationWaiting", { names: waiting.join(", ") })}</p> : null;
         })()}
         {o.specialInstructions && (
-          <p className="mx-4 mb-3 rounded-[10px] border border-s-line bg-s-bg px-3 py-2 text-[13px] text-s-ink-2">
-            <Icon name="sticky_note_2" size={15} className="me-1.5 align-[-3px] text-s-accent" />
+          <p className="mx-3 mb-2 rounded-[8px] border border-s-line bg-s-bg px-2.5 py-1.5 text-[11px] text-s-ink-2">
+            <Icon name="sticky_note_2" size={13} className="me-1 align-[-2px] text-s-accent" />
             {o.specialInstructions}
           </p>
         )}
 
-        <footer className="mt-auto flex gap-2 border-t border-s-line p-3">
+        <footer className="mt-auto flex items-center gap-1.5 border-t border-s-line p-2">
           {col.id === "new" && (
             <SButton size="sm" variant="quiet" onClick={() => setCancelTarget(o)} aria-label={`${t("cancel")} #${o.id.slice(-4).toUpperCase()}`}>
-              <Icon name="close" size={18} />
+              <Icon name="close" size={16} />
             </SButton>
           )}
           {col.prev && (
@@ -317,25 +317,25 @@ export default function KitchenBoardPage() {
               title={t("back")}
               aria-label={`${t("back")} #${o.id.slice(-4).toUpperCase()}`}
             >
-              <Icon name="undo" size={18} />
+              <Icon name="undo" size={16} />
             </SButton>
           )}
           <SButton size="sm" variant="quiet" onClick={() => printTickets([o])} title={t("printTicket")} aria-label={`${t("printTicket")} #${o.id.slice(-4).toUpperCase()}`}>
-            <Icon name="print" size={18} />
+            <Icon name="print" size={16} />
           </SButton>
           {col.id === "ready" && o.table && (
             <SButton size="sm" variant="quiet" onClick={() => callFloor(o)} title={t("callWaiter")} aria-label={t("callWaiter")}>
-              <Icon name="campaign" size={18} />
+              <Icon name="campaign" size={16} />
             </SButton>
           )}
           {filtering && col.id === "preparing" ? (
-            <SButton variant="primary" className="flex-1" disabled={o.items.every((it) => it.readyAt)} onClick={() => stationReady(o)}>
-              <Icon name={o.items.every((it) => it.readyAt) ? "check_circle" : "done"} size={18} />
+            <SButton size="sm" variant="primary" className="flex-1" disabled={o.items.every((it) => it.readyAt)} onClick={() => stationReady(o)}>
+              <Icon name={o.items.every((it) => it.readyAt) ? "check_circle" : "done"} size={16} />
               {o.items.every((it) => it.readyAt) ? t("stationDoneLine") : t("stationReady")}
             </SButton>
           ) : (
-            <SButton variant={col.id === "ready" ? "ghost" : "primary"} className="flex-1" onClick={() => move(o, col.next.status)}>
-              <Icon name={col.next.icon} size={18} />
+            <SButton size="sm" variant={col.id === "ready" ? "ghost" : "primary"} className="flex-1" onClick={() => move(o, col.next.status)}>
+              <Icon name={col.next.icon} size={16} />
               {t(col.next.key)}
             </SButton>
           )}

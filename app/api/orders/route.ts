@@ -178,8 +178,16 @@ export async function POST(request: NextRequest) {
       if (l.size && !size) return NextResponse.json({ error: `Unknown size for ${dish.name}.`, code: "ORD-037" }, { status: 400 });
 
       // Ingredient choices are checked against the dish: required ones can't be removed,
-      // only real "extra" ingredients can be added (and priced from the menu, never from the client).
+      // unavailable required ingredients block the dish, and unavailable extras can't be added.
       const ingredients = parseIngredients(dish.ingredients);
+      const ingIds = [...new Set(ingredients.map((i) => i.ingredientId).filter((x): x is string => !!x))];
+      const unavailIngs = ingIds.length
+        ? new Set((await prisma.ingredient.findMany({ where: { id: { in: ingIds }, restaurantId, available: false }, select: { id: true } })).map((r) => r.id))
+        : new Set<string>();
+      const blockedReq = ingredients.find((i) => i.kind === "required" && i.ingredientId && unavailIngs.has(i.ingredientId));
+      if (blockedReq) {
+        return NextResponse.json({ error: `${dish.name} is unavailable: ${blockedReq.name} is out of stock.`, code: "ORD-045" }, { status: 409 });
+      }
       const wanted = (v: unknown) => (Array.isArray(v) ? v.filter((n): n is string => typeof n === "string").slice(0, 40) : []);
       const removed: string[] = [];
       for (const n of wanted(l.removed)) {
@@ -188,7 +196,9 @@ export async function POST(request: NextRequest) {
         if (ing.kind === "required") return NextResponse.json({ error: `${ing.name} can't be removed from ${dish.name}.`, code: "ORD-038" }, { status: 400 });
         if (!removed.includes(ing.name)) removed.push(ing.name);
       }
-      const extras = [...new Set(wanted(l.extras))].map((n) => ingredients.find((i) => i.name === n && i.kind === "extra")).filter((i): i is NonNullable<typeof i> => !!i);
+      const extras = [...new Set(wanted(l.extras))]
+        .map((n) => ingredients.find((i) => i.name === n && i.kind === "extra"))
+        .filter((i): i is NonNullable<typeof i> => !!i && !(i.ingredientId && unavailIngs.has(i.ingredientId)));
 
       const fullUnit = dish.price + (size?.extraPrice ?? 0) + extras.reduce((s, e) => s + e.price, 0);
       const { promo, amount } = bestPromo(promos, dish, fullUnit, promoCode);
@@ -258,10 +268,63 @@ export async function POST(request: NextRequest) {
           }
         }
 
-        const created = await tx.order.create({
-          data: { restaurantId, clientRef, customerName, customerPhone, discount: discountTotal, promoLabel: promoNames.size ? [...promoNames].join(", ").slice(0, 190) : null, waiterId: waiterId ?? null, tableId: table?.id ?? null, orderType, specialInstructions, total, status: "new", estimatedWaitMins: 20, items: { create: orderItems } },
-          include: { items: true, table: true },
-        });
+        // If the table still has an unstarted order ("new"), merge new items into it so the kitchen sees one card.
+        // Once cooking starts ("preparing"), a new card is created instead.
+        let created;
+        const pendingOrder =
+          orderType === "dine-in" && table
+            ? await tx.order.findFirst({
+                where: { restaurantId, tableId: table.id, status: "new", billId: null },
+                include: { items: true },
+                orderBy: { createdAt: "desc" },
+              })
+            : null;
+
+        if (pendingOrder) {
+          for (const item of orderItems) {
+            const match = pendingOrder.items.find(
+              (ex) =>
+                ex.menuItemId === item.menuItemId &&
+                ex.name === item.name &&
+                ex.price === item.price &&
+                (ex.notes ?? null) === (item.notes ?? null)
+            );
+            if (match) {
+              await tx.orderItem.update({
+                where: { id: match.id },
+                data: { qty: { increment: item.qty } },
+              });
+            } else {
+              await tx.orderItem.create({
+                data: { orderId: pendingOrder.id, ...item },
+              });
+            }
+          }
+          const combinedInstructions = [pendingOrder.specialInstructions, specialInstructions]
+            .filter(Boolean)
+            .join(" | ")
+            .slice(0, 500) || null;
+          const combinedPromo = [pendingOrder.promoLabel, promoNames.size ? [...promoNames].join(", ") : null]
+            .filter(Boolean)
+            .join(", ")
+            .slice(0, 190) || null;
+          created = await tx.order.update({
+            where: { id: pendingOrder.id },
+            data: {
+              total: { increment: total },
+              discount: { increment: discountTotal },
+              promoLabel: combinedPromo,
+              specialInstructions: combinedInstructions,
+              ...(waiterId && !pendingOrder.waiterId ? { waiterId } : {}),
+            },
+            include: { items: true, table: true },
+          });
+        } else {
+          created = await tx.order.create({
+            data: { restaurantId, clientRef, customerName, customerPhone, discount: discountTotal, promoLabel: promoNames.size ? [...promoNames].join(", ").slice(0, 190) : null, waiterId: waiterId ?? null, tableId: table?.id ?? null, orderType, specialInstructions, total, status: "new", estimatedWaitMins: 20, items: { create: orderItems } },
+            include: { items: true, table: true },
+          });
+        }
         if (table) await tx.table.update({ where: { id: table.id }, data: { status: "occupied", ...(waiterId && !tableOwner ? { waiterId } : {}) } });
         return created;
       });

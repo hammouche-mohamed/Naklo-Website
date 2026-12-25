@@ -12,6 +12,7 @@ interface Ingredient {
   name: string;
   nameAr: string | null;
   nameEn: string | null;
+  available: boolean;
   usedIn: number;
 }
 
@@ -87,6 +88,23 @@ export default function IngredientsPage() {
     }
   };
 
+  const toggleAvailable = async (i: Ingredient) => {
+    const next = !i.available;
+    setList((prev) => prev?.map((x) => (x.id === i.id ? { ...x, available: next } : x)) ?? null);
+    try {
+      const res = await fetch("/api/admin/ingredients", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: i.id, available: next }),
+      });
+      if (!res.ok) throw new Error();
+      toast.show(t("saved"));
+    } catch {
+      toast.show(t("failed"), "error");
+      load();
+    }
+  };
+
   const remove = async () => {
     if (!del) return;
     setBusy(true);
@@ -149,10 +167,10 @@ export default function IngredientsPage() {
           ) : (
             <ul className="divide-y divide-s-line rounded-[16px] border border-s-line bg-s-surface">
               {shown.map((i, idx) => (
-                <li key={i.id} style={{ "--i": Math.min(idx, 10) } as React.CSSProperties} className="a-rise">
-                  <button type="button" onClick={() => open(i)} className="flex w-full items-center gap-4 px-5 py-3.5 text-start hover:bg-s-hover">
+                <li key={i.id} style={{ "--i": Math.min(idx, 10) } as React.CSSProperties} className="a-rise flex items-center gap-2 pe-4">
+                  <button type="button" onClick={() => open(i)} className="flex min-w-0 flex-1 items-center gap-4 px-5 py-3.5 text-start hover:bg-s-hover">
                     <span className="min-w-0 flex-1">
-                      <span className="block break-words text-[15px] font-medium">{i.name}</span>
+                      <span className={`block break-words text-[15px] font-medium ${i.available ? "" : "text-s-ink-3 line-through"}`}>{i.name}</span>
                       <span className="mt-0.5 flex flex-wrap items-center gap-x-3 text-[13px] text-s-ink-3">
                         <span dir="rtl" lang="ar" className={i.nameAr ? "" : "opacity-60"}>{i.nameAr || t("ingNoAr")}</span>
                         <span aria-hidden="true">·</span>
@@ -160,7 +178,16 @@ export default function IngredientsPage() {
                       </span>
                     </span>
                     <span className="tabular shrink-0 text-[12px] text-s-ink-3">{i.usedIn > 0 ? t("ingUsed", { n: i.usedIn }) : t("ingUnused")}</span>
-                    <Icon name="chevron_right" size={20} className="text-s-ink-3 rtl:rotate-180" />
+                  </button>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={i.available}
+                    aria-label={`${t("available")} - ${i.name}`}
+                    onClick={() => toggleAvailable(i)}
+                    className={`relative h-7 w-12 shrink-0 rounded-full transition-colors ${i.available ? "bg-s-free" : "bg-s-line-strong"}`}
+                  >
+                    <span className={`absolute top-1 h-5 w-5 rounded-full bg-white transition-[inset-inline-start] ${i.available ? "start-6" : "start-1"}`} />
                   </button>
                 </li>
               ))}

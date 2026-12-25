@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getValidatedSession } from "@/lib/auth";
 import { createNotification } from "@/lib/notifications";
+import { audit, actorOf } from "@/lib/audit";
 import { menuItemData } from "@/lib/menuItem";
 import { attachLibrary } from "@/lib/ingredientLibrary";
 
@@ -38,6 +39,25 @@ export async function PATCH(request: NextRequest, { params }: { params: Promise<
     if (data.stationId && !(await prisma.station.findFirst({ where: { id: data.stationId as string, restaurantId: session.restaurantId } }))) return NextResponse.json({ error: "Invalid station", code: "MNU-015" }, { status: 403 });
 
     const updated = await prisma.menuItem.update({ where: { id }, data: data as never });
+
+    if (typeof data.available === "boolean" && data.available !== existing.available) {
+      const actor = actorOf(session);
+      const actionLabel = data.available ? "available again" : "marked unavailable";
+      await createNotification({
+        restaurantId: session.restaurantId,
+        type: "low_stock",
+        recipientRole: "OWNER",
+        title: data.available ? `Dish available: ${existing.name}` : `Dish unavailable: ${existing.name}`,
+        description: `${actor.name} (${actor.role}) ${actionLabel} "${existing.name}".`,
+      });
+      await audit(
+        session.restaurantId,
+        actor,
+        "menu.availability",
+        `${existing.name}: ${existing.available ? "available" : "unavailable"} -> ${data.available ? "available" : "unavailable"}`,
+        existing.id
+      );
+    }
 
     const s = data.stock as number | null | undefined;
     if (typeof s === "number" && s <= 3 && (existing.stock === null || existing.stock > 3)) {

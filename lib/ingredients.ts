@@ -9,10 +9,11 @@ export interface Ingredient {
   name: string;
   kind: IngredientKind;
   price: number;
-  /** library link, and the translations the guest menu adds from it */
+  /** library link, and the translations/availability the guest menu adds from it */
   ingredientId?: string;
   nameAr?: string;
   nameEn?: string;
+  available?: boolean;
 }
 
 /** The name to show a guest in their language (falls back to the base name). */
@@ -35,7 +36,7 @@ export function parseIngredients(raw: string | null | undefined): Ingredient[] {
   if (!Array.isArray(list)) return [];
   const out: Ingredient[] = [];
   for (const x of list) {
-    const o = (typeof x === "string" ? { name: x } : x) as { name?: unknown; kind?: unknown; price?: unknown; ingredientId?: unknown; nameAr?: unknown; nameEn?: unknown } | null;
+    const o = (typeof x === "string" ? { name: x } : x) as { name?: unknown; kind?: unknown; price?: unknown; ingredientId?: unknown; nameAr?: unknown; nameEn?: unknown; available?: unknown } | null;
     const name = typeof o?.name === "string" ? o.name.trim() : "";
     if (!name) continue;
     const kind = INGREDIENT_KINDS.includes(o?.kind as IngredientKind) ? (o?.kind as IngredientKind) : "default";
@@ -44,6 +45,7 @@ export function parseIngredients(raw: string | null | undefined): Ingredient[] {
     if (typeof o?.ingredientId === "string") extra.ingredientId = o.ingredientId;
     if (typeof o?.nameAr === "string" && o.nameAr) extra.nameAr = o.nameAr;
     if (typeof o?.nameEn === "string" && o.nameEn) extra.nameEn = o.nameEn;
+    if (typeof o?.available === "boolean") extra.available = o.available;
     out.push({ name, kind, price, ...extra });
   }
   return out;

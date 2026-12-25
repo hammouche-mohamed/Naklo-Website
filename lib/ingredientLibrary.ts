@@ -81,8 +81,8 @@ export async function renameInDishes(restaurantId: string, ingredientId: string,
   }
 }
 
-/** For guests: add the Arabic / English names from the library to each ingredient of a dish. */
-export function withTranslations(ingredientsJson: string | null | undefined, lib: Map<string, { nameAr: string | null; nameEn: string | null }>): string | null {
+/** For guests: add the Arabic / English names and availability from the library to each ingredient of a dish. */
+export function withTranslations(ingredientsJson: string | null | undefined, lib: Map<string, { nameAr: string | null; nameEn: string | null; available?: boolean }>): string | null {
   if (!ingredientsJson) return ingredientsJson ?? null;
   const list = parse(ingredientsJson);
   if (!list.length) return ingredientsJson;
@@ -90,6 +90,7 @@ export function withTranslations(ingredientsJson: string | null | undefined, lib
     const t = e.ingredientId ? lib.get(e.ingredientId) : undefined;
     if (t?.nameAr) e.nameAr = t.nameAr;
     if (t?.nameEn) e.nameEn = t.nameEn;
+    if (typeof t?.available === "boolean") e.available = t.available;
   }
   return JSON.stringify(list);
 }

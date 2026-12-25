@@ -69,6 +69,10 @@ export default function CashierDesk() {
   const [received, setReceived] = useState("");
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<{ billId: string; number: number; total: number } | null>(null);
+  const [addOpen, setAddOpen] = useState(false);
+  const [menuCats, setMenuCats] = useState<{ id: string; name: string; items: { id: string; name: string; price: number }[] }[]>([]);
+  const [dishQuery, setDishQuery] = useState("");
+  const [addingId, setAddingId] = useState<string | null>(null);
 
   const [failed, setFailed] = useState(false);
   const load = useCallback(async () => {
@@ -129,6 +133,39 @@ export default function CashierDesk() {
     setMethod("cash");
     setLines([{ method: "cash", amount: "" }, { method: "card", amount: "" }]);
     setReceived("");
+    setAddOpen(false);
+    setDishQuery("");
+  };
+
+  const openAddDish = async () => {
+    setAddOpen(true);
+    setDishQuery("");
+    if (menuCats.length > 0) return;
+    try {
+      const r = await fetch("/api/caisse/add-item", { cache: "no-store" });
+      if (r.ok) setMenuCats((await r.json()).categories ?? []);
+    } catch {}
+  };
+
+  const addDishToReceipt = async (menuItemId: string, name: string) => {
+    const targetOrder = payOrders[0] ?? current?.orders[0];
+    if (!targetOrder) return;
+    setAddingId(menuItemId);
+    try {
+      const r = await fetch("/api/caisse/add-item", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId: targetOrder.id, menuItemId, qty: 1 }),
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || x.failed);
+      toast.show(`+1 ${name}`);
+      await load();
+    } catch (e) {
+      toast.show(e instanceof Error ? e.message : x.failed, "error");
+    } finally {
+      setAddingId(null);
+    }
   };
 
   const payOrders = current?.orders.filter((o) => o.ready) ?? [];
@@ -291,14 +328,55 @@ export default function CashierDesk() {
                   ))}
                 </ul>
                 {current.waiting > 0 && <p className="mt-2 text-[12px] text-s-ink-3">{fill(x.waiting, { n: current.waiting })}</p>}
-                {current.tableId && (
-                  <a href={`/caisse/floor?tableId=${encodeURIComponent(current.tableId)}`} className="mt-3 flex items-start gap-2 rounded-[10px] border border-dashed border-s-line px-3 py-2.5 text-[13px] text-s-ink-2 hover:bg-s-hover">
-                    <Icon name="add_circle" size={18} className="mt-0.5 text-s-accent" />
-                    <span>
-                      <span className="block font-medium text-s-ink">{x.addOrder}</span>
-                      <span className="block text-[12px] text-s-ink-3">{x.addOrderHint}</span>
-                    </span>
-                  </a>
+                {current.orders.length > 0 && (
+                  <div className="mt-3">
+                    <button
+                      type="button"
+                      onClick={() => (addOpen ? setAddOpen(false) : openAddDish())}
+                      className="flex w-full items-center gap-2 rounded-[10px] border border-dashed border-s-line px-3 py-2.5 text-start text-[13px] text-s-ink-2 hover:bg-s-hover"
+                    >
+                      <Icon name={addOpen ? "expand_less" : "add_circle"} size={18} className="shrink-0 text-s-accent" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-medium text-s-ink">
+                          {lang === "ar" ? "إضافة طبق إلى الوصل" : lang === "en" ? "Add dish to receipt" : "Ajouter un plat au ticket"}
+                        </span>
+                        <span className="block text-[11px] text-s-ink-3">
+                          {lang === "ar" ? "يُضاف مباشرة إلى الفاتورة دون إرساله للمطبخ." : lang === "en" ? "Added directly to the bill (no kitchen ticket)." : "Ajouté directement à l’addition (sans ticket cuisine)."}
+                        </span>
+                      </span>
+                    </button>
+                    {addOpen && (
+                      <div className="mt-2 rounded-[10px] border border-s-line bg-s-bg p-2.5">
+                        <input
+                          type="search"
+                          value={dishQuery}
+                          onChange={(e) => setDishQuery(e.target.value)}
+                          placeholder={lang === "ar" ? "بحث..." : lang === "en" ? "Search dish..." : "Rechercher un plat…"}
+                          className="mb-2 h-9 w-full rounded-[8px] border border-s-line bg-s-surface px-3 text-[13px] focus:border-s-accent focus:outline-none"
+                        />
+                        <ul className="max-h-44 divide-y divide-s-line overflow-y-auto text-[13px]">
+                          {menuCats
+                            .flatMap((c) => c.items)
+                            .filter((it) => !dishQuery.trim() || it.name.toLowerCase().includes(dishQuery.trim().toLowerCase()))
+                            .slice(0, 40)
+                            .map((it) => (
+                              <li key={it.id} className="flex items-center justify-between gap-2 py-1.5">
+                                <span className="min-w-0 flex-1 truncate">{it.name}</span>
+                                <span className="tabular text-[12px] text-s-ink-3">{price(it.price)}</span>
+                                <button
+                                  type="button"
+                                  disabled={addingId === it.id}
+                                  onClick={() => addDishToReceipt(it.id, it.name)}
+                                  className="rounded-[7px] bg-s-accent px-2.5 py-1 text-[12px] font-medium text-s-on-accent hover:opacity-90 disabled:opacity-50"
+                                >
+                                  +1
+                                </button>
+                              </li>
+                            ))}
+                        </ul>
+                      </div>
+                    )}
+                  </div>
                 )}
 
                 {payOrders.length === 0 ? (

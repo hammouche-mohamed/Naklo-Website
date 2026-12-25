@@ -53,7 +53,9 @@ export default function ItemSheet({ item, lang, t, canOrder, filters, onClose, o
   const all = parseIngredients(item?.ingredients);
   const required = all.filter((i) => i.kind === "required");
   const optionalIngredients = all.filter((i) => i.kind === "default");
-  const extraOptions: ItemExtra[] = all.filter((i) => i.kind === "extra").map((i) => ({ name: i.name, price: i.price, nameAr: i.nameAr, nameEn: i.nameEn }));
+  const extraOptions: (ItemExtra & { available?: boolean })[] = all
+    .filter((i) => i.kind === "extra")
+    .map((i) => ({ name: i.name, price: i.price, nameAr: i.nameAr, nameEn: i.nameEn, available: i.available }));
   const labelOf = (n: string) => {
     const i = all.find((x) => x.name === n);
     return i ? ingredientLabel(i, lang) : n;
@@ -232,13 +234,25 @@ export default function ItemSheet({ item, lang, t, canOrder, filters, onClose, o
                   </div>
                 ))}
                 {optionalIngredients.map((i) => {
+                  const unavail = i.available === false;
                   const removed = without.includes(i.name);
                   return (
-                    <label key={i.name} className={rowCls}>
-                      <input type="checkbox" checked={!removed} onChange={() => toggleIngredient(i.name)} className="sr-only" />
-                      <Mark type="check" on={!removed} />
-                      <span className={`flex-1 text-[16px] transition-colors ${removed ? "text-g-ink-3 line-through" : ""}`}>{ingredientLabel(i, lang)}</span>
-                      {removed && <span className="g-label text-g-ink-3">{t("without")}</span>}
+                    <label
+                      key={i.name}
+                      className={
+                        unavail
+                          ? "flex min-h-14 cursor-not-allowed items-center gap-4 py-3 opacity-55"
+                          : rowCls
+                      }
+                    >
+                      <input type="checkbox" disabled={unavail} checked={!unavail && !removed} onChange={() => !unavail && toggleIngredient(i.name)} className="sr-only" />
+                      <Mark type="check" on={!unavail && !removed} />
+                      <span className={`flex-1 text-[16px] transition-colors ${unavail || removed ? "text-g-ink-3 line-through" : ""}`}>{ingredientLabel(i, lang)}</span>
+                      {unavail ? (
+                        <span className="g-label text-g-danger">{t("soldOut")}</span>
+                      ) : (
+                        removed && <span className="g-label text-g-ink-3">{t("without")}</span>
+                      )}
                     </label>
                   );
                 })}
@@ -250,13 +264,25 @@ export default function ItemSheet({ item, lang, t, canOrder, filters, onClose, o
               <Legend title={t("addExtras")} hint={t("optional")} />
               <div className="divide-y divide-g-line border-t border-g-line">
                 {extraOptions.map((e) => {
-                  const on = extras.some((x) => x.name === e.name);
+                  const unavail = e.available === false;
+                  const on = !unavail && extras.some((x) => x.name === e.name);
                   return (
-                    <label key={e.name} className={rowCls}>
-                      <input type="checkbox" checked={on} onChange={() => toggleExtra(e)} className="sr-only" />
+                    <label
+                      key={e.name}
+                      className={
+                        unavail
+                          ? "flex min-h-14 cursor-not-allowed items-center gap-4 py-3 opacity-55"
+                          : rowCls
+                      }
+                    >
+                      <input type="checkbox" disabled={unavail} checked={on} onChange={() => !unavail && toggleExtra(e)} className="sr-only" />
                       <Mark type="check" on={on} />
-                      <span className="flex-1 text-[16px]">{ingredientLabel(e, lang)}</span>
-                      {(e.price ?? 0) > 0 && <span className="tabular text-[14px] text-g-ink-2">+ {formatPrice(e.price ?? 0, lang)}</span>}
+                      <span className={`flex-1 text-[16px] ${unavail ? "text-g-ink-3 line-through" : ""}`}>{ingredientLabel(e, lang)}</span>
+                      {unavail ? (
+                        <span className="g-label text-g-danger">{t("soldOut")}</span>
+                      ) : (
+                        (e.price ?? 0) > 0 && <span className="tabular text-[14px] text-g-ink-2">+ {formatPrice(e.price ?? 0, lang)}</span>
+                      )}
                     </label>
                   );
                 })}

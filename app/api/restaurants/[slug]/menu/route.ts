@@ -58,8 +58,18 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const promos = await prisma.promotion.findMany({ where: { restaurantId: restaurant.id, active: true } });
     const live = promos.filter((p) => isLive(p));
     const auto = live.filter((p) => !p.code);
-    // ingredient names in Arabic / English come from the restaurant's library
-    const lib = new Map((await prisma.ingredient.findMany({ where: { restaurantId: restaurant.id }, select: { id: true, nameAr: true, nameEn: true } })).map((r) => [r.id, r]));
+    // ingredient names in Arabic / English and availability come from the restaurant's library
+    const libRows = await prisma.ingredient.findMany({ where: { restaurantId: restaurant.id }, select: { id: true, nameAr: true, nameEn: true, available: true } });
+    const lib = new Map(libRows.map((r) => [r.id, r]));
+    const unavailableIds = new Set(libRows.filter((r) => !r.available).map((r) => r.id));
+    const hasUnavailableRequired = (raw: string | null) => {
+      try {
+        const list = JSON.parse(raw ?? "[]");
+        return Array.isArray(list) && list.some((e) => e && e.kind === "required" && e.ingredientId && unavailableIds.has(e.ingredientId));
+      } catch {
+        return false;
+      }
+    };
     // what is inside each pack, with names for the three languages
     const inside = new Map(restaurant.categories.flatMap((c) => c.items).map((i) => [i.id, i]));
     const packOf = (raw: string | null) =>
@@ -77,7 +87,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
           if (a > 0 && (!best || a > best.amount)) best = { name: p.name, kind: p.kind, value: p.value, amount: a };
         }
         const { packItems, ...rest } = it;
-        return { ...rest, ingredients: withTranslations(it.ingredients, lib), promo: best, pack: packItems ? packOf(packItems) : null };
+        const available = it.available && !hasUnavailableRequired(it.ingredients);
+        return { ...rest, available, ingredients: withTranslations(it.ingredients, lib), promo: best, pack: packItems ? packOf(packItems) : null };
       }),
     }));
 

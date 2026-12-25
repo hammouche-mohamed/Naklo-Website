@@ -44,7 +44,7 @@ const EV: Record<string, { key: AdminKey; icon: string; bad?: boolean }> = {
   locked: { key: "evLocked", icon: "block", bad: true },
 };
 const ROLE_KEY: Record<string, AdminKey> = { OWNER: "roleOwnerS", WAITER: "roleWaiterS", CASHIER: "roleCashierS", KITCHEN: "roleKitchenS" };
-const PAGE = 50;
+const PAGE = 15;
 
 /** Who signs in to this restaurant (owner, kitchen, each waiter), and every failed attempt. Read-only. */
 export default function LoginsPage() {
@@ -57,9 +57,9 @@ export default function LoginsPage() {
   const [to, setTo] = useState("");
   const [rows, setRows] = useState<Row[] | null>(null);
   const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(0);
   const [failed24h, setFailed24h] = useState(0);
   const [people, setPeople] = useState<Person[]>([]);
-  const [more, setMore] = useState(false);
   const toast = useStaffToast();
   const confirm = useConfirm();
   const [devices, setDevices] = useState<Dev[]>([]);
@@ -118,9 +118,13 @@ export default function LoginsPage() {
   );
 
   useEffect(() => {
+    setPage(0);
+  }, [result, role, qNow, from, to]);
+
+  useEffect(() => {
     let live = true;
     setRows(null);
-    fetch(query(0), { cache: "no-store" })
+    fetch(query(page * PAGE), { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : { rows: [], total: 0, people: [], failed24h: 0 }))
       .then((d) => {
         if (!live) return;
@@ -133,18 +137,9 @@ export default function LoginsPage() {
     return () => {
       live = false;
     };
-  }, [query]);
+  }, [query, page]);
 
-  const loadMore = async () => {
-    if (!rows) return;
-    setMore(true);
-    try {
-      const r = await fetch(query(rows.length), { cache: "no-store" });
-      if (r.ok) setRows([...rows, ...(await r.json()).rows]);
-    } finally {
-      setMore(false);
-    }
-  };
+  const totalPages = Math.max(1, Math.ceil(total / PAGE));
   const filtered = result !== "all" || role || q || from || to;
   const reset = () => {
     setResult("all");
@@ -285,10 +280,18 @@ export default function LoginsPage() {
                 );
               })}
             </ul>
-            {rows.length < total && (
-              <div className="mt-4 text-center">
-                <SButton onClick={loadMore} disabled={more}>
-                  {t("loginsMore")}
+            {totalPages > 1 && (
+              <div className="mt-4 flex items-center justify-center gap-3">
+                <SButton size="sm" disabled={page === 0} onClick={() => setPage((p) => Math.max(0, p - 1))}>
+                  <Icon name="chevron_left" size={16} className="rtl:rotate-180" />
+                  {t("back")}
+                </SButton>
+                <span className="tabular text-[13px] text-s-ink-3">
+                  {page + 1} / {totalPages}
+                </span>
+                <SButton size="sm" disabled={page + 1 >= totalPages} onClick={() => setPage((p) => p + 1)}>
+                  {t("continue")}
+                  <Icon name="chevron_right" size={16} className="rtl:rotate-180" />
                 </SButton>
               </div>
             )}

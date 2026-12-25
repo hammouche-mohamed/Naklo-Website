@@ -118,7 +118,7 @@ export function Drawer({
         aria-label={label}
         tabIndex={-1}
         className="s-drawer-in relative flex h-dvh w-full flex-col border-s border-s-line bg-s-surface outline-none"
-        style={{ maxWidth: width, overscrollBehavior: "contain" }}
+        style={{ maxWidth: width, overscrollBehavior: "contain", paddingBottom: "max(1.25rem, env(safe-area-inset-bottom))" }}
       >
         {children}
       </div>

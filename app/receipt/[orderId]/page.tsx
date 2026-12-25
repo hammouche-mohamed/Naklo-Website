@@ -140,12 +140,6 @@ export default function ReceiptPage() {
             <span className="text-[16px] font-semibold">{t("total")}</span>
             <span className="tabular font-dish text-[24px] font-semibold">{formatPrice(order.total, lang)}</span>
           </div>
-          {vat > 0 && (
-            <p className="tabular mt-1 text-end text-[12px] text-[#6b5d50]">
-              {lang === "ar" ? `منها ضريبة القيمة المضافة (${vatRate}%)` : lang === "en" ? `incl. VAT (${vatRate}%)` : `dont TVA (${vatRate} %)`}{" "}
-              {formatPrice(vat, lang)}
-            </p>
-          )}
         </div>
 
         <footer className="mt-6 text-center">

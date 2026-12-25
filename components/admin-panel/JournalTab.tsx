@@ -42,7 +42,7 @@ const KIND: Record<string, { label: string; icon: string; bad?: boolean }> = {
   platform_access: { label: "Zone plateforme", icon: "admin_panel_settings" },
 };
 const ROLE: Record<string, string> = { OWNER: "Propriétaire", WAITER: "Serveur", KITCHEN: "Cuisine", SUPER_ADMIN: "Super admin", PLATFORM_ASSISTANT: "Assistant", PLATFORM: "Naklo", GUEST: "Client", CLIENT: "Client" };
-const PAGE = 50;
+const PAGE = 15;
 
 /** The platform journal: every sign-in and failed try, who opened the platform pages, and what people did (payments, cancellations, settings). */
 export default function JournalTab({ restaurants }: { restaurants: { id: string; name: string }[] }) {
@@ -57,9 +57,9 @@ export default function JournalTab({ restaurants }: { restaurants: { id: string;
   const ipNow = useDebounced(ip.trim());
   const [rows, setRows] = useState<(Access | Audit)[] | null>(null);
   const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(0);
   const [failed24h, setFailed24h] = useState(0);
   const [suspicious, setSuspicious] = useState<{ ip: string; failures: number }[]>([]);
-  const [more, setMore] = useState(false);
 
   const params = useCallback(
     (skip: number, extra: Record<string, string> = {}) => {
@@ -77,9 +77,13 @@ export default function JournalTab({ restaurants }: { restaurants: { id: string;
   );
 
   useEffect(() => {
+    setPage(0);
+  }, [view, qNow, ipNow, restaurant, role, from, to]);
+
+  useEffect(() => {
     let live = true;
     setRows(null);
-    fetch(`/api/admin-panel/logs?${params(0)}`, { cache: "no-store" })
+    fetch(`/api/admin-panel/logs?${params(page * PAGE)}`, { cache: "no-store" })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (!live) return;
@@ -94,18 +98,9 @@ export default function JournalTab({ restaurants }: { restaurants: { id: string;
     return () => {
       live = false;
     };
-  }, [params]);
+  }, [params, page]);
 
-  const loadMore = async () => {
-    if (!rows) return;
-    setMore(true);
-    try {
-      const r = await fetch(`/api/admin-panel/logs?${params(rows.length)}`, { cache: "no-store" });
-      if (r.ok) setRows([...rows, ...(await r.json()).rows]);
-    } finally {
-      setMore(false);
-    }
-  };
+  const totalPages = Math.max(1, Math.ceil(total / PAGE));
   const active = !!(q || ip || restaurant || role || from || to);
   const reset = () => {
     setQ("");
@@ -231,10 +226,18 @@ export default function JournalTab({ restaurants }: { restaurants: { id: string;
                     );
                   })}
             </ul>
-            {rows.length < total && (
-              <div className="mt-4 text-center">
-                <SButton onClick={loadMore} disabled={more}>
-                  Afficher plus ({fmtNum(total - rows.length)})
+            {totalPages > 1 && (
+              <div className="mt-4 flex items-center justify-center gap-3">
+                <SButton size="sm" disabled={page === 0} onClick={() => setPage((p) => Math.max(0, p - 1))}>
+                  <Icon name="chevron_left" size={16} />
+                  Précédent
+                </SButton>
+                <span className="tabular text-[13px] text-s-ink-3">
+                  {page + 1} / {totalPages}
+                </span>
+                <SButton size="sm" disabled={page + 1 >= totalPages} onClick={() => setPage((p) => p + 1)}>
+                  Suivant
+                  <Icon name="chevron_right" size={16} />
                 </SButton>
               </div>
             )}

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Card } from "@/components/admin/AdminShell";
 import { Drawer, Empty, Icon, SButton, useStaffToast } from "@/components/staff/ui";
@@ -148,22 +149,24 @@ export default function WaitersCard({ onActiveCashiersChange }: { onActiveCashie
           <ul className="divide-y divide-s-line">
             {rows.map((r) => (
               <li key={r.id} className={`flex flex-wrap items-center gap-x-4 gap-y-2 px-5 py-4 ${r.active ? "" : "opacity-60"}`}>
-                <span className="font-dish grid h-11 w-11 shrink-0 place-items-center rounded-full bg-s-accent-soft text-[22px] text-s-accent">{r.name.charAt(0).toUpperCase()}</span>
-                <div className="min-w-0 flex-1">
-                  <p className="flex items-center gap-2 text-[16px] font-medium">
-                    {r.name}
-                    {r.role === "CASHIER" && <span className="rounded-full bg-s-accent-soft px-2 py-0.5 text-[11px] text-s-accent">{x.cashier}</span>}
-                    {r.role !== "CASHIER" && <span className="rounded-full border border-s-line px-2 py-0.5 text-[11px] text-s-ink-3">{r.canPay === false ? x.payOff : x.payOn}</span>}
-                    {!r.active && <span className="rounded-full border border-s-line-strong px-2 py-0.5 text-[11px] text-s-ink-3">{t("waiterInactive")}</span>}
-                  </p>
-                  {r.role === "CASHIER" && r.till && <p className="tabular mt-0.5 text-[12px] text-s-ink-3">{x.till.replace("{n}", String(r.till.bills)).replace("{total}", price(r.till.total)).replace("{d}", price(r.till.discounts))}</p>}
-                  {r.stats && r.role !== "CASHIER" && (
-                    <p className="tabular mt-0.5 text-[12px] text-s-ink-3">
-                      {num(r.stats.taken)} {t("statTaken")} · {price(r.stats.revenue)} · {num(r.stats.served)} {t("statServed")}
-                      {r.stats.avgServeMins !== null && ` · ${r.stats.avgServeMins} min ${t("statAvg")}`}
+                <Link href={`/staff/${r.id}`} className="flex min-w-0 flex-1 items-center gap-4 hover:opacity-80">
+                  <span className="font-dish grid h-11 w-11 shrink-0 place-items-center rounded-full bg-s-accent-soft text-[22px] text-s-accent">{r.name.charAt(0).toUpperCase()}</span>
+                  <div className="min-w-0 flex-1">
+                    <p className="flex items-center gap-2 text-[16px] font-medium">
+                      <span className="truncate underline-offset-2 hover:underline">{r.name}</span>
+                      {r.role === "CASHIER" && <span className="rounded-full bg-s-accent-soft px-2 py-0.5 text-[11px] text-s-accent">{x.cashier}</span>}
+                      {r.role !== "CASHIER" && <span className="rounded-full border border-s-line px-2 py-0.5 text-[11px] text-s-ink-3">{r.canPay === false ? x.payOff : x.payOn}</span>}
+                      {!r.active && <span className="rounded-full border border-s-line-strong px-2 py-0.5 text-[11px] text-s-ink-3">{t("waiterInactive")}</span>}
                     </p>
-                  )}
-                </div>
+                    {r.role === "CASHIER" && r.till && <p className="tabular mt-0.5 text-[12px] text-s-ink-3">{x.till.replace("{n}", String(r.till.bills)).replace("{total}", price(r.till.total)).replace("{d}", price(r.till.discounts))}</p>}
+                    {r.stats && r.role !== "CASHIER" && (
+                      <p className="tabular mt-0.5 text-[12px] text-s-ink-3">
+                        {num(r.stats.taken)} {t("statTaken")} · {price(r.stats.revenue)} · {num(r.stats.served)} {t("statServed")}
+                        {r.stats.avgServeMins !== null && ` · ${r.stats.avgServeMins} min ${t("statAvg")}`}
+                      </p>
+                    )}
+                  </div>
+                </Link>
                 <span className="tabular rounded-[8px] border border-s-line bg-s-bg px-2.5 py-1 text-[14px] tracking-[0.18em]" title={t("personalCodeLbl")}>
                   {r.code}
                 </span>
